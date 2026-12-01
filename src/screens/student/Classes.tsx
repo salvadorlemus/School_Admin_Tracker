@@ -15,6 +15,8 @@ import {DoneMessage, SchoolChip, SchoolLogo, SessionCard} from '../shared/pieces
 import {KIDS, useWho} from './Student';
 import {ClassSheet} from './ClassSheet';
 import {ENDED_ENROLLMENTS} from '../../mock/changes';
+import {Banner, Chip} from '../../ui/Display';
+import {SAMPLE_IDS} from '../../mock/samples';
 
 /**
  * Students (and guardians, for each child) choose their own classes: the school's weekly classes,
@@ -107,7 +109,7 @@ export function Classes() {
                                  chips={<>
                                      <SchoolChip school={enrollment.classId ? schoolOfClass(classById(enrollment.classId)) : PACKAGES.find(pack => pack.id === enrollment.packageId)?.school ?? 'colibri'}/>
                                      {ENDED_ENROLLMENTS.has(`${student}:${enrollment.id}`) &&
-                                         <span className="chip">{t('dstu.endsOn', {when: dayMonth(ENDED_ENROLLMENTS.get(`${student}:${enrollment.id}`) ?? '')})}</span>}
+                                         <Chip>{t('dstu.endsOn', {when: dayMonth(ENDED_ENROLLMENTS.get(`${student}:${enrollment.id}`) ?? '')})}</Chip>}
                                  </>}
                                  onClick={() => classSheet.show(enrollment.classId ?? enrollment.packageId)}/>
                     ))}
@@ -145,11 +147,10 @@ export function Classes() {
                                 <ListRow key={item.id} oneLineTitle title={item.name} sub={`${slots(item)} · ${teacherName(item.teacher)}`}
                                          chips={<>
                                              <SchoolChip school={schoolOfClass(item)}/>
-                                             {left === 0 ? <span className="chip chip-cancelled">{t('classes.full')}</span>
-                                                 : clash ? <span className="chip chip-warning">{t('classes.clashes', {name: clash})}</span>
-                                                     : <span className="chip">{t('classes.placesLeft', {n: left})}</span>}
-                                             {item.from > TODAY && <span
-                                                 className="chip chip-outline">{t('plan.startsOn', {when: dayMonth(item.from)})}</span>}
+                                             {left === 0 ? <Chip tone="cancelled">{t('classes.full')}</Chip>
+                                                 : clash ? <Chip tone="warning">{t('classes.clashes', {name: clash})}</Chip>
+                                                     : <Chip>{t('classes.placesLeft', {n: left})}</Chip>}
+                                             {item.from > TODAY && <Chip tone="outline">{t('plan.startsOn', {when: dayMonth(item.from)})}</Chip>}
                                          </>}
                                          onClick={() => router.navigate(`${base}/classes/${item.id}${guardian ? `?kid=${student}` : ''}`)}/>
                             );
@@ -167,10 +168,10 @@ export function Classes() {
                                     <SchoolChip school={pack.school ?? 'colibri'}/>
                                     {[...new Set(pack.classes.flatMap(id => classById(id).slots.map(slot => slot.weekday)))]
                                         .sort((a, b) => a - b).map(weekday => (
-                                            <span key={weekday} className="chip">{weekdayShort(weekday)}</span>
+                                            <Chip key={weekday}>{weekdayShort(weekday)}</Chip>
                                         ))}
                                     {mine.some(enrollment => enrollment.packageId === pack.id) &&
-                                        <span className="chip chip-confirmed">{t('classes.yourPackage')}</span>}
+                                        <Chip tone="confirmed">{t('classes.yourPackage')}</Chip>}
                                 </>}
                                 onClick={() => router.navigate(`${base}/classes/${pack.id}${guardian ? `?kid=${student}` : ''}`)}/>
                    ))}
@@ -178,9 +179,9 @@ export function Classes() {
             )}
             {join === 'free' && (school === 'all' || school === 'colibri') && (
                 <ul className="list">
-                    <ListRow title="Práctica libre en aparatos" oneLineTitle
-                             sub={`${dayShort('2026-11-27')} · ${timeRange('18:00', '20:00')} · Fernanda Gil`}
-                             chips={<span className="chip">{t('classes.placesLeft', {n: 1})}</span>}
+                    <ListRow title={classById(SAMPLE_IDS.freeHours).name} oneLineTitle
+                             sub={`${dayShort('2026-11-27')} · ${timeRange('18:00', '20:00')} · ${teacherName(classById(SAMPLE_IDS.freeHours).teacher)}`}
+                             chips={<Chip>{t('classes.placesLeft', {n: 1})}</Chip>}
                              onClick={() => router.navigate(`${base}/classes/libre${guardian ? `?kid=${student}` : ''}`)}/>
                 </ul>
             )}
@@ -225,10 +226,10 @@ function PackageWeek({pack}: { pack: typeof PACKAGES[number] }) {
                         {schedule.filter(entry => entry.slot.weekday === weekday).map(({item, slot}) => (
                             <ListRow key={`${item.id}-${slot.start}`} oneLineTitle title={item.name}
                                      sub={`${timeRange(slot.start, slot.end)} · ${teacherName(item.teacher)} · ${roomName(slot.room)}`}
-                                     chips={<span className="chip chip-outline">{t('detail.dates', {
+                                     chips={<Chip tone="outline">{t('detail.dates', {
                                          from: dayMonth(item.from),
                                          until: dayMonth(item.until)
-                                     })}</span>}/>
+                                     })}</Chip>}/>
                         ))}
                     </ul>
                 </section>
@@ -303,7 +304,7 @@ function ClassesCalendar({student, offered, school, onOpenClass, onJoin}: {
                     {t('classes.showJoinable')}
                 </button>
             </div>
-            {mine.some(session => isVacationDate(schoolOfClass(classById(session.classId)), day)) && <div className="banner banner-vacation">{t('vacation.classesCanceled')}</div>}
+            {mine.some(session => isVacationDate(schoolOfClass(classById(session.classId)), day)) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
             <h2 className="section-title">{dayLong(day)}</h2>
             {mine.length === 0 ? <p className="small muted">{t('classes.noClassThisDay')}</p> : mine.map(session => (
                 <SessionCard key={session.id} session={session} school={schoolOfClass(classById(session.classId))} onClick={() => onOpenClass(session.classId)}/>
@@ -321,8 +322,8 @@ function ClassesCalendar({student, offered, school, onOpenClass, onJoin}: {
                                              sub={`${timeRange(slot.start, slot.end)} · ${teacherName(item.teacher)} · ${roomName(slot.room)}`}
                                              chips={<>
                                                  <SchoolChip school={schoolOfClass(item)}/>
-                                                 {clash ? <span className="chip chip-warning">{t('classes.clashes', {name: clash})}</span>
-                                                     : <span className="chip">{t('classes.placesLeft', {n: placesLeft(item)})}</span>}
+                                                 {clash ? <Chip tone="warning">{t('classes.clashes', {name: clash})}</Chip>
+                                                     : <Chip>{t('classes.placesLeft', {n: placesLeft(item)})}</Chip>}
                                              </>}
                                              onClick={() => onJoin(item.id, day)}/>
                                 );
@@ -353,7 +354,7 @@ export function ClassDetail({id}: { id: string }) {
     const covered = item ? packageCovers(student, item.id) : false;
     const trialTaken = item ? (TRIALS_TAKEN[student] ?? []).includes(item.id) : true;
     const back = `${base}/classes${guardian ? `?kid=${student}` : ''}`;
-    const name = pack ? (pack.id === 'pk3' || pack.id === 'pk2' ? t(pack.id === 'pk3' ? 'payments.package3' : 'payments.package2') : packageLabel(pack.id)) : free ? 'Práctica libre en aparatos' : item?.name ?? '';
+    const name = pack ? (pack.id === 'pk3' || pack.id === 'pk2' ? t(pack.id === 'pk3' ? 'payments.package3' : 'payments.package2') : packageLabel(pack.id)) : free ? classById(SAMPLE_IDS.freeHours).name : item?.name ?? '';
     const visitPrice = PRICES.find(price => price.kind === 'visit' && (price.school ?? 'colibri') === (item ? schoolOfClass(item) : 'colibri'))?.amount ?? 250;
     const toast = useToast();
     /** In the live app, the database saves it (and may refuse: full, a clash, no price); the screen moves on once it's saved. */
@@ -437,11 +438,10 @@ export function ClassDetail({id}: { id: string }) {
                         from: dayMonth(item.from),
                         until: dayMonth(item.until)
                     })}</span>
-                    <span
-                        className={left === 0 ? 'chip chip-cancelled' : 'chip'}>{left === 0 ? t('classes.full') : t('detail.places', {
+                    <Chip tone={left === 0 ? 'cancelled' : undefined}>{left === 0 ? t('classes.full') : t('detail.places', {
                         n: left,
                         of: item.max ?? 0
-                    })}</span>
+                    })}</Chip>
                 </div>
             )}
             {pack && (
@@ -451,19 +451,19 @@ export function ClassDetail({id}: { id: string }) {
                 <div className="card">
                     <span className="small">{dayShort('2026-11-27')} · {timeRange('18:00', '20:00')} · Sala aérea 1 · Fernanda Gil</span>
                     <span className="small">{t('detail.freeBody', {amount: money(300), n: 4})}</span>
-                    <span className="chip">{t('plan.booked', {n: 3, of: 4})}</span>
+                    <Chip>{t('plan.booked', {n: 3, of: 4})}</Chip>
                 </div>
             )}
             {covered && (
                 <>
-                    <div className="banner banner-ok">{t('detail.whyCovered')}</div>
+                    <Banner tone="ok">{t('detail.whyCovered')}</Banner>
                     <h2 className="section-title">{t('classSheet.next')}</h2>
                     {next.map(session => <SessionCard key={session.id} session={session} showDate/>)}
                 </>
             )}
-            {hasPack && <div className="banner banner-ok">{t('detail.hasPackage')}</div>}
+            {hasPack && <Banner tone="ok">{t('detail.hasPackage')}</Banner>}
             {pack && !hasPack && <p className="hint">{t('detail.payDay', {day: payDay})}</p>}
-            {clash && <div className="banner banner-warning">{t('detail.clash', {name: clash})}</div>}
+            {clash && <Banner tone="warning">{t('detail.clash', {name: clash})}</Banner>}
             {item && left > 0 && !covered && !clash && (
                 <>
                     {howOptions.length === 1 ? (
@@ -490,7 +490,7 @@ export function ClassDone() {
     const kind = router.query.get('kind') ?? 'enroll';
     const id = router.query.get('c') ?? '';
     const pack = PACKAGES.find(item => item.id === id);
-    const name = pack ? t(pack.id === 'pk3' ? 'payments.package3' : 'payments.package2') : id === 'libre' ? 'Práctica libre en aparatos' : classById(id).name;
+    const name = pack ? t(pack.id === 'pk3' ? 'payments.package3' : 'payments.package2') : classById(id).name;
     const kid = router.query.get('kid');
     return (
         <Screen title={t('classes.title')} nav={false} back={`${base}/classes`}

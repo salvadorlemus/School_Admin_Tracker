@@ -2,7 +2,7 @@ import {LIVE} from '../../live/state';
 import {adminLive} from '../../live/admin';
 import {useState} from 'react';
 import {t, type TextKey} from '../../lib/texts';
-import {dayMonth, dayShort, decimal, money, monthInSentence, monthShort, monthYear, personName, time} from '../../lib/format';
+import {dayMonth, dayShort, decimal, money, monthInSentence, monthShort, monthYear, personName, time, listOf} from '../../lib/format';
 import {useRouter} from '../../lib/router';
 import {Screen} from '../../ui/Screen';
 import {DateField, EmailField, ListRow, MenuText, MoneyField, PhotoPicker, SearchField, SelectField, TextArea, TextField} from '../../ui/Fields';
@@ -10,8 +10,10 @@ import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {DoneMessage, SchoolLogo} from '../shared/pieces';
 import {SCHOOL_LOGOS} from '../../mock/data';
-import {ADMIN_LOG, APP_USAGE, BILLING_PAYMENTS, detailsOf, SCHOOL_ROWS, type UsageRow} from '../../mock/admin';
+import {ADMIN_LOG, APP_USAGE, BILLING_PAYMENTS, detailsOf, SCHOOL_ROWS, type UsageRow, schoolRowName} from '../../mock/admin';
 import {LanguageRow, PasswordRow, SignOutButton, ThemeRow, LegalRow} from '../shared/Common';
+import {Chip, Progress, Stat} from '../../ui/Display';
+import {ADMIN_LOG_SAMPLE, NEW_SCHOOL, SAMPLE_IDS} from '../../mock/samples';
 
 /** The platform admin panel: schools, their billing, usage counts. Never a school's students or records. */
 
@@ -19,9 +21,9 @@ import {LanguageRow, PasswordRow, SignOutButton, ThemeRow, LegalRow} from '../sh
 const PLATFORM_GB = 100;
 
 const billingChip = (billing: 'ok' | 'soon' | 'late', due?: { month: string; on: string }) => ({
-    ok: <span className="chip chip-confirmed">{t('admin.upToDate')}</span>,
-    soon: <span className="chip chip-warning">{t('admin.dueSoon', {when: dayMonth(due?.on ?? '2026-12-01')})}</span>,
-    late: <span className="chip chip-rejected">{t('admin.overdue', {month: monthShort(due?.month ?? '2026-10-01')})}</span>,
+    ok: <Chip tone="confirmed">{t('admin.upToDate')}</Chip>,
+    soon: <Chip tone="warning">{t('admin.dueSoon', {when: dayMonth(due?.on ?? '2026-12-01')})}</Chip>,
+    late: <Chip tone="rejected">{t('admin.overdue', {month: monthShort(due?.month ?? '2026-10-01')})}</Chip>,
 }[billing]);
 
 export function Schools() {
@@ -37,7 +39,7 @@ export function Schools() {
             <div className="card">
                 <div className="row"><span className="strong">{t('admin.totalStorage')}</span><Icon name="chart"/></div>
                 <span className="huge num">{t('admin.gb', {n: decimal(usedGb)})}</span>
-                <div className="progress"><span style={{width: `${Math.min(100, usedGb / PLATFORM_GB * 100)}%`}}/></div>
+                <Progress value={usedGb} max={PLATFORM_GB} label={t('admin.totalStorage')}/>
                 <span className="small muted">{t('admin.totalStorageSub', {
                     of: PLATFORM_GB,
                     n: SCHOOL_ROWS.length
@@ -51,12 +53,12 @@ export function Schools() {
                 <button key={s.id} type="button" className={s.enabled ? 'card' : 'card card-cancelled'}
                         onClick={() => router.navigate(`/a/schools/${s.id}`)}>
                     <div className="row"><span className="row-start align-center min-w-0" ><SchoolLogo school={s.id} size="md"/><span className="big">{s.name}</span></span>{s.enabled ? billingChip(s.billing, s.due) :
-                        <span className="chip chip-cancelled">{t('admin.disabled')}</span>}</div>
-                    <span className="small muted">{s.directors.map(d => d.name).join(', ')}</span>
+                        <Chip tone="cancelled">{t('admin.disabled')}</Chip>}</div>
+                    <span className="small muted">{listOf(s.directors.map(d => d.name))}</span>
                     <div className="stats mt-xs" >
-                        <div className="stat"><strong>{s.students}</strong>{t('admin.students')}</div>
-                        <div className="stat"><strong>{s.checkins}</strong>{t('admin.checkins')}</div>
-                        <div className="stat"><strong>{decimal(s.storage)}</strong>{t('admin.storage')}</div>
+                        <Stat value={s.students} label={t('admin.students')}/>
+                        <Stat value={s.checkins} label={t('admin.checkins')}/>
+                        <Stat value={decimal(s.storage)} label={t('admin.storage')}/>
                     </div>
                     {/* Every school shows the same counts, whatever its billing. */}
                     {<span className="small muted">{t('admin.usageLine', {
@@ -112,9 +114,9 @@ export function AdminUsage() {
                           onChange={setSchool} options={options}/>
             </div>
             <div className="stats">
-                <div className="stat"><strong>{sum(item => item.checkins)}</strong>{t('admin.checkins')}</div>
-                <div className="stat"><strong>{sum(item => item.active)}</strong>{t('admin.activePeople')}</div>
-                <div className="stat"><strong>{picked ? 1 : SCHOOL_ROWS.length}</strong>{t('admin.schoolsCount')}</div>
+                <Stat value={sum(item => item.checkins)} label={t('admin.checkins')}/>
+                <Stat value={sum(item => item.active)} label={t('admin.activePeople')}/>
+                <Stat value={picked ? 1 : SCHOOL_ROWS.length} label={t('admin.schoolsCount')}/>
             </div>
             <h3 className="section-title">{t('admin.topActions')}</h3>
             <ul className="list">
@@ -175,7 +177,7 @@ export function SchoolNew() {
     ].filter(Boolean) as string[];
     return (
         <Screen title={t('admin.newSchool')} back="/a/schools" nav={false}
-                note={missing.length ? t('activity.missing', {list: missing.join(', ')}) : t('admin.inviteNote')}
+                note={missing.length ? t('activity.missing', {list: listOf(missing)}) : t('admin.inviteNote')}
                 footer={<button type="button" className="btn btn-lg" disabled={missing.length > 0 || busy}
                                 onClick={async () => {
                                     if (LIVE.on) {
@@ -223,7 +225,7 @@ export function SchoolNew() {
 export function SchoolCreated() {
     const router = useRouter();
     const toast = useToast();
-    const name = router.query.get('name') || 'Estudio Aéreo del Sur';
+    const name = router.query.get('name') || NEW_SCHOOL;
     const email = router.query.get('email') || 'rosa.garza@aereodelsur.mx';
     return (
         <Screen title={t('admin.newSchool')} back="/a/schools" nav={false}
@@ -253,8 +255,8 @@ export function AdminPayments() {
                     name="plus"/>{t('admin.recordPayment')}</button>}>
             <h2 className="section-title">{t('admin.overdueList')}</h2>
             <ul className="list">
-                <ListRow title="Casa Pirueta" sub={t('admin.overdueRow', {month: monthInSentence('2026-10-01'), amount: money(1000)})}
-                         right={<span className="chip chip-rejected">{t('admin.overdue', {month: monthShort('2026-10-01')})}</span>}/>
+                <ListRow title={schoolRowName(SAMPLE_IDS.disabledSchool)} sub={t('admin.overdueRow', {month: monthInSentence('2026-10-01'), amount: money(1000)})}
+                         right={<Chip tone="rejected">{t('admin.overdue', {month: monthShort('2026-10-01')})}</Chip>}/>
             </ul>
             <h2 className="section-title">{t('admin.upcoming')}</h2>
             <ul className="list">
@@ -264,7 +266,7 @@ export function AdminPayments() {
                 <ListRow title={`${dayShort('2026-12-01')} · Estudio Aéreo Colibrí`}
                          sub={t('admin.paymentDue', {amount: money(1500)})}/>
                 <ListRow title={`${dayShort('2026-12-15')} · Casa Pirueta`} sub={t('admin.reminderMine')}
-                         right={<span className="chip">{t('admin.reminder')}</span>}/>
+                         right={<Chip>{t('admin.reminder')}</Chip>}/>
             </ul>
             <h2 className="section-title">{t('admin.history')}</h2>
             <ul className="list">
@@ -351,12 +353,13 @@ function logText(row: (typeof ADMIN_LOG)[number]): string {
 }
 
 export function AdminLog() {
-    const rows = [
-        [t('admin.logPayment', {school: 'Estudio Aéreo Colibrí', amount: money(1500)}), '2026-11-02', '10:12'],
-        [t('admin.logInvite', {name: 'Pablo Méndez', school: 'Estudio Aéreo Colibrí'}), '2026-10-20', '17:40'],
-        [t('admin.logDisable', {school: 'Casa Pirueta'}), '2026-10-14', '09:03'],
-        [t('admin.logCreate', {school: 'Ámbar Danza Aérea'}), '2026-08-28', '12:30'],
-    ];
+    const rows = ADMIN_LOG_SAMPLE.map(row => {
+        const school = schoolRowName(row.school);
+        const text = row.kind === 'payment' ? t('admin.logPayment', {school, amount: money(row.amount ?? 0)})
+            : row.kind === 'invite' ? t('admin.logInvite', {name: row.name ?? '', school})
+                : row.kind === 'disable' ? t('admin.logDisable', {school}) : t('admin.logCreate', {school});
+        return [text, row.date, row.time];
+    });
     if (LIVE.on) rows.splice(0, rows.length, ...ADMIN_LOG.map(row => [logText(row), row.at.slice(0, 10), new Date(row.at).toTimeString().slice(0, 5)]));
     return (
         <Screen title={t('nav.log')} subtitle={t('admin.logSub')}>
@@ -495,7 +498,7 @@ export function AdminSchoolEdit({id}: { id: string }) {
         !(Number(day) >= 1 && Number(day) <= 28) && t('admin.billingDay')].filter(Boolean) as string[];
     return (
         <Screen title={t('admin.editDetails')} subtitle={school.name} back={`/a/schools/${school.id}`} nav={false}
-                note={missing.length ? t('activity.missing', {list: missing.join(', ')}) : undefined}
+                note={missing.length ? t('activity.missing', {list: listOf(missing)}) : undefined}
                 footer={<button type="button" className="btn btn-lg" disabled={missing.length > 0} onClick={async () => {
                     if (LIVE.on) {
                         const problem = await adminLive.saveDetails(school.id, {name: name.trim(), zone: tz, fee: Number(fee), billingDay: Number(day), trialEnd,

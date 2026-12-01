@@ -1,7 +1,7 @@
 import {LIVE} from '../../live/state';
 import {saveCardPhoto, saveStaffPhoto} from '../../live/files';
 import {useState} from 'react';
-import {personName} from '../../lib/format';
+import {personName, listOf} from '../../lib/format';
 import {t} from '../../lib/texts';
 import {useRouter} from '../../lib/router';
 import {GUARDIAN_KIDS, type SchoolId, SCHOOLS, SOFIA_SCHOOLS, STAFF_ME, studentById, TEACHERS, teacherSchools, ME, GUARDIAN_SCHOOLS} from '../../mock/data';
@@ -44,7 +44,7 @@ export function CardSheet({role, open, onClose}: { role: Role; open: boolean; on
                 <DetailsCard own title={t('account.profile')} name={teacher.name} phone={teacher.phone}
                              email={teacher.email}/>
                 <p className="hint">{t('staff.why')}</p>
-                {teacherSchools(teacher).length > 1 && <p className="hint">{t('staff.oneCard', {schools: teacherSchools(teacher).map(id => SCHOOLS[id].short).join(', ')})}</p>}
+                {teacherSchools(teacher).length > 1 && <p className="hint">{t('staff.oneCard', {schools: listOf(teacherSchools(teacher).map(id => SCHOOLS[id].short))})}</p>}
             </Sheet>
         );
     }

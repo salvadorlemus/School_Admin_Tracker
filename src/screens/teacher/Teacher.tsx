@@ -16,8 +16,7 @@ import {
     time,
     timeRange,
     weekdayOf,
-    weekdayShort
-} from '../../lib/format';
+    weekdayShort, listOf} from '../../lib/format';
 import {useRouter} from '../../lib/router';
 import {AMBAR_STUDENTS, classById, CLASSES, isVacationDate, PACKAGES, PROOFS, roomName, SCHOOLS, schoolOfClass, schoolOfSession, sessionById, SESSIONS, STRESS, STUDENTS, studentById, teacherName, TEACHERS, sessionWindow, TODAY, TODAY_ROSTER, type Session, rosterOf, guestsOf, studentsOf, classStudents} from '../../mock/data';
 import {teacherOf} from '../../mock/changes';
@@ -32,6 +31,8 @@ import {useStaffCard} from './StaffCard';
 import {PayView} from '../shared/PayView';
 import {coversText, methodText, planText} from '../shared/labels';
 import {monthPayment} from '../../mock/pay';
+import {Banner, Chip, Stat} from '../../ui/Display';
+import {SAMPLE_IDS} from '../../mock/samples';
 
 /** Teacher screens (Mariana Alvarez, at Helios). A director who teaches reaches them under /d/. */
 
@@ -118,14 +119,14 @@ export function Schedule() {
                 })}
             </div>
             <DotLegend/>
-            {isVacationDate(school, TODAY) && <div className="banner banner-vacation">{t('vacation.classesCanceled')}</div>}
+            {isVacationDate(school, TODAY) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
             <p className="hint">{t('schedule.hint')}</p>
             <h2 ref={todayList} className="section-title">{t('schedule.today')}</h2>
             {today.length === 0 && <Empty>{t('schedule.empty')}</Empty>}
             {today.map(session => <SessionCard key={session.id} session={session} onClick={open(session)}
                                                extra={extra(session)}/>)}
             <Sheet open={day.open} onClose={day.close} title={day.item ? dayLong(day.item) : ''}>
-                {day.item && isVacationDate(school, day.item) && <div className="banner banner-vacation">{t('vacation.classesCanceled')}</div>}
+                {day.item && isVacationDate(school, day.item) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
                 {onDay.map(session => <SessionCard key={session.id} session={session} onClick={open(session)}
                                                    extra={extra(session)}/>)}
             </Sheet>
@@ -159,7 +160,7 @@ export function SessionScreen({id}: { id: string }) {
     const recordOf = record ? studentById(record.student) : null;
     // Every correction stays in the history (stress data: a dozen of them).
     const history = schoolOfSession(session) !== 'colibri' ? [] : [
-        {title: t('att.logAdded', {name: 'Héctor Navarro'}), sub: `Mariana Ruiz · ${time('10:11')}`},
+        {title: t('att.logAdded', {name: personName(studentById(SAMPLE_IDS.feeOwed).name)}), sub: `${teacherName(SAMPLE_IDS.recordedBy)} · ${time('10:11')}`},
         ...(STRESS ? STUDENTS.slice(0, 12).map((student, index) => ({
             title: t(index % 2 ? 'att.logAdded' : 'att.logRemoved', {name: student.name}),
             sub: `Ana Torres · ${time(`11:${String(index * 4).padStart(2, '0')}`)}`,
@@ -186,12 +187,11 @@ export function SessionScreen({id}: { id: string }) {
                             name="plus"/>{t(before ? 'session.add' : 'session.addShort')}</button>
                     </div>
                 }>
-            {session.replaces && <div
-                className="banner">{t('session.isReplacement', {when: dayShort(sessionById(session.replaces).date)})}</div>}
+            {session.replaces && <Banner>{t('session.isReplacement', {when: dayShort(sessionById(session.replaces).date)})}</Banner>}
             <div className="stats">
-                <div className="stat"><strong>{arrived.length}</strong>{t('session.arrived')}</div>
-                <div className="stat"><strong>{roster.length}</strong>{t('session.expected')}</div>
-                <div className="stat"><strong>{held ? guestsOf(session) : 0}</strong>{t('att.guests')}</div>
+                <Stat value={arrived.length} label={t('session.arrived')}/>
+                <Stat value={roster.length} label={t('session.expected')}/>
+                <Stat value={held ? guestsOf(session) : 0} label={t('att.guests')}/>
             </div>
             <p className="hint">{t('session.whoCanCome')}</p>
             <h2 className="section-title">{t(before ? 'session.didntCome' : 'session.notYet')}</h2>
@@ -201,9 +201,8 @@ export function SessionScreen({id}: { id: string }) {
                     return (
                         <ListRow key={entry.student} left={<Avatar name={student.name}/>}
                                  title={personName(student.name)}
-                                 chips={<>{student.health && <span className="chip chip-rejected"><Icon name="heart"
-                                                                                                        size={12}/>{t('students.health')}</span>}<span
-                                     className="chip">{planText(student)}</span>{student.termsPending &&
+                                 chips={<>{student.health && <Chip tone="rejected"><Icon name="heart"
+                                                                                                        size={12}/>{t('students.health')}</Chip>}<Chip>{planText(student)}</Chip>{student.termsPending &&
                                      <TermsChip/>}{!['confirmed', 'visit'].includes(monthPayment(student.id)) &&
                                      <UnpaidChip/>}</>}
                                  onClick={() => router.navigate(director ? `/d/students/${student.id}` : `/t/student/${student.id}`)}/>
@@ -219,10 +218,9 @@ export function SessionScreen({id}: { id: string }) {
                         <ListRow key={entry.student} left={<Avatar name={student.name}/>}
                                  title={personName(student.name)}
                                  sub={director ? `${entry.at}${entry.by ? ` · ${t('session.byGuardian')}` : ''}` : entry.by ? t('session.byGuardian') : undefined}
-                                 chips={<>{student.health && <span className="chip chip-rejected"><Icon name="heart"
-                                                                                                        size={12}/>{t('students.health')}</span>}<span
-                                     className="chip">{planText(student)}</span>{student.overPlan &&
-                                     <span className="chip chip-over">{t('chip.overPlan')}</span>}</>}
+                                 chips={<>{student.health && <Chip tone="rejected"><Icon name="heart"
+                                                                                                        size={12}/>{t('students.health')}</Chip>}<Chip>{planText(student)}</Chip>{student.overPlan &&
+                                     <Chip tone="over">{t('chip.overPlan')}</Chip>}</>}
                                  right={director ?
                                      <span className="row-action"><Icon name="edit" size={16}/>{t('att.fix')}</span> :
                                      <span className="small num">{entry.at}</span>}
@@ -230,8 +228,8 @@ export function SessionScreen({id}: { id: string }) {
                     );
                 })}
                 {held && (
-                    <ListRow left={<Avatar name="Diego Herrera"/>} title="Diego Herrera" sub={t('att.guestRow')}
-                             chips={<span className="chip">{t('att.guestChip')}</span>}/>
+                    <ListRow left={<Avatar name={teacherName(SAMPLE_IDS.guestTeacher)}/>} title={teacherName(SAMPLE_IDS.guestTeacher)} sub={t('att.guestRow')}
+                             chips={<Chip>{t('att.guestChip')}</Chip>}/>
                 )}
             </ul>
             {director && (
@@ -365,7 +363,7 @@ export function AddAttendance({id}: { id: string }) {
                            hint={planText(student)}
                            checked={picked.includes(student.id)}
                            onChange={on => setPicked(list => on ? [...list, student.id] : list.filter(x => x !== student.id))}/>
-                    {student.termsPending && <div className="banner banner-terms small">{t('add.termsNote')}</div>}
+                    {student.termsPending && <Banner tone="terms" small>{t('add.termsNote')}</Banner>}
                 </div>
             ))}
         </Screen>
@@ -424,11 +422,10 @@ export function Students() {
                                          title={personName(student.name)}
                                          sub={student.health ? student.health : planText(student)}
                                          chips={<>{student.health &&
-                                             <span className="chip chip-rejected"><Icon name="heart"
-                                                                                        size={12}/>{t('students.health')}</span>}
+                                             <Chip tone="rejected"><Icon name="heart"
+                                                                                        size={12}/>{t('students.health')}</Chip>}
                                              {student.minor &&
-                                                 <span
-                                                     className="chip">{t('card.minor')}</span>}{student.termsPending &&
+                                                 <Chip>{t('card.minor')}</Chip>}{student.termsPending &&
                                                  <TermsChip/>}
                                              {!['confirmed', 'visit'].includes(monthPayment(student.id)) &&
                                                  <UnpaidChip/>}</>}
@@ -555,7 +552,7 @@ export function StaffCardEdit() {
     const [busy, setBusy] = useState(false);
     return (
         <Screen title={t('staff.myCard')} back={home} nav={false}
-                note={card.missing.length ? t('activity.missing', {list: card.missing.join(', ')}) : undefined}
+                note={card.missing.length ? t('activity.missing', {list: listOf(card.missing)}) : undefined}
                 footer={<button type="button" className="btn btn-lg" disabled={card.missing.length > 0 || busy} onClick={async () => {
                     if (LIVE.on) {
                         setBusy(true);

@@ -33,6 +33,7 @@ import {
 } from '../../mock/insights';
 import {Screen} from '../../ui/Screen';
 import {Avatar, Empty, ListRow, Skeleton, useBriefLoading} from '../../ui/Fields';
+import {BarColumn, Chip, Progress} from '../../ui/Display';
 
 const pct = (value: number) => `${Math.round(value * 100)}%`;
 const inSentence = monthInSentence;
@@ -58,7 +59,7 @@ function Trend({now, last, higherIsBetter, kind}: {
 
 /** A number in its colour, with its tone said in words too (colour alone never carries it). */
 function ToneChip({tone, children}: { tone: Tone; children: ReactNode }) {
-    return <span className="chip tone-chip" data-tone={tone}>{children}</span>;
+    return <Chip className="tone-chip" data-tone={tone}>{children}</Chip>;
 }
 
 interface Metric {
@@ -267,8 +268,7 @@ export function InsightScreen({id}: { id: string }) {
                         <ListRow key={row.classId} title={classById(row.classId).name}
                                  sub={<>
                                      {whoWhen(row.classId)}
-                                     <span className="progress progress-inline" ><span
-                                         style={{width: `${Math.round(row.enrolled / row.max * 100)}%`}}/></span>
+                                     <Progress value={row.enrolled} max={row.max} inline/>
                                      {t('ins.fillRow', {
                                          enrolled: row.enrolled,
                                          max: row.max,
@@ -306,8 +306,7 @@ export function InsightScreen({id}: { id: string }) {
                         <ListRow key={row.student} left={<Avatar name={studentById(row.student).name}/>}
                                  title={personName(studentById(row.student).name)}
                                  sub={t('ins.lastSeen', {when: dayMonth(row.lastSeen)})}
-                                 chips={<>{row.reasons.map(reason => <span key={reason}
-                                                                           className="chip chip-warning">{t(`ins.reason.${reason}` as const)}</span>)}</>}
+                                 chips={<>{row.reasons.map(reason => <Chip key={reason} tone="warning">{t(`ins.reason.${reason}` as const)}</Chip>)}</>}
                                  onClick={() => router.navigate(`/d/students/${row.student}`)}/>
                     ))}
                 </ul>}
@@ -332,8 +331,8 @@ export function InsightScreen({id}: { id: string }) {
                     {LATE_MONTHS.map(row => (
                         <div key={row.month} role="listitem" className="bar-col">
                             <span className="small num">{pct(row.rate)}</span>
-                            <span className="bar" data-tone={lateTone(row.rate)}
-                                  style={{height: `${Math.round(row.rate * 300)}px`}}/>
+                            {/* The chart's 90px are a 30% late rate. */}
+                            <span className="bar-tone" data-tone={lateTone(row.rate)}><BarColumn value={row.rate / 0.3}/></span>
                             <span className="small muted">{monthName(`${row.month}-01`).slice(0, 3)}</span>
                         </div>
                     ))}
@@ -364,7 +363,7 @@ export function InsightScreen({id}: { id: string }) {
                                      after1: row.after1,
                                      after3: row.after3 ?? '—'
                                  })}
-                                 right={row.after3 === null ? <span className="chip">{t('ins.tooSoon')}</span>
+                                 right={row.after3 === null ? <Chip>{t('ins.tooSoon')}</Chip>
                                      : <ToneChip
                                          tone={retentionTone(row.after3 / row.joined)}>{pct(row.after3 / row.joined)}</ToneChip>}/>
                     ))}

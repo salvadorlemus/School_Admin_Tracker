@@ -11,6 +11,8 @@ import {BareScreen} from '../../ui/Screen';
 import {Icon} from '../../ui/Icon';
 import {useToast} from '../../ui/Layers';
 import {PeopleEditor, useCardForm, type CardValues, type Person} from '../shared/CardForm';
+import {Progress} from '../../ui/Display';
+import {listOf} from '../../lib/format';
 
 /**
  * Registration on the real data (rule 14): an invited adult student fills in their card, then reads
@@ -320,11 +322,8 @@ export function TermsStep({school, schoolName, step, names, onAccept}: {
             <div className="stack-sm reader-head">
                 <p className="small muted">{t('legal.alsoRead')} <a href="#/legal">{t('legal.link')}</a></p>
                 {names.length > 1 &&
-                    <p className="small">{t('terms.forKids', {names: names.map(n => n.split(' ')[0]).join(', ')})}</p>}
-                <div className="progress" role="progressbar" aria-label={t('terms.progress')} aria-valuemin={0}
-                     aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
-                    <span style={{width: `${Math.round(progress * 100)}%`}}/>
-                </div>
+                    <p className="small">{t('terms.forKids', {names: listOf(names.map(n => n.split(' ')[0]))})}</p>}
+                <Progress value={progress} max={1} label={t('terms.progress')}/>
                 <p className={reached ? 'small strong text-confirmed' : 'small muted'} aria-live="polite">
                     {reached ? <><Icon name="check" size={14}/> {t('terms.reached')}</> : pages ? t('terms.page', {
                         at: Math.min(pages, Math.floor(progress * pages) + 1),

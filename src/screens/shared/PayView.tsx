@@ -7,6 +7,7 @@ import {classById, PRICES, TODAY, type SchoolId} from '../../mock/data';
 import {answerTeacherPayment, nextPayday, paymentsFor, payRule, type PayRule, periodsOf, ruleFor, teacherPay} from '../../mock/pay';
 import {ListRow, MenuText, Skeleton, TextArea, useBriefLoading} from '../../ui/Fields';
 import {Sheet, useSheetRoute, useToast} from '../../ui/Layers';
+import {Chip} from '../../ui/Display';
 
 /** One line saying how this school pays, so the amounts can be checked by hand. */
 export function schemeLine(rule: PayRule, teacher?: string): string {
@@ -47,16 +48,16 @@ function PaymentStatus({teacher, school, period, payday, due, viewer}: {
     if (!last) {
         return viewer === 'director' ? (
             <div className="card">
-                <div className="row"><span className="strong">{t('tpayRec.toPay', {amount: money(due)})}</span><span className="chip chip-warning">{t('tpayRec.stateUnpaid')}</span></div>
+                <div className="row"><span className="strong">{t('tpayRec.toPay', {amount: money(due)})}</span><Chip tone="warning">{t('tpayRec.stateUnpaid')}</Chip></div>
                 <span className="small muted">{t('tpayRec.payday', {when: dayMonth(payday)})}</span>
                 <button type="button" className="btn" onClick={record}><Icon name="pay" size={18}/>{t('tpayRec.record')}</button>
             </div>
         ) : <p className="small muted">{t('tpayRec.notYetTeacher', {when: dayMonth(payday)})}</p>;
     }
     const chip = {
-        paid: <span className="chip chip-uploaded">{t('tpayRec.statePaid')}</span>,
-        confirmed: <span className="chip chip-confirmed">{t('tpayRec.stateConfirmed')}</span>,
-        flagged: <span className="chip chip-rejected">{t('tpayRec.stateFlagged')}</span>,
+        paid: <Chip tone="uploaded">{t('tpayRec.statePaid')}</Chip>,
+        confirmed: <Chip tone="confirmed">{t('tpayRec.stateConfirmed')}</Chip>,
+        flagged: <Chip tone="rejected">{t('tpayRec.stateFlagged')}</Chip>,
     }[last.state];
     return (
         <div className="card">

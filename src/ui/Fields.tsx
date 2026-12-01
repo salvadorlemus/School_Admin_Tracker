@@ -4,6 +4,7 @@ import {t} from '../lib/texts';
 import {dayField, initials, time} from '../lib/format';
 import {useRouter} from '../lib/router';
 import {Icon} from './Icon';
+import {Chip} from './Display';
 
 /**
  * Form pieces. Each text field says what it holds (type, inputMode, autoComplete), so the phone
@@ -168,7 +169,7 @@ export function MenuText({id, label, value, options, onChange}: {
 export function Skeleton({rows = 3, card}: { rows?: number; card?: boolean }) {
     return (
         <div className={card ? 'card skeleton' : 'skeleton'} aria-busy="true" aria-label={t('common.loading')}>
-            {Array.from({length: rows}, (_, index) => <span key={index} className="skeleton-bar" style={{width: `${[92, 70, 82, 58][index % 4]}%`}}/>)}
+            {Array.from({length: rows}, (_, index) => <span key={index} className="skeleton-bar"/>)}
         </div>
     );
 }
@@ -397,7 +398,7 @@ export function Avatar({name, large, photo}: { name: string; large?: boolean; ph
 function fewChips(chips: ReactNode): ReactNode {
     const items = Children.toArray(isValidElement<{ children?: ReactNode }>(chips) && chips.type === Fragment ? chips.props.children : chips);
     if (items.length <= 2) return items;
-    return <>{items.slice(0, 2)}<span className="chip chip-outline" aria-label={t('chip.moreN', {n: items.length - 2})}>+{items.length - 2}</span></>;
+    return <>{items.slice(0, 2)}<Chip tone="outline" aria-label={t('chip.moreN', {n: items.length - 2})}>+{items.length - 2}</Chip></>;
 }
 
 export function ListRow({title, sub, left, right, chips, onClick, fixed, oneLineTitle}: {
