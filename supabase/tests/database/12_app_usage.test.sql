@@ -1,7 +1,7 @@
 -- Privacy-safe app usage events and role-restricted summaries.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(14);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -88,6 +88,23 @@ select is((select event_count from public.app_usage_summary()
     'the platform admin reads counts per school and event');
 select is((select count(*)::int from public.app_usage_summary()), 2,
     'one row per school and event');
+
+-- ---- At most 60 events a minute per login, the rest dropped quietly ----
+select pg_temp.act_as(pg_temp.id('u_teacher'));
+select lives_ok($$ select public.track_app_event('button.flood', '/t/schedule', pg_temp.id('A'), 't',
+    'session-flood-12345') from generate_series(1, 75) $$,
+    'events over the limit don''t raise an error');
+select pg_temp.act_as(pg_temp.id('u_student'));
+select public.track_app_event('button.after', '/s/home', pg_temp.id('A'), 's', 'session-abcde-12345');
+select throws_ok($$ select * from private.app_event_rate $$,
+    '42501', null, 'no one reads the per-login counter');
+select pg_temp.act_as(pg_temp.id('u_admin'));
+select is((select event_count from public.app_usage_summary()
+           where school_id = pg_temp.id('A') and event_name = 'button.flood'), 60::bigint,
+    'one login records at most 60 events a minute');
+select is((select event_count from public.app_usage_summary()
+           where school_id = pg_temp.id('A') and event_name = 'button.after'), 1::bigint,
+    'another login''s events still count');
 
 select pg_temp.act_as_anon();
 select throws_ok($$ select public.track_app_event('screen_view', '/s/home', pg_temp.id('A'), 's',
