@@ -630,53 +630,12 @@ button.list-row:hover { background: var(--color-surface-2); }
 .list-row .chev { color: var(--color-faint); flex: none; }
 .list-row-title { font-weight: 600; }
 .list-row-sub { font-size: var(--fs-sm); color: var(--color-muted); }
-.class-list-title {
-    display: block;
-    flex: 1 1 auto;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    height: 20px;
-    max-height: 20px;
-    line-height: 20px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    word-break: normal;
-}
-
-.list-row-one-line-title {
-    min-height: 68px;
-    height: auto;
-    padding-top: 9px;
-    padding-bottom: 9px;
-}
-.list-row-one-line-title > .grow {
-    min-height: 50px;
-    height: auto;
-    overflow: visible;
-    gap: 3px;
-}
-.list-row-one-line-title .list-row-sub {
-    display: block;
-    height: 18px;
-    line-height: 18px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.list-row-one-line-title > .grow > .wrap {
-    min-height: 18px;
-    height: auto;
-    flex-wrap: nowrap;
-    overflow: visible;
-}
-
-.list-row > .grow,
-.list-row > .grow .list-row-title.class-list-title {
-    min-width: 0;
-    overflow: hidden;
-}
+/* A row whose title and line below stay on one line each ("…" when long), whatever the screen's width. */
+.list-row-one-line-title > .grow { gap: 3px; }
+.list-row-one-line-title .list-row-title,
+.list-row-one-line-title .list-row-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-row-one-line-title > .grow > .wrap { flex-wrap: nowrap; }
+.list-row > .grow { min-width: 0; overflow: hidden; }
 
 .chip {
     flex: none;
@@ -1314,8 +1273,8 @@ details.collapse > div { padding: 0 16px 14px; display: flex; flex-direction: co
 .session-card-head > .num { flex: 1 1 auto; min-width: 0; }
 .session-card-chips { flex: 0 1 auto; min-width: 0; justify-content: flex-end; flex-wrap: nowrap; }
 .carousel-card .session-card-head { flex-wrap: nowrap; align-items: flex-start; }
-.carousel-card .session-card-head > .num { flex: 1 1 auto; max-width: none; white-space: nowrap; overflow: visible; text-overflow: clip; }
-.carousel-card .session-card-head > .session-card-chips { flex: 0 0 auto; max-width: none; overflow: visible; }
+.carousel-card .session-card-head > .num { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.carousel-card .session-card-head > .session-card-chips { flex: none; }
 .session-status-chips { flex-wrap: wrap; justify-content: flex-start; }
 /* A section title with a link beside it: both on one line, centred. */
 .section-head .section-title { margin: 0; }
@@ -1573,7 +1532,6 @@ details.collapse > div { padding: 0 16px 14px; display: flex; flex-direction: co
     /* The month keeps days short on a wide column, so it fits the window. */
     html:not(.framed) .month button { aspect-ratio: auto; min-height: 64px; }
 }
-
 
 /* Wide windows: the bottom bar becomes a side menu, with the app's name at its top. */
 @media (min-width: 900px) {

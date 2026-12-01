@@ -1,16 +1,16 @@
 import {LIVE} from '../../live/state';
 import {adminLive} from '../../live/admin';
 import {useState} from 'react';
-import {t} from '../../lib/texts';
+import {t, type TextKey} from '../../lib/texts';
 import {dayMonth, dayShort, decimal, money, monthInSentence, monthShort, monthYear, personName, time} from '../../lib/format';
 import {useRouter} from '../../lib/router';
 import {Screen} from '../../ui/Screen';
-import {DateField, EmailField, ListRow, MoneyField, PhotoPicker, SearchField, SelectField, TextArea, TextField} from '../../ui/Fields';
+import {DateField, EmailField, ListRow, MenuText, MoneyField, PhotoPicker, SearchField, SelectField, TextArea, TextField} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {DoneMessage, SchoolLogo} from '../shared/pieces';
 import {SCHOOL_LOGOS} from '../../mock/data';
-import {ADMIN_LOG, BILLING_PAYMENTS, detailsOf, SCHOOL_ROWS} from '../../mock/admin';
+import {ADMIN_LOG, APP_USAGE, BILLING_PAYMENTS, detailsOf, SCHOOL_ROWS, type UsageRow} from '../../mock/admin';
 import {LanguageRow, PasswordRow, SignOutButton, ThemeRow, LegalRow} from '../shared/Common';
 
 /** The platform admin panel: schools, their billing, usage counts. Never a school's students or records. */
@@ -65,6 +65,86 @@ export function Schools() {
                     })}</span>}
                 </button>
             ))}
+        </Screen>
+    );
+}
+
+/** What each event is called on the usage screen; the rest show as "Other action" with their key. */
+const EVENT_LABELS: Record<string, TextKey> = {
+    'screen_view': 'admin.screenViews',
+    'menu.payments': 'admin.menuPayments',
+    'menu.classes': 'admin.menuClasses',
+    'menu.students': 'admin.menuStudents',
+    'button.notices': 'admin.openNotices',
+    'button.register_student': 'admin.registerStudent',
+    'button.card': 'admin.openCard',
+    'payment.review_confirmed': 'admin.confirmPayment',
+    'payment.screenshot_upload': 'admin.uploadScreenshot',
+};
+const eventLabel = (event: string) => EVENT_LABELS[event] ? t(EVENT_LABELS[event]) : `${t('admin.otherAction')} · ${event}`;
+
+/** Adds up rows by a key, largest first. */
+function totals(rows: UsageRow[], key: (row: UsageRow) => string): [string, number][] {
+    const sums = new Map<string, number>();
+    for (const row of rows) sums.set(key(row), (sums.get(key(row)) ?? 0) + row.count);
+    return [...sums].sort((x, y) => y[1] - x[1]);
+}
+
+/** App usage: the last 30 days' events, for all schools or one, each opening its count per school. */
+export function AdminUsage() {
+    const detail = useSheetRoute('usage');
+    const [school, setSchool] = useState('all');
+    const picked = school === 'all' ? null : SCHOOL_ROWS.find(item => item.id === school);
+    const rows = picked ? APP_USAGE.filter(row => row.school === school) : APP_USAGE;
+    const events = totals(rows, row => row.event);
+    const selected = detail.item;
+    const bySchool = new Map(totals(APP_USAGE.filter(row => row.event === selected), row => row.school));
+    const options = [
+        {value: 'all', label: t('admin.allSchools')},
+        ...SCHOOL_ROWS.map(item => ({value: item.id, label: item.name})),
+    ];
+    const sum = (count: (row: typeof SCHOOL_ROWS[number]) => number) => picked ? count(picked) : SCHOOL_ROWS.reduce((total, item) => total + count(item), 0);
+    return (
+        <Screen title={t('admin.usage')} subtitle={t('admin.usagePeriod')}>
+            <div className="heading-pick">
+                {t('admin.schoolFilter')}
+                <MenuText id="au-school" label={t('admin.schoolFilter')} value={school}
+                          onChange={setSchool} options={options}/>
+            </div>
+            <div className="stats">
+                <div className="stat"><strong>{sum(item => item.checkins)}</strong>{t('admin.checkins')}</div>
+                <div className="stat"><strong>{sum(item => item.active)}</strong>{t('admin.activePeople')}</div>
+                <div className="stat"><strong>{picked ? 1 : SCHOOL_ROWS.length}</strong>{t('admin.schoolsCount')}</div>
+            </div>
+            <h3 className="section-title">{t('admin.topActions')}</h3>
+            <ul className="list">
+                {events.map(([event, count]) => (
+                    <ListRow key={event} title={eventLabel(event)}
+                             right={<span className="big num">{count}</span>}
+                             onClick={() => detail.show(event)}/>
+                ))}
+            </ul>
+            <p className="hint">{t('admin.usagePrivacy')}</p>
+            <Sheet open={detail.open} onClose={detail.close} title={selected ? eventLabel(selected) : ''}
+                   subtitle={picked ? picked.name : t('admin.allSchools')}>
+                {selected && (
+                    <>
+                        <div className="card">
+                            <span className="small muted">{t('admin.usagePeriod')}</span>
+                            <span className="huge num">{picked ? bySchool.get(school) ?? 0 : [...bySchool.values()].reduce((a, b) => a + b, 0)}</span>
+                            <span className="small">{t('admin.totalUses')}</span>
+                        </div>
+                        <h3 className="section-title">{t('admin.bySchool')}</h3>
+                        <ul className="list">
+                            {SCHOOL_ROWS.map(item => (
+                                <ListRow key={item.id} left={<SchoolLogo school={item.id} size="sm"/>}
+                                         title={item.name}
+                                         right={<span className="big num">{bySchool.get(item.id) ?? 0}</span>}/>
+                            ))}
+                        </ul>
+                    </>
+                )}
+            </Sheet>
         </Screen>
     );
 }

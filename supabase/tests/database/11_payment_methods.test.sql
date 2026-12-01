@@ -1,7 +1,7 @@
 -- School payment methods: defaults, director configuration, and proof validation.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(15);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -21,8 +21,14 @@ begin
     end if;
 end $$;
 
+create or replace function pg_temp.act_as_anon() returns void language plpgsql as $$
+begin
+    perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+    set local role anon;
+end $$;
+
 create temp table ids (name text primary key, id uuid);
-grant select on ids to authenticated;
+grant select on ids to authenticated, anon;
 create function pg_temp.id(key text) returns uuid language sql as $$ select id from ids where name = key $$;
 
 insert into ids values ('u_director', pg_temp.login('director@methods.mx')),
@@ -50,7 +56,10 @@ select pg_temp.act_as(pg_temp.id('u_director'));
 
 select is((select count(*)::int from school_payment_method
            where school_id = pg_temp.id('A') and enabled),
-    3, 'new schools start with transfer/deposit, terminal and cash');
+    3, 'new schools start with transfer/deposit, terminal and cash on');
+select is((select string_agg(key, ',' order by sort_order) from school_payment_method
+           where school_id = pg_temp.id('A') and not enabled),
+    'card,totalpass,wellhub', 'card, TotalPass and Wellhub are there to turn on');
 
 select lives_ok($$ select public.set_school_payment_methods(pg_temp.id('A'),
     '[{"key":"transfer","label":"Transferencia","enabled":true,"sort_order":1},
@@ -77,18 +86,41 @@ select throws_ok($$ select public.set_school_payment_methods(pg_temp.id('A'),
       {"key":"cash","label":"Efectivo","enabled":true}]'::jsonb) $$,
     '42501', null, 'a student cannot configure payment methods');
 
-select pg_temp.act_as(null);
+select pg_temp.act_as_anon();
 select throws_ok($$ select public.set_school_payment_methods(pg_temp.id('A'),
     '[{"key":"transfer","label":"Transferencia","enabled":true},
       {"key":"terminal","label":"Terminal","enabled":true},
       {"key":"cash","label":"Efectivo","enabled":true}]'::jsonb) $$,
     '42501', null, 'anonymous visitors cannot configure payment methods');
-update school_payment_method set enabled = false
-where school_id = pg_temp.id('A') and key = 'mercado-pago';
+
+-- ---- Writes go through the function only, which keeps the defaults ----
+select pg_temp.act_as(pg_temp.id('u_director'));
+select throws_ok($$ delete from school_payment_method where school_id = pg_temp.id('A') and key = 'cash' $$,
+    '42501', null, 'a director cannot delete a default method directly');
+select lives_ok($$ select public.set_school_payment_methods(pg_temp.id('A'),
+    '[{"key":"MercadoPago ","label":"Mercado Pago","enabled":false},
+      {"key":"totalpass","label":"TotalPass","enabled":true}]'::jsonb) $$,
+    'a director can save a list that leaves the defaults out');
+select is((select string_agg(key || ':' || enabled, ',' order by key) from school_payment_method
+           where school_id = pg_temp.id('A')),
+    'card:false,cash:true,mercadopago:false,terminal:true,totalpass:true,transfer:true,wellhub:false',
+    'keys are cleaned, the defaults stay on and the known methods keep a row');
+select throws_ok($$ select public.set_school_payment_methods(pg_temp.id('A'), '[{"key":"!!","label":"Nada"}]'::jsonb) $$,
+    '22023', null, 'a key with nothing usable is refused');
+
+select pg_temp.act_as(null);
 select throws_ok($$ insert into payment_proof
     (school_id, student_id, method, covers, amount, file_path)
-    values (pg_temp.id('A'), pg_temp.id('p_student'), 'mercado-pago', 'fee', 800, 'disabled-proof.jpg') $$,
-    '23514', null, 'a disabled custom method is rejected by the payment trigger');
+    values (pg_temp.id('A'), pg_temp.id('p_student'), 'mercadopago', 'fee', 800, 'disabled-proof.jpg') $$,
+    '23514', 'This payment method is not enabled by the school', 'a disabled custom method is rejected by the payment trigger');
+select throws_ok($$ insert into payment_proof
+    (school_id, student_id, method, covers, amount, file_path)
+    values (pg_temp.id('A'), pg_temp.id('p_student'), 'totalpass', 'fee', 800, 'pass-fee.jpg') $$,
+    '23514', 'TotalPass and Wellhub don''t pay the registration fee', 'TotalPass never pays the registration fee');
+select throws_ok($$ insert into payment_proof
+    (school_id, student_id, method, covers, amount, file_path)
+    values (pg_temp.id('A'), pg_temp.id('p_student'), 'transfer', 'visit', 290, 'transfer-visit.jpg') $$,
+    '23514', 'A single visit is paid with TotalPass, Wellhub or cash', 'a single visit is not paid by transfer');
 
 select * from finish();
 rollback;

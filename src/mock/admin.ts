@@ -1,4 +1,4 @@
-import {attendanceOf, CLASSES, SESSIONS, STRESS, studentsOf, TEACHERS, PROOFS, REVIEWED, isPass, TODAY, NOW, STUDENTS} from './data';
+import {attendanceOf, CLASSES, SESSIONS, STRESS, studentsOf, TEACHERS, PROOFS, REVIEWED, isPass, TODAY, NOW} from './data';
 
 // The platform admin panel's data: invented for the prototype, filled from the database in the live
 // app (src/live/admin.ts). Counts only, never a school's records.
@@ -22,20 +22,25 @@ export interface SchoolRow {
     due?: { month: string; on: string };
 }
 
-/** Overdue platform fees pause only growth actions; existing school work remains usable. */
-export function platformBillingPaused(school: string): boolean {
-    return SCHOOL_ROWS.find(row => row.id === school)?.billing === 'late';
+export type Billing = Pick<SchoolRow, 'billing' | 'due'>;
+
+/** The signed-in director's platform billing, by school id (live: from `director_billing_status`). */
+export const DIRECTOR_BILLING: Record<string, Billing> = {};
+
+/** Where a school's platform fee stands for its director: the live status, or the prototype's row. */
+export const billingOf = (school: string): Billing =>
+    DIRECTOR_BILLING[school] ?? SCHOOL_ROWS.find(row => row.id === school) ?? {billing: 'ok'};
+
+/**
+ * A late platform fee pauses growth (new rooms, classes, packages and people); everything that
+ * already exists keeps working. The database refuses those inserts too.
+ */
+export function directorGrowthPaused(school: string): boolean {
+    return billingOf(school).billing === 'late';
 }
 
-export interface ProofReviewPressure {
-    paused: boolean;
-    pending: number;
-    oldestHours: number;
-    reason: 'count' | 'age' | null;
-}
-
-/** Growth actions pause after too many screenshots wait, or one waits longer than 72 hours. */
-export function proofReviewPressure(school: string): ProofReviewPressure {
+/** Screenshots waiting: worth a banner on the dashboard once ten wait, or one has waited 72 hours. */
+export function proofReviewPressure(school: string): { urgent: boolean; pending: number } {
     const pending = PROOFS.filter(proof =>
         proof.school === school &&
         proof.state === 'uploaded' &&
@@ -44,41 +49,9 @@ export function proofReviewPressure(school: string): ProofReviewPressure {
     const now = Date.parse(`${TODAY}T${NOW}:00Z`);
     const oldestHours = pending.reduce((oldest, proof) => {
         const sent = Date.parse(`${proof.sent}T${proof.sentAt}:00Z`);
-        if (!Number.isFinite(sent)) return oldest;
-        return Math.max(oldest, Math.max(0, (now - sent) / 3600000));
+        return Number.isFinite(sent) ? Math.max(oldest, (now - sent) / 3600000) : oldest;
     }, 0);
-    const countReached = pending.length >= 10;
-    const ageReached = oldestHours >= 72;
-    return {
-        paused: countReached || ageReached,
-        pending: pending.length,
-        oldestHours,
-        reason: ageReached ? 'age' : countReached ? 'count' : null,
-    };
-}
-
-export function directorGrowthPaused(school: string): boolean {
-    return platformBillingPaused(school);
-}
-
-// Local prototype pressure sample: Helios has one queue that reaches both limits.
-if (!PROOFS.some(proof => proof.id === 'helios-review-1')) {
-    const heliosStudents = STUDENTS.filter(student => student.school === 'helios');
-    for (let index = 0; index < 10; index++) {
-        const student = heliosStudents[index % Math.max(1, heliosStudents.length)];
-        if (!student) break;
-        PROOFS.push({
-            id: `helios-review-${index + 1}`,
-            sentAt: index % 2 ? '10:20' : '08:10',
-            student: student.id,
-            school: 'helios',
-            covers: `Clases Helios · 2026-11`,
-            method: index % 3 === 0 ? 'cash' : 'transfer',
-            amount: 1200,
-            sent: index < 7 ? '2026-11-24' : '2026-11-26',
-            state: 'uploaded',
-        });
-    }
+    return {urgent: pending.length >= 10 || oldestHours >= 72, pending: pending.length};
 }
 
 export const SCHOOL_ROWS: SchoolRow[] = [
@@ -114,14 +87,14 @@ export const SCHOOL_ROWS: SchoolRow[] = [
         lastActivity: '2026-11-25',
         directors: [{name: 'Irene Castañeda', phone: '33 1122 3344', email: 'irene@estudioambar.mx'}],
         fee: 1000,
-        due: {month: '2026-11-01', on: '2026-11-30'}
+        due: {month: '2026-10-01', on: '2026-10-30'}
     },
     // Helios: its counts come from its sample history.
     {
         id: 'helios',
         name: 'Helios',
         enabled: true,
-        billing: 'late',
+        billing: 'ok',
         students: studentsOf('helios').filter(student => student.status === 'active').length,
         teachers: TEACHERS.filter(teacher => teacher.schools?.includes('helios')).length,
         classes: CLASSES.filter(item => item.school === 'helios').length,
@@ -130,8 +103,7 @@ export const SCHOOL_ROWS: SchoolRow[] = [
         active: studentsOf('helios').filter(student => student.status === 'active').length,
         lastActivity: '2026-11-25',
         directors: [{name: 'Ana Torres', phone: '55 9012 3456', email: 'ana.torres@correo.mx'}],
-        fee: 1000,
-        due: {month: '2026-11-01', on: '2026-11-30'}
+        fee: 1000
     },
     {
         id: 'pigmento',
@@ -194,3 +166,22 @@ export interface AdminLogRow {
 }
 
 export const ADMIN_LOG: AdminLogRow[] = [];
+
+/** The last 30 days' app events, counted per school and event (school '' when none was picked). */
+export interface UsageRow {
+    school: string;
+    event: string;
+    count: number;
+}
+
+/** The prototype's: a sample of event counts, shared among the schools by their number of students. */
+const SAMPLE_EVENTS: [string, number][] = [
+    ['menu.payments', 184], ['screen_view', 146], ['menu.classes', 128], ['button.notices', 96], ['menu.students', 81],
+    ['button.register_student', 64], ['payment.review_confirmed', 52], ['button.card', 47], ['payment.screenshot_upload', 38],
+];
+const sampleStudents = SCHOOL_ROWS.reduce((sum, row) => sum + row.students, 0) || 1;
+export const APP_USAGE: UsageRow[] = SCHOOL_ROWS.flatMap(row => SAMPLE_EVENTS.map(([event, count]) => ({
+    school: row.id,
+    event,
+    count: Math.round(count * row.students / sampleStudents),
+}))).filter(row => row.count > 0);

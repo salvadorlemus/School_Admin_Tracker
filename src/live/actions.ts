@@ -1,6 +1,6 @@
 import {DEFAULT_ZONE, instant} from '../lib/zone';
 import {supabase} from '../lib/supabase';
-import {CLASSES, ENROLLMENTS, PRICES, SCHOOLS, SESSIONS, studentById} from '../mock/data';
+import {CLASSES, ENROLLMENTS, PRICES, SCHOOLS, SESSIONS, studentById, type PaymentMethod} from '../mock/data';
 import {currentSchool} from '../state/school';
 import {LIVE} from './state';
 import {loadLive} from './load';
@@ -264,7 +264,7 @@ export async function editClassLive(classId: string, before: Fields, fields: Fie
 }
 
 export const setup = {
-    savePaymentMethods: (methods: {key: string; label: string; enabled: boolean; defaultMethod?: boolean}[]) => send(async () => {
+    savePaymentMethods: (methods: PaymentMethod[]) => send(async () => {
         const payload = methods.map((method, index) => ({
             key: method.key,
             label: method.label,

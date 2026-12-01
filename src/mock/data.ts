@@ -66,28 +66,36 @@ export const SCHOOLS: Record<SchoolId, { name: string; short: string; zone?: str
     helios: HELIOS_SCHOOL,
 };
 
+/** A method a school takes for screenshots. Known methods are named by the app; a school's own keep the name typed. */
 export interface PaymentMethod {
     key: string;
+    /** The name the director typed (a school's own method); the known ones are named by `methodText`. */
     label: string;
     enabled: boolean;
-    defaultMethod?: boolean;
 }
 
-const DEFAULT_PAYMENT_METHODS: PaymentMethod[] = [
-    {key: 'transfer', label: 'Transferencia / depósito', enabled: true, defaultMethod: true},
-    {key: 'terminal', label: 'Terminal', enabled: true, defaultMethod: true},
-    {key: 'cash', label: 'Efectivo', enabled: true, defaultMethod: true},
-];
+/** Every school takes these; the database keeps them on. */
+export const DEFAULT_METHODS = ['transfer', 'terminal', 'cash'];
+/** The methods the app knows, in order: the defaults, then the ones a school turns on. */
+export const KNOWN_METHODS = [...DEFAULT_METHODS, 'card', 'totalpass', 'wellhub'];
+export const isDefaultMethod = (key: string) => DEFAULT_METHODS.includes(key);
+export const isKnownMethod = (key: string) => KNOWN_METHODS.includes(key);
 
+/** Each school's methods, in order (the live loader fills them). The prototype's schools take all the known ones. */
 export const SCHOOL_PAYMENT_METHODS: Record<SchoolId, PaymentMethod[]> = {};
-export const paymentMethodsOf = (school: SchoolId): PaymentMethod[] =>
-    (SCHOOL_PAYMENT_METHODS[school] ?? (SCHOOL_PAYMENT_METHODS[school] = DEFAULT_PAYMENT_METHODS.map(method => ({...method}))))
-        .filter(method => method.enabled);
+export const schoolMethods = (school: SchoolId): PaymentMethod[] =>
+    SCHOOL_PAYMENT_METHODS[school] ?? KNOWN_METHODS.map(key => ({key, label: '', enabled: true}));
 
-export const paymentMethodLabel = (school: SchoolId, key: string): string =>
-    paymentMethodsOf(school).find(method => method.key === key)?.label
-    ?? ({transfer: 'Transferencia / depósito', terminal: 'Terminal', cash: 'Efectivo', card: 'Tarjeta', totalpass: 'TotalPass', wellhub: 'Wellhub'} as Record<string, string>)[key]
-    ?? key;
+/**
+ * Which methods can pay what (rules 4 and 10; the database checks it too): TotalPass and Wellhub
+ * never pay the registration fee, and a single visit or trial class is paid by a pass or cash.
+ */
+export function methodsFor(school: SchoolId, kind: 'monthly' | 'package' | 'trial' | 'visit' | 'fee'): string[] {
+    const on = schoolMethods(school).filter(method => method.enabled).map(method => method.key);
+    if (kind === 'fee') return on.filter(key => !isPass(key));
+    if (kind === 'trial' || kind === 'visit') return on.filter(key => isPass(key) || key === 'cash');
+    return on;
+}
 
 /** The stress schools; the first has a very long name. */
 const STRESS_SCHOOLS: Record<string, { name: string; short: string }> = {
@@ -792,6 +800,12 @@ export interface Proof {
 /** Wellhub and TotalPass check-ins: their screenshots aren't for the director to check. */
 export const isPass = (method: Proof['method']) => method === 'totalpass' || method === 'wellhub';
 
+const sentAt = (proof: Proof) => Date.parse(`${proof.sent}T${proof.sentAt}:00`);
+/** Oldest sent first: the order screenshots are reviewed in. */
+export const byOldest = (a: Proof, b: Proof) => sentAt(a) - sentAt(b);
+/** Sent 24 hours ago or more, by the clock, not the date. */
+export const waitingOverADay = (proof: Proof) => Date.parse(`${TODAY}T${NOW}:00`) - sentAt(proof) >= 86400000;
+
 export const PROOFS: Proof[] = [
     {
         id: 'p1', sentAt: '19:42',
@@ -1322,6 +1336,19 @@ export const AMBAR_STUDENTS: Student[] = [
 /** Who's expected and who came, by session (the live loader refills these maps). */
 export const HISTORY = heliosHistory(SESSIONS, TODAY, NOW, id => classById(id).name);
 PROOFS.push(...HISTORY.proofs);
+// Helios's review queue reaches the dashboard's "screenshots waiting" banner: ten, the oldest 2 days old.
+const heliosQueue = HELIOS_STUDENTS.slice(0, 10);
+PROOFS.push(...heliosQueue.map((student, index): Proof => ({
+    id: `helios-review-${index + 1}`,
+    sentAt: index % 2 ? '10:20' : '08:10',
+    student: student.id,
+    school: 'helios',
+    covers: 'Clases Helios · 2026-11',
+    method: index % 3 === 0 ? 'cash' : 'transfer',
+    amount: 1200,
+    sent: index < 7 ? '2026-11-24' : '2026-11-26',
+    state: 'uploaded',
+})));
 ENROLLMENTS.push(...HISTORY.enrollments);
 BOARD.push(...HISTORY.board, ...HELIOS_NOTICES);
 BOARD.sort((a, b) => b.date.localeCompare(a.date));

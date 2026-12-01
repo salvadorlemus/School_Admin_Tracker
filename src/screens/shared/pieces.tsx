@@ -3,6 +3,8 @@ import {t} from '../../lib/texts';
 import {dayShort, initials, timeRange, weekdayShort} from '../../lib/format';
 import {classById, FAMILY, isVacationDate, type ProofState, roomName, SCHOOL_LOGOS, type SchoolClass, type SchoolId, SCHOOLS, type Session, sessionById, type Student, type Teacher, teacherName, schoolOfSession} from '../../mock/data';
 import {teacherOf} from '../../mock/changes';
+import {directorGrowthPaused} from '../../mock/admin';
+import {currentSchool} from '../../state/school';
 import {Icon} from '../../ui/Icon';
 import {relationText} from './labels';
 import {Confetti, PhotoPicker, Avatar} from '../../ui/Fields';
@@ -196,6 +198,11 @@ export function StudentCardView({student, compact, photo, onPhoto}: {
 }
 
 /** A finished step: the icon and message centred, with a short burst of confetti. */
+/** Why a director's "add" is off: the school's platform payment is late (new rooms, classes, packages and people pause). */
+export function GrowthPausedBanner() {
+    return directorGrowthPaused(currentSchool()) ? <div className="banner banner-error">{t('billing.growthPaused')}</div> : null;
+}
+
 export function DoneMessage({title, body, icon = 'check', confetti = true}: {
     title: string;
     body?: ReactNode;

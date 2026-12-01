@@ -31,6 +31,7 @@ import {
     type Slot,
     VACATION_DAYS,
     SCHOOL_PAYMENT_METHODS,
+    type PaymentMethod,
 } from './data';
 
 /**
@@ -386,7 +387,7 @@ export const SEEN = new Set<string>();
 /** Registration fees the director has marked as paid. */
 export const FEES_DONE = new Set<string>();
 
-export function savePaymentMethods(methods: {key: string; label: string; enabled: boolean; defaultMethod?: boolean}[]) {
+export function savePaymentMethods(methods: PaymentMethod[]) {
     SCHOOL_PAYMENT_METHODS[currentSchool()] = methods;
     if (LIVE.on) void setup.savePaymentMethods(methods);
 }

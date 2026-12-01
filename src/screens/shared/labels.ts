@@ -1,6 +1,6 @@
 import {t, type TextKey} from '../../lib/texts';
 import {dayMonth, dayMonthYear, dayShort, listOf, monthInSentence, time} from '../../lib/format';
-import {packageLabel, PRICES, RELATIONS, TODAY, type Notice, type Price, type Student} from '../../mock/data';
+import {isKnownMethod, packageLabel, PRICES, RELATIONS, schoolMethods, TODAY, type Notice, type Price, type SchoolId, type Student} from '../../mock/data';
 
 /**
  * What the app writes about the data, in the reader's language. The data keeps names (classes,
@@ -10,6 +10,11 @@ import {packageLabel, PRICES, RELATIONS, TODAY, type Notice, type Price, type St
 
 /** A relationship from the list ("mother"), or the words typed under "Other…". */
 export const relationText = (value: string) => (RELATIONS as readonly string[]).includes(value) ? t(`rel.${value}` as TextKey) : value;
+
+/** A payment method: the known ones in the reader's language, a school's own by the name its director typed. */
+export const methodText = (school: SchoolId, key: string) => isKnownMethod(key)
+    ? t(`method.${key}` as TextKey)
+    : schoolMethods(school).find(method => method.key === key)?.label || key;
 
 /** How a student pays, short: "Aro aéreo · monthly", "3 a week package", "Per visit · cash", "TotalPass". */
 export function planText(student: Pick<Student, 'plan' | 'planLabel'> & Partial<Pick<Student, 'packageId' | 'passExtra'>>): string {

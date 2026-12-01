@@ -414,7 +414,7 @@ export function ListRow({title, sub, left, right, chips, onClick, fixed, oneLine
         <>
             {left}
             <span className="grow">
-                <span className={oneLineTitle ? 'list-row-title class-list-title' : 'list-row-title'}>{title}</span>
+                <span className="list-row-title">{title}</span>
                 {sub && <span className="list-row-sub">{sub}</span>}
                 {chips && <span className="wrap">{fixed ? fewChips(chips) : chips}</span>}
             </span>
