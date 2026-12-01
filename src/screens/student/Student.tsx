@@ -18,6 +18,8 @@ import {LanguageRow, NavRow, PasswordRow, SignOutButton, ThemeRow, LegalRow} fro
 import {coversText, methodText} from '../shared/labels';
 import {ListRow} from '../../ui/Fields';
 import {trackEvent} from '../../lib/analytics';
+import {Chip, Progress} from '../../ui/Display';
+import {GUARDIAN_SAMPLE, SAMPLE_IDS} from '../../mock/samples';
 
 /**
  * Student and guardian screens. The same screens serve both: /s/... is Sofía (an adult in two
@@ -51,7 +53,7 @@ export function Home() {
                         <span className="stack-sm">
                             <span>{t(guardian ? 'home.checkInKids' : 'home.checkIn')}</span>
                             <span className="small">
-                                {LIVE.on ? t('home.checkInHow') : guardian ? t('home.checkInKidsOpen', {time: time('15:50')}) : t('home.checkInOpen', {class: 'Telas aéreas intermedio', time: time('10:30')})}
+                                {LIVE.on ? t('home.checkInHow') : guardian ? t('home.checkInKidsOpen', {time: time('15:50')}) : t('home.checkInOpen', {class: classById(SAMPLE_IDS.studentClass).name, time: time('10:30')})}
                             </span>
                         </span>
                     </button>
@@ -85,7 +87,7 @@ function StudentHomeBody() {
             <button type="button" className="card card-accent"
                     onClick={() => router.navigate('/s/upload?plan=amb-ceramica')}>
                 <span className="row"><span className="strong">{t('home.dueTitle', {
-                    what: 'Hamaca aérea',
+                    what: classById(SAMPLE_IDS.dueClass).name,
                     school: SCHOOLS.ambar.name
                 })}</span><Icon name="chevron" size={18}/></span>
                 <span className="small">{t('home.dueBody', {when: dayMonth('2026-11-30'), amount: money(1400)})}</span>
@@ -140,11 +142,11 @@ function GuardianHomeBody() {
                                       </span>
                                   </span>
                                   <span className="small">{t('home.kidPlan', {
-                                      class: 'Aéreo infantil',
+                                      class: classById(SAMPLE_IDS.kidClass).name,
                                       used: 3,
                                       of: 4
                                   })}</span>
-                                  <div className="progress"><span style={{width: '75%'}}/></div>
+                                  <Progress value={3} max={4}/>
                               </>
                           );
                       }}/>
@@ -246,7 +248,7 @@ export function CheckInResult() {
                 {ok ? (
                     <>
                         <p className="huge">{t('checkin.ok')}</p>
-                        <p className="big">{guardian ? 'Aéreo infantil' : 'Telas aéreas intermedio'}</p>
+                        <p className="big">{classById(guardian ? SAMPLE_IDS.kidClass : SAMPLE_IDS.studentClass).name}</p>
                         <p className="muted">{guardian
                             ? t('checkin.okKids', {names, time: time('15:56')})
                             : t('checkin.okAt', {time: time('10:02')})}</p>
@@ -411,12 +413,12 @@ export function Payments() {
                               <span className="big">{item.title}</span>
                               {item.used && <span className="small">{item.used}</span>}
                               {item.progress !== undefined &&
-                                  <div className="progress"><span style={{width: `${item.progress}%`}}/></div>}
+                                  <Progress value={item.progress}/>}
                               {item.kind === 'trial' && <span className="small">{t('payments.trialSub')}</span>}
                               {item.kind === 'fee' && <span className="small">{t('payments.feeSub')}</span>}
                               <div className="row">
                                   <span className="num strong">{money(item.amount)}</span>
-                                  {item.owed ? <span className="chip chip-rejected">{t('chip.feeOwed')}</span>
+                                  {item.owed ? <Chip tone="rejected">{t('chip.feeOwed')}</Chip>
                                       : item.state ? <ProofChip state={item.state}/>
                                           : <span className="small">{t('payments.notYet')}</span>}
                               </div>
@@ -638,9 +640,9 @@ export function Account() {
 export function Profile() {
     const {router} = useWho();
     const toast = useToast();
-    const [email, setEmail] = useState(LIVE.on ? ME.email : 'daniela.vega@correo.mx');
-    const [name, setName] = useState(LIVE.on ? ME.fullName : 'Daniela Vega');
-    const [phone, setPhone] = useState(LIVE.on ? ME.phone : '55 2222 3333');
+    const [email, setEmail] = useState(LIVE.on ? ME.email : GUARDIAN_SAMPLE.email);
+    const [name, setName] = useState(LIVE.on ? ME.fullName : GUARDIAN_SAMPLE.name);
+    const [phone, setPhone] = useState(LIVE.on ? ME.phone : GUARDIAN_SAMPLE.phone);
     return (
         <Screen title={t('account.profile')} back="/g/account" nav={false}
                 footer={<button type="button" className="btn btn-lg" disabled={!/\S+@\S+\.\S+/.test(email)}

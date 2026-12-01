@@ -8,11 +8,12 @@ import {currentSchool} from '../../state/school';
 import {Icon} from '../../ui/Icon';
 import {relationText} from './labels';
 import {Confetti, PhotoPicker, Avatar} from '../../ui/Fields';
+import {Banner, Chip} from '../../ui/Display';
 
 /** Pieces several roles' screens share: a session card, a student card, state chips, the finished screen. */
 
 export function SchoolChip({school}: { school: SchoolId }) {
-    return <span className="chip chip-outline">{SCHOOLS[school].short}</span>;
+    return <Chip tone="outline">{SCHOOLS[school].short}</Chip>;
 }
 
 export function ProofChip({state}: { state: ProofState }) {
@@ -32,12 +33,12 @@ export function SchoolLogo({school, size = 'sm'}: { school: SchoolId; size?: 'sm
 }
 
 export function TermsChip() {
-    return <span className="chip chip-terms" title={t('chip.termsPendingFull')}>{t('chip.termsPending')}</span>;
+    return <Chip tone="terms" title={t('chip.termsPendingFull')}>{t('chip.termsPending')}</Chip>;
 }
 
 /** A plan or package payment for the month not confirmed yet: short, with the full words for screen readers. */
 export function UnpaidChip() {
-    return <span className="chip chip-warning" title={t('students.unpaidFull')} aria-label={t('students.unpaidFull')}><Icon name="pay" size={12}/>{t('students.unpaid')}</span>;
+    return <Chip tone="warning" title={t('students.unpaidFull')} aria-label={t('students.unpaidFull')}><Icon name="pay" size={12}/>{t('students.unpaid')}</Chip>;
 }
 
 /** What a session card shows inside, for carousels (which draw their own card) and plain cards. */
@@ -77,10 +78,10 @@ export function SessionBody({session, showDate, school, extra, hideClass}: {
             {!hideClass && <span className={cancelled || vacation ? 'big strike' : 'big'}>{item.name}</span>}
             {(cancelled || vacation || session.substitute || session.replaces) && (
                 <span className="wrap session-status-chips">
-                    {cancelled && <span className="chip chip-cancelled">{t('chip.cancelled')}</span>}
-                    {vacation && <span className="chip chip-vacation">{t('chip.vacation')}</span>}
-                    {session.substitute && <span className="chip chip-substitute">{t('chip.substitute')}</span>}
-                    {session.replaces && <span className="chip">{t('chip.replacement')}</span>}
+                    {cancelled && <Chip tone="cancelled">{t('chip.cancelled')}</Chip>}
+                    {vacation && <Chip tone="vacation">{t('chip.vacation')}</Chip>}
+                    {session.substitute && <Chip tone="substitute">{t('chip.substitute')}</Chip>}
+                    {session.replaces && <Chip>{t('chip.replacement')}</Chip>}
                 </span>
             )}
             <span className="small">
@@ -156,10 +157,10 @@ export function StudentCardView({student, compact, photo, onPhoto}: {
                     </div>
                 </div>
             )}
-            <div className={student.health ? 'banner banner-error' : 'banner'}>
+            <Banner tone={student.health ? 'error' : undefined}>
                 <span className="strong row-start"><Icon name="heart" size={18}/>{t('card.health')}</span>
                 <span>{student.health ?? t('card.noHealth')}</span>
-            </div>
+            </Banner>
             <h3 className="section-title">{t('card.emergency')}</h3>
             {people.emergency.length === 0
                 ? <p className="empty">{t('card.noEmergency')}</p>
@@ -200,7 +201,7 @@ export function StudentCardView({student, compact, photo, onPhoto}: {
 /** A finished step: the icon and message centred, with a short burst of confetti. */
 /** Why a director's "add" is off: the school's platform payment is late (new rooms, classes, packages and people pause). */
 export function GrowthPausedBanner() {
-    return directorGrowthPaused(currentSchool()) ? <div className="banner banner-error">{t('billing.growthPaused')}</div> : null;
+    return directorGrowthPaused(currentSchool()) ? <Banner tone="error">{t('billing.growthPaused')}</Banner> : null;
 }
 
 export function DoneMessage({title, body, icon = 'check', confetti = true}: {

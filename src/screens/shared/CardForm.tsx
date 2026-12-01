@@ -6,6 +6,7 @@ import {Check, DateField, EmailField, PhoneField, PhotoPicker, SelectField, Text
 import {Icon} from '../../ui/Icon';
 import {relationText} from './labels';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
+import {Chip} from '../../ui/Display';
 
 let nextId = 100;
 const newId = () => `p${nextId++}`;
@@ -67,9 +68,9 @@ export function PeopleEditor({people, setPeople, minor, kids, mode}: {
                 <span
                     className="small muted">{relationText(person.relation)}{person.phone && !asPickup ? ` · ${person.phone}` : ''}</span>
                 <span className="wrap">
-                    {!asPickup && minor && person.pickup && <span className="chip">{t('people.alsoPickup')}</span>}
-                    {asPickup && person.emergency && <span className="chip">{t('people.isEmergency')}</span>}
-                    {kidNames(person.kids) && <span className="chip chip-outline">{kidNames(person.kids)}</span>}
+                    {!asPickup && minor && person.pickup && <Chip>{t('people.alsoPickup')}</Chip>}
+                    {asPickup && person.emergency && <Chip>{t('people.isEmergency')}</Chip>}
+                    {kidNames(person.kids) && <Chip tone="outline">{kidNames(person.kids)}</Chip>}
                 </span>
             </span>
             <button type="button" className="icon-btn" aria-label={t('people.edit', {name: person.name})}
@@ -151,7 +152,7 @@ function PersonSheet({person, kind, minor, kids, mode, onClose, onSave}: {
                title={person ? person.name : t(kind === 'emergency' ? 'form.addContact' : 'form.addPickup')}
                footer={<>
                    {missing.length > 0 &&
-                       <p className="hint center">{t('activity.missing', {list: missing.join(', ')})}</p>}
+                       <p className="hint center">{t('activity.missing', {list: listOf(missing)})}</p>}
                    <button type="button" className="btn btn-lg" disabled={missing.length > 0} onClick={async () => {
                        if (changed && mode === 'edit' && !(await confirm({
                            title: t('people.saveTitle', {name: draft.name}),
@@ -320,7 +321,7 @@ export function useCardForm({
     );
     const footer = (
         <>
-            {missing.length > 0 && <p className="hint center">{t('activity.missing', {list: missing.join(', ')})}</p>}
+            {missing.length > 0 && <p className="hint center">{t('activity.missing', {list: listOf(missing)})}</p>}
             <button type="button" className="btn btn-lg btn-block" disabled={missing.length > 0} onClick={save}>
                 {button ?? (mode === 'register' ? t('common.continue') : t('form.saveChanges'))}
             </button>

@@ -185,3 +185,6 @@ export const APP_USAGE: UsageRow[] = SCHOOL_ROWS.flatMap(row => SAMPLE_EVENTS.ma
     event,
     count: Math.round(count * row.students / sampleStudents),
 }))).filter(row => row.count > 0);
+
+/** A school's name by its id, from the admin's rows (the prototype's schools that only the admin sees included). */
+export const schoolRowName = (id: string) => SCHOOL_ROWS.find(row => row.id === id)?.name ?? id;

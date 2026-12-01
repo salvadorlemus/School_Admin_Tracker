@@ -5,6 +5,7 @@ import {useState} from 'react';
 import {t} from '../../lib/texts';
 import {
     addDays,
+    listOf,
     dayLong,
     dayMonth,
     dayShort,
@@ -35,6 +36,8 @@ import {SummaryView} from './Insights';
 import {paymentState, payRule, periodsOf, teacherPay} from '../../mock/pay';
 import {coversText, methodText, planText} from '../shared/labels';
 import {cancelSession, changeTeacher, createClass, decideProof, FEES_DONE, GROWN, SEEN, termsState, editClass, endClass, giveToSubstitute, markVacation, moveSession, teacherOf, type ClassFields} from '../../mock/changes';
+import {Banner, Chip, Progress} from '../../ui/Display';
+import {NEW_SCHOOL, SAMPLE_IDS} from '../../mock/samples';
 
 /** Director screens, part 1: dashboard, calendar (month and weekly plan), payments. Ana Torres, Colibrí. */
 
@@ -68,19 +71,19 @@ export function Dashboard() {
     const todos: { title: string; sub: string; to: string; chip?: JSX.Element }[] = [
         ...(pendingProofs.length ? [{title: t('todo.proofs', {n: pendingProofs.length}), sub: oldestPendingProof
             ? t('todo.proofOldest', {name: personName(studentById(oldestPendingProof.student).name), when: dayMonth(oldestPendingProof.sent)})
-            : '', to: `/d/payments/review/${oldestPendingProof?.id ?? pendingProofs[0].id}`, chip: <span className="chip chip-uploaded">{pendingProofs.length}</span>}] : []),
+            : '', to: `/d/payments/review/${oldestPendingProof?.id ?? pendingProofs[0].id}`, chip: <Chip tone="uploaded">{pendingProofs.length}</Chip>}] : []),
         ...(flaggedPay.length ? [{title: t('todo.payFlagged', {n: flaggedPay.length}), sub: flaggedPay.map(row => personName(row.teacher.name)).join(' · '), to: `/d/teachers/${flaggedPay[0].teacher.id}/pay?period=${lastClosed?.from}`}] : []),
         ...(unpaidPay.length ? [{title: t('todo.payTeachers', {n: unpaidPay.length}), sub: lastClosed ? t('pay.periodPaid', {from: Number(lastClosed.from.slice(8)), to: dayMonth(lastClosed.to), payday: dayMonth(lastClosed.payday)}) : '', to: '/d/teacher-payments'}] : []),
         ...(!colibri || FEES_DONE.has('hector') ? [] : [{title: t('todo.fee', {n: 1}), sub: `Héctor Navarro · ${money(800)}`, to: '/d/payments?tab=fees'}]),
-        ...(!colibri || SEEN.has('over:regina') ? [] : [{title: t('todo.overPlan', {n: 1}), sub: t('todo.overPlanSub', {name: 'Regina Flores', count: '5 / 4'}), to: '/d/students/regina'}]),
+        ...(!colibri || SEEN.has('over:regina') ? [] : [{title: t('todo.overPlan', {n: 1}), sub: t('todo.overPlanSub', {name: personName(studentById(SAMPLE_IDS.overPlan).name), count: '5 / 4'}), to: '/d/students/regina'}]),
         // The other schools' to-dos come from their own records.
         ...(!colibri && feesOwed.length ? [{title: t('todo.fee', {n: feesOwed.length}), sub: `${feesOwed.map(s => personName(s.name)).join(' · ')} · ${money(fee)}`, to: '/d/payments?tab=fees'}] : []),
         ...(colibri ? [] : here.filter(s => s.overPlan && !SEEN.has(`over:${s.id}`)).map(s => ({title: t('todo.overPlan', {n: 1}), sub: t('todo.overPlanSub', {name: personName(s.name), count: s.overPlan ?? ''}), to: `/d/students/${s.id}`}))),
-        ...(!colibri || SEEN.has('card:sofia') ? [] : [{title: t('todo.cardChanged', {n: 1}), sub: t('todo.cardChangedSub', {name: 'Sofía Ramírez', when: dayMonth('2026-11-24')}), to: '/d/students/sofia?tab=log'}]),
+        ...(!colibri || SEEN.has('card:sofia') ? [] : [{title: t('todo.cardChanged', {n: 1}), sub: t('todo.cardChangedSub', {name: personName(studentById(SAMPLE_IDS.cardChanged).name), when: dayMonth('2026-11-24')}), to: '/d/students/sofia?tab=log'}]),
         ...[...GROWN].map(id => ({title: t('todo.deleteMinor', {name: personName(studentById(id).name)}), sub: t('todo.deleteMinorSub'), to: `/d/students/${id}/delete`})),
-        ...(!colibri || GROWN.has('emilio') ? [] : [{title: t('todo.turns18', {n: 1}), sub: t('todo.turns18Sub', {name: 'Emilio Sánchez', when: dayMonth('2026-11-29')}), to: '/d/students/emilio'}]),
+        ...(!colibri || GROWN.has('emilio') ? [] : [{title: t('todo.turns18', {n: 1}), sub: t('todo.turns18Sub', {name: personName(studentById(SAMPLE_IDS.turns18).name), when: dayMonth('2026-11-29')}), to: '/d/students/emilio'}]),
         ...(newOnes.length ? [{title: t('todo.newEnrollments', {n: newOnes.length}), sub: t('todo.newEnrollmentsSub', {names: newOnes.map(s => `${personName(s.name)} (${s.newEnrollment?.what})`).join(' · ')}), to: '/d/students?new=1'}] : []),
-        ...(termsState().waiting.length ? [{title: t('todo.terms', {n: termsState().version}), sub: t('todo.termsSub', {done: termsState().accepted, of: termsState().students}), to: '/d/terms', chip: <span className="chip chip-terms">{termsState().waiting.length}</span>}] : []),
+        ...(termsState().waiting.length ? [{title: t('todo.terms', {n: termsState().version}), sub: t('todo.termsSub', {done: termsState().accepted, of: termsState().students}), to: '/d/terms', chip: <Chip tone="terms">{termsState().waiting.length}</Chip>}] : []),
         ...(STRESS && colibri ? STUDENTS.filter(student => student.id.startsWith('st')).filter(student => !SEEN.has(`${Number(student.id.slice(2)) % 2 ? 'card' : 'new'}:${student.id}`)).map(student => Number(student.id.slice(2)) % 2
             ? {title: t('todo.cardChanged', {n: 1}), sub: t('todo.cardChangedSub', {name: personName(student.name), when: dayMonth('2026-11-25')}), to: `/d/students/${student.id}?tab=log`}
             : {title: t('todo.newEnrollments', {n: 1}), sub: t('todo.newEnrollmentsSub', {names: personName(student.name)}), to: `/d/students/${student.id}`}) : []),
@@ -92,18 +95,18 @@ export function Dashboard() {
     return (
         <Screen title={t('dash.title')} subtitle={[SCHOOLS[currentSchool()].name, dayLong(TODAY)]}>
             {reviewPressure.urgent && (
-                <div className="banner banner-error">
+                <Banner tone="error">
                     <span className="strong">{t('review.pressureTitle')}</span>
                     <span className="small">{t('review.pressureBody', {n: reviewPressure.pending})}</span>
                     <button type="button" className="btn btn-secondary btn-sm self-start"
                             onClick={() => router.navigate('/d/payments?tab=review')}>{t('review.pressureAction')}</button>
-                </div>
+                </Banner>
             )}
             {billingDue && (
-                <div className={platformBilling.billing === 'late' ? 'banner banner-error' : 'banner banner-warning'}>
+                <Banner tone={platformBilling.billing === 'late' ? 'error' : 'warning'}>
                     <span className="strong">{platformBilling.billing === 'late' ? t('billing.overdueTitle') : t('billing.dueSoonTitle')}</span>
                     <span className="small">{billingDue}</span>
-                </div>
+                </Banner>
             )}
             <Segmented label={t('dash.title')} value={view} onChange={value => router.replace(router.withQuery('view', value === 'today' ? null : value))}
                        options={[{value: 'today', label: t('dash.viewToday')}, {value: 'summary', label: t('dash.viewSummary')}]}/>
@@ -210,20 +213,20 @@ export function Setup() {
     const done = steps.filter(step => step.done).length;
     const next = steps.findIndex(step => !step.done);
     return (
-        <Screen title={t('setup.title')} subtitle={fresh ? 'Estudio Aéreo del Sur' : SCHOOLS[currentSchool()].name} back="/d/home" nav={false}
+        <Screen title={t('setup.title')} subtitle={fresh ? NEW_SCHOOL : SCHOOLS[currentSchool()].name} back="/d/home" nav={false}
                 footer={next >= 0
                     ? <button type="button" className="btn btn-lg" onClick={() => router.navigate(steps[next].to)}>{t('setup.next', {step: steps[next].title})}</button>
                     : <button type="button" className="btn btn-lg" onClick={() => router.back('/d/home')}>{t('setup.toDashboard')}</button>}>
             <div className="card">
                 <div className="row"><span className="strong">{t('setup.progress', {done, of: steps.length})}</span></div>
-                <div className="progress"><span style={{width: `${Math.round(done / steps.length * 100)}%`}}/></div>
+                <Progress value={done} max={steps.length}/>
                 <span className="small muted">{t('setup.body')}</span>
             </div>
             <ul className="list">
                 {steps.map((step, index) => (
                     <ListRow key={step.to} title={step.title} sub={step.sub}
                              left={<span className={step.done ? 'avatar avatar-ok' : 'avatar'}>{step.done ? <Icon name="check" size={18}/> : index + 1}</span>}
-                             right={index === next ? <span className="chip chip-outline">{t('setup.now')}</span> : undefined}
+                             right={index === next ? <Chip tone="outline">{t('setup.now')}</Chip> : undefined}
                              onClick={() => router.navigate(step.to)}/>
                 ))}
             </ul>
@@ -261,7 +264,7 @@ export function Calendar() {
                     <button type="button" className="btn btn-lg" disabled={vacationChanges.length === 0} onClick={async () => {
                         if (await confirm({
                             title: t(removeVacation ? 'vacation.confirmRemoveTitle' : 'vacation.confirmTitle', {n: vacationChanges.length}),
-                            body: t(removeVacation ? 'vacation.confirmRemoveBody' : 'vacation.confirmBody', {dates: vacationChanges.map(dayMonth).join(', ')}),
+                            body: t(removeVacation ? 'vacation.confirmRemoveBody' : 'vacation.confirmBody', {dates: listOf(vacationChanges.map(dayMonth))}),
                             confirm: t(removeVacation ? 'vacation.remove' : 'vacation.publish'),
                         })) {
                             if (!await markVacation(vacationChanges, !removeVacation)) return;
@@ -367,26 +370,26 @@ function MonthView({vacationMode, vacationDates, onVacationMode, onSelectVacatio
                 })}
             </div>
             <DotLegend/>
-            {!vacationMode && isVacationDate(currentSchool(), day) && <div className="banner banner-vacation">{t('vacation.classesCanceled')}</div>}
+            {!vacationMode && isVacationDate(currentSchool(), day) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
             <h2 className="section-title">{dayLong(day)}</h2>
             {list.length === 0 && <Empty>{t('cal.noSessions')}</Empty>}
             {list.map(session => (
                 <SessionCard key={session.id} session={session} onClick={() => sheet.show(session.id)}
                              extra={(isPast(session) && session.status !== 'cancelled') || isMine(session) ? (
                                  <span className="wrap">
-                                     {isMine(session) && <span className="chip chip-outline">{t('cal.yours')}</span>}
-                                     {isPast(session) && session.status !== 'cancelled' && <span className="chip">{t('cal.past')}</span>}
+                                     {isMine(session) && <Chip tone="outline">{t('cal.yours')}</Chip>}
+                                     {isPast(session) && session.status !== 'cancelled' && <Chip>{t('cal.past')}</Chip>}
                                  </span>
                              ) : undefined}/>
             ))}
             <Sheet open={sheet.open} onClose={sheet.close} title={open ? classById(open.classId).name : ''}>
                 {open && (
                     <>
-                        {isVacationDate(currentSchool(), open.date) && <div className="banner banner-vacation">{t('vacation.classesCanceled')}</div>}
+                        {isVacationDate(currentSchool(), open.date) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
                         <p className="muted">{dayLong(open.date)} · {timeRange(open.start, open.end)} · {roomName(open.room)}</p>
                         <p>{open.substitute ? t('session.givenBy', {name: teacherName(open.substitute)}) : teacherName(teacherOf(open))}</p>
                         {open.status === 'cancelled' ? (
-                            <div className="banner">{t('cal.isCancelled')}</div>
+                            <Banner>{t('cal.isCancelled')}</Banner>
                         ) : isPast(open) ? (
                             <>
                                 <p className="hint">{t('cal.pastHint')}</p>
@@ -488,12 +491,12 @@ function PlanView() {
                                         <span className="chev"><Icon name="chevron" size={18}/></span>
                                     </button>
                                     <span className="wrap">
-                                        {overCapacity && <span className="chip chip-warning"><Icon name="alert" size={12}/>{t('plan.capacityChip')}</span>}
-                                        {item.ending && <span className="chip chip-cancelled">{t('plan.ends', {when: dayMonth(item.until)})}</span>}
-                                        {item.from > TODAY && <span className="chip">{t('plan.startsOn', {when: dayMonth(item.from)})}</span>}
-                                        {item.inPackages && <span className="chip">{t('classes.inPackages')}</span>}
-                                        {item.monthly && <span className="chip">{t('classes.monthly', {amount: money(item.monthly.price)})}</span>}
-                                        {item.perVisit && <span className="chip">{t('classes.perVisit')}</span>}
+                                        {overCapacity && <Chip tone="warning"><Icon name="alert" size={12}/>{t('plan.capacityChip')}</Chip>}
+                                        {item.ending && <Chip tone="cancelled">{t('plan.ends', {when: dayMonth(item.until)})}</Chip>}
+                                        {item.from > TODAY && <Chip>{t('plan.startsOn', {when: dayMonth(item.from)})}</Chip>}
+                                        {item.inPackages && <Chip>{t('classes.inPackages')}</Chip>}
+                                        {item.monthly && <Chip>{t('classes.monthly', {amount: money(item.monthly.price)})}</Chip>}
+                                        {item.perVisit && <Chip>{t('classes.perVisit')}</Chip>}
                                     </span>
                                     <button type="button" className="btn btn-ghost btn-sm self-start"
                                             disabled={directorGrowthPaused(currentSchool())}
@@ -567,7 +570,7 @@ export function ActivityForm({id}: { id: string }) {
 
     return (
         <Screen title={title} subtitle={editing ? source?.name : after ? t('activity.replaceSub', {name: source?.name ?? ''}) : copyOf ? t(kind === 'free' ? 'activity.free' : 'activity.weekly') : undefined} back="/d/calendar?tab=plan" nav={false}
-                note={missing.length ? t('activity.missing', {list: missing.join(', ')}) : undefined}
+                note={missing.length ? t('activity.missing', {list: listOf(missing)}) : undefined}
                 footer={<>
                     <button type="button" className="btn btn-lg" disabled={paused || missing.length > 0} onClick={async () => {
                         if (editing && !(await confirm({
@@ -593,7 +596,7 @@ export function ActivityForm({id}: { id: string }) {
                     )}
                 </>}>
             {paused && <GrowthPausedBanner/>}
-            {copyOf && <div className="banner">{after ? t('activity.replaceNote', {name: source?.name ?? '', when: dayMonth(after)}) : t('activity.copyNote', {name: source?.name ?? ''})}</div>}
+            {copyOf && <Banner>{after ? t('activity.replaceNote', {name: source?.name ?? '', when: dayMonth(after)}) : t('activity.copyNote', {name: source?.name ?? ''})}</Banner>}
             {upcoming.length > 0 && (
                 <SelectField id="ac-since" label={t('activity.since')} value={since} onChange={setSince} hint={t('activity.sinceHint')}
                              options={upcoming.map(date => ({value: date, label: dayLong(date)}))}/>
@@ -635,11 +638,11 @@ export function ActivityForm({id}: { id: string }) {
             <SelectField id="ac-room" label={t('activity.room')} value={room} disabled={paused} onChange={setRoom} placeholder={t('common.pick')}
                          options={roomsHere().filter(r => !r.archived).map(r => ({value: r.id, label: r.name}))}/>
             {capacity && (
-                <div className="banner banner-warning" role="status">
+                <Banner tone="warning" role="status">
                     <span className="strong row-start"><Icon name="alert" size={18}/>{t('activity.capacityTitle')}</span>
-                    <span>{t('activity.capacityBody', {room: 'Sala aérea 1', n: 32, max: 30, other: 'Pole dance'})}</span>
+                    <span>{t('activity.capacityBody', {room: roomName(SAMPLE_IDS.capacityRoom), n: 32, max: 30, other: classById(SAMPLE_IDS.capacityOther).name})}</span>
                     <span className="small">{t('activity.capacityCan')}</span>
-                </div>
+                </Banner>
             )}
             <h2 className="section-title">{t('activity.students')}</h2>
             <NumberField id="ac-max" label={t(kind === 'free' ? 'activity.maxFree' : 'activity.max')} value={max} disabled={paused} onChange={event => setMax(event.target.value)}
@@ -786,7 +789,7 @@ export function Substitute({id}: { id: string }) {
                     }
                 }}>{t('form.saveChanges')}</button>}>
             {all ? (
-                <p>{t('sub.nowAll', {name: teacherName(item.teacher), slots: item.slots.map(slot => `${weekdayShort(slot.weekday)} ${time(slot.start)}`).join(', ')})}</p>
+                <p>{t('sub.nowAll', {name: teacherName(item.teacher), slots: listOf(item.slots.map(slot => `${weekdayShort(slot.weekday)} ${time(slot.start)}`))})}</p>
             ) : (
                 <>
                     <SessionCard session={session} showDate/>
@@ -827,7 +830,7 @@ export function EndClass({id}: { id: string }) {
                         else router.leave(1, done);
                     }
                 }}>{t('end.button')}</button>}>
-            <p className="muted">{t('sub.nowAll', {name: teacherName(item.teacher), slots: item.slots.map(slot => `${weekdayShort(slot.weekday)} ${time(slot.start)}`).join(', ')})}</p>
+            <p className="muted">{t('sub.nowAll', {name: teacherName(item.teacher), slots: listOf(item.slots.map(slot => `${weekdayShort(slot.weekday)} ${time(slot.start)}`))})}</p>
             <SelectField id="end-last" label={t('end.last')} value={last} onChange={setLast} placeholder={t('common.pick')}
                          options={dates.map(date => ({value: date, label: dayLong(date)}))}/>
             <h2 className="section-title">{t('end.what')}</h2>
@@ -871,7 +874,8 @@ export function DirectorPayments() {
     const pending = PROOFS.filter(proof => proof.school === currentSchool() && proof.state === 'uploaded' && !isPass(proof.method) && !REVIEWED.has(proof.id))
         .sort(byOldest);
     const [, redraw] = useState(0);
-    const feeDone = FEES_DONE.has('hector');
+    const feeDone = FEES_DONE.has(SAMPLE_IDS.feeOwed);
+    const feeOwed = personName(studentById(SAMPLE_IDS.feeOwed).name);
     const colibri = currentSchool() === 'colibri';
     return (
         <Screen title={t('dpay.title')} subtitle={SCHOOLS[currentSchool()].name} fixedList={tab === 'due'}>
@@ -890,7 +894,7 @@ export function DirectorPayments() {
                                      title={personName(studentById(proof.student).name)}
                                      sub={`${coversText(proof.covers)} · ${dayMonth(proof.sent)} ${time(proof.sentAt)}`}
                                      chips={waitingOverADay(proof)
-                                         ? <span className="chip chip-warning">{t('review.waitingOver24h')}</span>
+                                         ? <Chip tone="warning">{t('review.waitingOver24h')}</Chip>
                                          : undefined}
                                      right={<ProofChip state="uploaded"/>}
                                      onClick={() => router.navigate(`/d/payments/review/${proof.id}`)}/>
@@ -907,13 +911,13 @@ export function DirectorPayments() {
             )}
             {tab === 'fees' && colibri && (
                 <ul className="list">
-                    <ListRow left={<Avatar name="Héctor Navarro"/>} title="Héctor Navarro"
+                    <ListRow left={<Avatar name={feeOwed}/>} title={feeOwed}
                              sub={t('dpay.feeSub', {amount: money(800)})}
                              right={feeDone
-                                 ? <span className="chip chip-confirmed">{t('dpay.feeDone')}</span>
+                                 ? <Chip tone="confirmed">{t('dpay.feeDone')}</Chip>
                                  : <button type="button" className="btn btn-secondary btn-sm" onClick={async () => {
                                      if (await confirm({
-                                         title: t('dpay.feeConfirm', {name: 'Héctor Navarro'}),
+                                         title: t('dpay.feeConfirm', {name: feeOwed}),
                                          body: t('dpay.feeConfirmBody'),
                                          confirm: t('dpay.markDone')
                                      })) {
@@ -935,7 +939,7 @@ export function DirectorPayments() {
                                 <ListRow key={id} left={<Avatar name={student.name}/>} title={personName(student.name)}
                                          sub={planText(student)}
                                          right={state ? <ProofChip state={state}/> :
-                                             <span className="chip">{t('dpay.nothingYet')}</span>}
+                                             <Chip>{t('dpay.nothingYet')}</Chip>}
                                          onClick={() => router.navigate(`/d/students/${id}?tab=pay`)}/>
                             );
                         })}
@@ -964,7 +968,7 @@ function SchoolDues({tab, redraw}: { tab: string; redraw: () => void }) {
                     <ListRow key={student.id} left={<Avatar name={student.name}/>} title={personName(student.name)}
                              sub={student.since && student.since >= addDays(TODAY, -31) ? t('dpay.feeNewSub', {when: dayMonth(student.since), amount: money(fee)}) : t('dpay.feeSub', {amount: money(fee)})}
                              right={FEES_DONE.has(student.id)
-                                 ? <span className="chip chip-confirmed">{t('dpay.feeDone')}</span>
+                                 ? <Chip tone="confirmed">{t('dpay.feeDone')}</Chip>
                                  : <button type="button" className="btn btn-secondary btn-sm" onClick={async () => {
                                      if (await confirm({title: t('dpay.feeConfirm', {name: personName(student.name)}), body: t('dpay.feeConfirmBody'), confirm: t('dpay.markDone')})) {
                                          FEES_DONE.add(student.id);
@@ -998,7 +1002,7 @@ function SchoolDues({tab, redraw}: { tab: string; redraw: () => void }) {
                     <ul className="list">
                         {upcoming.filter(student => dueOf(student) === due).map(student => {
                             const state = stateOf(student);
-                            return row(student, state ? <ProofChip state={state}/> : <span className="chip">{t('dpay.nothingYet')}</span>);
+                            return row(student, state ? <ProofChip state={state}/> : <Chip>{t('dpay.nothingYet')}</Chip>);
                         })}
                     </ul>
                 </section>
@@ -1007,7 +1011,7 @@ function SchoolDues({tab, redraw}: { tab: string; redraw: () => void }) {
             {overdue.length === 0 ? <Empty>{t('dpay.noOverdue')}</Empty> : (
                 <ul className="list">
                     {overdue.map(student => row(student, stateOf(student) === 'rejected' ? <ProofChip state="rejected"/>
-                        : <span className="chip chip-rejected">{t('dpay.daysLate', {n: days(student)})}</span>))}
+                        : <Chip tone="rejected">{t('dpay.daysLate', {n: days(student)})}</Chip>))}
                 </ul>
             )}
         </>
@@ -1081,14 +1085,14 @@ export function Review({id}: { id: string }) {
                     <>
                         <dt>{t('review.expected')}</dt>
                         <dd className="num">{money(expected)} {mismatch
-                            ? <span className="chip chip-warning">{t('review.differs')}</span>
-                            : <span className="chip chip-confirmed">{t('review.matches')}</span>}</dd>
+                            ? <Chip tone="warning">{t('review.differs')}</Chip>
+                            : <Chip tone="confirmed">{t('review.matches')}</Chip>}</dd>
                     </>
                 )}
             </dl>
-            {mismatch && <div className="banner banner-warning small">{t('review.mismatch', {sent: money(proof.amount), expected: money(expected ?? 0)})}</div>}
+            {mismatch && <Banner tone="warning" small>{t('review.mismatch', {sent: money(proof.amount), expected: money(expected ?? 0)})}</Banner>}
             {proof.method === 'cash' && <p className="hint">{t('review.cashHint')}</p>}
-            {student.overPlan && <div className="banner banner-over small">{t('review.overPlan', {count: student.overPlan})}</div>}
+            {student.overPlan && <Banner tone="over" small>{t('review.overPlan', {count: student.overPlan})}</Banner>}
             <div className="proof-image proof-image-review">{t('review.imagePlaceholder')}</div>
             <Sheet open={rejectSheet.open} onClose={rejectSheet.close} title={t('review.rejectTitle')}
                    footer={<>

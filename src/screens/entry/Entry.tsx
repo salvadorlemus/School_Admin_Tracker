@@ -8,14 +8,18 @@ import {LANGUAGES, t, type TextKey} from '../../lib/texts';
 import {useRouter} from '../../lib/router';
 import {acceptTerms, TERMS_STATE} from '../../mock/changes';
 import {useLanguage} from '../../state/LanguageProvider';
-import {SCHOOLS, studentById, ME} from '../../mock/data';
+import {SCHOOLS, studentById, ME, STAFF_ME, teacherName} from '../../mock/data';
 import {BareScreen} from '../../ui/Screen';
 import {Check, EmailField, Segmented, TextField} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {useConfirm} from '../../ui/Layers';
-import {initialPeople, PeopleEditor, useCardForm, type Kid, type Person} from '../shared/CardForm';
+import {initialPeople, PeopleEditor, useCardForm, type Person} from '../shared/CardForm';
 import {DoneMessage, SchoolLogo} from '../shared/pieces';
 import {useStaffCard} from '../teacher/StaffCard';
+import {Banner, Chip, Progress} from '../../ui/Display';
+import {GUARDIAN_SAMPLE, INVITED, NEW_SCHOOL, SAMPLE_IDS, SIBLINGS} from '../../mock/samples';
+import {schoolRowName} from '../../mock/admin';
+import {listOf, personName} from '../../lib/format';
 
 /**
  * Everything before the app opens: sign in, the invites (adult student, a guardian with one or
@@ -46,10 +50,10 @@ export function SignIn() {
     const [error, setError] = useState('');
     const [note, setNote] = useState('');
     const shortcuts: [string, string, string][] = [
-        ['/s/home', 'Sofía Ramírez', t('proto.student')],
-        ['/g/home', 'Daniela Vega', t('proto.guardian')],
-        ['/t/schedule', 'Mariana Alvarez', t('proto.teacher')],
-        ['/d/home', 'Ana Torres', t('proto.director')],
+        ['/s/home', personName(studentById(ME.student).name), t('proto.student')],
+        ['/g/home', GUARDIAN_SAMPLE.name, t('proto.guardian')],
+        ['/t/schedule', teacherName(STAFF_ME.t), t('proto.teacher')],
+        ['/d/home', teacherName(STAFF_ME.d), t('proto.director')],
         ['/a/schools', t('proto.adminName'), t('proto.admin')],
     ];
     const flows: [string, string][] = [
@@ -90,8 +94,8 @@ export function SignIn() {
             }}>
                 <EmailField id="signin-email" name="email" label={t('signIn.email')}/>
                 <TextField id="signin-password" name="password" label={t('signIn.password')} type="password" autoComplete="current-password"/>
-                {error && <div className="banner banner-error small" role="alert">{error}</div>}
-                {note && !error && <div className="banner small" role="status">{note}</div>}
+                {error && <Banner tone="error" small role="alert">{error}</Banner>}
+                {note && !error && <Banner small role="status">{note}</Banner>}
                 <button type="submit" className="btn btn-lg" disabled={busy}>{t(busy ? 'signIn.busy' : 'signIn.submit')}</button>
                 <button type="button" className="btn btn-ghost" onClick={async event => {
                     const typed = String(new FormData(event.currentTarget.form ?? undefined).get('email') ?? '').trim();
@@ -119,22 +123,14 @@ export function SignIn() {
 
 type InviteKind = 'adult' | 'minor' | 'teacher' | 'director';
 
-/** The two children Rosa Paz registers in the sample: their shared people are entered once. */
-const SIBLINGS: Kid[] = [{id: 'lucas', name: 'Lucas Medina Paz'}, {id: 'emma', name: 'Emma Medina Paz'}];
-
 /** How many steps each invite has: the account, then the card (the family, then each child), then the terms. */
 const STEPS: Record<InviteKind, number> = {adult: 3, minor: 4, teacher: 2, director: 2};
 
-/** The name the school registered, so the card starts with it filled in. */
-const INVITED: Record<InviteKind, { name: string; email: string }> = {
-    adult: {name: 'Julia Paredes', email: 'julia.paredes@correo.mx'},
-    minor: {name: 'Rosa Paz', email: 'rosa.paz@correo.mx'},
-    teacher: {name: 'Sergio Luna', email: 'sergio.luna@correo.mx'},
-    director: {name: 'Rosa Elena Garza', email: 'rosa.garza@aereodelsur.mx'},
+/** The sample siblings' first names in a sentence ("Lucas y Emma", "Lucas and Emma"), with their shared surnames after them. */
+const siblingNames = (surnames = false) => {
+    const names = listOf(SIBLINGS.map(kid => kid.name.split(' ')[0]));
+    return surnames ? `${names} ${SIBLINGS[0].name.split(' ').slice(1).join(' ')}` : names;
 };
-
-/** The school a new director was invited to run: just created by the admin, still empty. */
-const NEW_SCHOOL = 'Estudio Aéreo del Sur';
 
 /**
  * The page the invite email opens: who invited them and what's ahead, and the password, in one
@@ -149,7 +145,7 @@ export function InviteLanding({kind}: { kind: InviteKind }) {
     const title = {adult: t('invite.title'), minor: t('invite.titleGuardian'), teacher: t('invite.titleTeacher'), director: t('invite.titleDirector')}[kind];
     const body = {
         adult: t('invite.body', {school}),
-        minor: t('invite.bodyGuardian', {school, names: 'Lucas y Emma Medina Paz'}),
+        minor: t('invite.bodyGuardian', {school, names: siblingNames(true)}),
         teacher: t('invite.bodyTeacher', {school}),
         director: t('invite.bodyDirector', {school}),
     }[kind];
@@ -221,7 +217,7 @@ export function InviteFamily() {
             <BackButton to="/invite/minor"/>
             <p className="small muted">{t('invite.step', {at: 2, of: STEPS.minor})}</p>
             <h1 className="huge">{t('invite.familyTitle')}</h1>
-            <p className="muted">{t('invite.familyBody', {names: 'Lucas y Emma'})}</p>
+            <p className="muted">{t('invite.familyBody', {names: siblingNames()})}</p>
             <PeopleEditor people={people} setPeople={setPeople} minor kids={SIBLINGS} mode="register"/>
         </BareScreen>
     );
@@ -246,7 +242,7 @@ export function InviteChild({id}: { id: string }) {
                 of: SIBLINGS.length
             })}</p>
             <h1 className="huge">{t('invite.cardTitleGuardian', {name: kid.name.split(' ')[0]})}</h1>
-            <div className="banner small">{t('invite.familyDone')}</div>
+            <Banner small>{t('invite.familyDone')}</Banner>
             {form.body}
         </BareScreen>
     );
@@ -256,7 +252,7 @@ export function InviteTeacherCard({kind = 'teacher'}: { kind?: 'teacher' | 'dire
     const router = useRouter();
     const card = useStaffCard({name: INVITED[kind].name, phone: '', emergency: [], register: true});
     return (
-        <BareScreen note={card.missing.length ? t('activity.missing', {list: card.missing.join(', ')}) : undefined}
+        <BareScreen note={card.missing.length ? t('activity.missing', {list: listOf(card.missing)}) : undefined}
                     footer={<button type="button" className="btn btn-lg" disabled={card.missing.length > 0}
                                     onClick={() => router.replace(`/invite/${kind}/done`)}>{t('common.continue')}</button>}>
             <BackButton to={`/invite/${kind}`}/>
@@ -293,11 +289,8 @@ export function TermsReader({mode}: { mode: 'invite' | 'invite-minor' | 'new' })
             </header>
             <div className="stack-sm reader-head">
                 {mode === 'new' && <p className="small">{t('terms.newBody')}</p>}
-                {mode === 'invite-minor' && <p className="small">{t('terms.forKids', {names: 'Lucas y Emma'})}</p>}
-                <div className="progress" role="progressbar" aria-label={t('terms.progress')}
-                     aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
-                    <span style={{width: `${Math.round(progress * 100)}%`}}/>
-                </div>
+                {mode === 'invite-minor' && <p className="small">{t('terms.forKids', {names: siblingNames()})}</p>}
+                <Progress value={progress} max={1} label={t('terms.progress')}/>
                 <p className={reached ? 'small strong text-confirmed' : 'small muted'} aria-live="polite">
                     {reached ? <><Icon name="check" size={14}/> {t('terms.reached')}</> : t('terms.page', {
                         at: page,
@@ -342,7 +335,7 @@ export function InviteDone({kind}: { kind: InviteKind }) {
     const home = {adult: '/s/home', minor: '/g/home', teacher: '/t/schedule', director: '/d/home'}[kind];
     const body = {
         adult: t('invite.doneBody', {school: SCHOOLS.colibri.name}),
-        minor: t('invite.doneBodyGuardian', {school: SCHOOLS.colibri.name, names: 'Lucas y Emma'}),
+        minor: t('invite.doneBodyGuardian', {school: SCHOOLS.colibri.name, names: siblingNames()}),
         teacher: t('invite.doneBodyTeacher', {school: SCHOOLS.colibri.name}),
         director: t('invite.doneBodyDirector', {school: NEW_SCHOOL}),
     }[kind];
@@ -370,7 +363,7 @@ export function SchoolDisabled() {
             <div className="done">
                 <span className="avatar avatar-lg"><Icon name="school" size={40}/></span>
                 <h1 className="huge">{t('disabled.title')}</h1>
-                <p>{t('disabled.body', {school: LIVE.on ? PENDING.disabled.join(', ') : 'Casa Pirueta'})}</p>
+                <p>{t('disabled.body', {school: LIVE.on ? listOf(PENDING.disabled) : schoolRowName(SAMPLE_IDS.disabledSchool)})}</p>
             </div>
         </BareScreen>
     );
@@ -412,7 +405,7 @@ export function DeleteLink() {
                                                                         }}>{t('delete.button')}</button>
                                                                     }>
             <BackButton to="/"/>
-            <span className="chip chip-outline">{SCHOOLS.ambar.name}</span>
+            <Chip tone="outline">{SCHOOLS.ambar.name}</Chip>
             <h1 className="huge">{t('delete.panelTitle')}</h1>
             <div className="card">
                 <span className="strong">{t('delete.goes')}</span>
@@ -464,7 +457,7 @@ export function JoinWithLink({token}: { token: string }) {
                 <div className="lang-switch"><LanguageSwitch/></div>
             </div>
             {!peek && !problem && <p className="muted">{t('join.loading')}</p>}
-            {problem && !peek && <div className="banner banner-error">{errorText(problem)}</div>}
+            {problem && !peek && <Banner tone="error">{errorText(problem)}</Banner>}
             {peek && (
                 <form className="stack" onSubmit={async event => {
                     event.preventDefault();
@@ -487,7 +480,7 @@ export function JoinWithLink({token}: { token: string }) {
                     <TextField id="join-password" label={t('join.password')} type={show ? 'text' : 'password'} autoComplete="new-password"
                                value={password} onChange={event => setPassword(event.target.value)} hint={t('join.passwordHint')}/>
                     <Check id="join-show" label={t('join.show')} checked={show} onChange={setShow}/>
-                    {problem && <div className="banner banner-error small" role="alert">{errorText(problem)}</div>}
+                    {problem && <Banner tone="error" small role="alert">{errorText(problem)}</Banner>}
                     <button type="submit" className="btn btn-lg" disabled={busy || password.length < 8}>{t(busy ? 'signIn.busy' : 'join.continue')}</button>
                 </form>
             )}
@@ -540,7 +533,7 @@ export function LiveDeleteData({token}: { token: string }) {
                 <p className="small">{t('delete.staysBody')}</p>
             </div>
             <Check id="del-sure" label={t('delete.checkLive')} checked={sure} onChange={setSure}/>
-            {problem && <div className="banner banner-error small" role="alert">{t('delete.linkProblem')}</div>}
+            {problem && <Banner tone="error" small role="alert">{t('delete.linkProblem')}</Banner>}
         </BareScreen>
     );
 }

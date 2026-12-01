@@ -11,6 +11,7 @@ import {useCurrentSchool} from '../../state/school';
 import {noticeTitle, noticeVars} from './labels';
 import {classSlots, SchoolLogo} from './pieces';
 import {payReminders} from '../../mock/pay';
+import {Chip} from '../../ui/Display';
 
 /**
  * The notices popup, opened from the bell at the top of every screen: personal notices first
@@ -68,7 +69,7 @@ export function NoticesSheet({role, open, onClose, keepNav}: {
                             <span
                                 className="list-row-sub">{dayMonth(item.date)}{several ? ` · ${SCHOOLS[item.school].short}` : ''}</span>
                         </span>
-                        {item.unread && <span className="chip chip-outline">{t('notices.new')}</span>}
+                        {item.unread && <Chip tone="outline">{t('notices.new')}</Chip>}
                     </li>
                 ))}
             </ul>
@@ -111,15 +112,15 @@ export function BoardPost({notice, showSchool, mine}: { notice: Notice; showScho
         : notice.kind === 'substitute' ? 'card card-substitute'
             : notice.kind === 'vacation' || notice.kind === 'vacation_removed' ? 'card card-vacation' : 'card';
     const chip = {
-        price: <span className="chip chip-important"><Icon name="star" size={12}/>{t('notices.important')}</span>,
-        substitute: <span className="chip chip-substitute">{t('chip.substitute')}</span>,
-        cancelled: <span className="chip chip-cancelled">{t('chip.cancelled')}</span>,
-        schedule: <span className="chip">{t('notices.scheduleChange')}</span>,
-        ended: <span className="chip chip-cancelled">{t('notices.ended')}</span>,
-        teacher: <span className="chip">{t('notices.teacherChange')}</span>,
-        vacation: <span className="chip chip-vacation">{t('chip.vacation')}</span>,
-        vacation_removed: <span className="chip chip-vacation">{t('chip.vacationRemoved')}</span>,
-        note: <span className="chip chip-outline">{t('notices.noteBy', {name: notice.author ? shortName(notice.author) : SCHOOLS[notice.school ?? 'colibri']?.short ?? ''})}</span>,
+        price: <Chip tone="important"><Icon name="star" size={12}/>{t('notices.important')}</Chip>,
+        substitute: <Chip tone="substitute">{t('chip.substitute')}</Chip>,
+        cancelled: <Chip tone="cancelled">{t('chip.cancelled')}</Chip>,
+        schedule: <Chip>{t('notices.scheduleChange')}</Chip>,
+        ended: <Chip tone="cancelled">{t('notices.ended')}</Chip>,
+        teacher: <Chip>{t('notices.teacherChange')}</Chip>,
+        vacation: <Chip tone="vacation">{t('chip.vacation')}</Chip>,
+        vacation_removed: <Chip tone="vacation">{t('chip.vacationRemoved')}</Chip>,
+        note: <Chip tone="outline">{t('notices.noteBy', {name: notice.author ? shortName(notice.author) : SCHOOLS[notice.school ?? 'colibri']?.short ?? ''})}</Chip>,
     }[notice.kind];
     const item = notice.classId ? classById(notice.classId) : undefined;
     const everyone = !item && (notice.kind === 'note' || notice.kind === 'vacation' || notice.kind === 'vacation_removed');
@@ -128,15 +129,15 @@ export function BoardPost({notice, showSchool, mine}: { notice: Notice; showScho
             <div className="row">
                 <span
                     className="small muted">{dayMonth(notice.date)}{showSchool ? ` · ${SCHOOLS[notice.school].short}` : ''}</span>
-                {notice.unread && <span className="chip chip-outline">{t('notices.new')}</span>}
+                {notice.unread && <Chip tone="outline">{t('notices.new')}</Chip>}
             </div>
             <span className="strong">{noticeTitle(notice)}</span>
             {item && <span
                 className="small muted">{[teacherName(item.teacher), classSlots(item)].filter(Boolean).join(' · ')}</span>}
             <p className="small">{notice.text ? t(notice.text, noticeVars(notice.vars)) : notice.body}</p>
             <span className="wrap">
-                {mine && <span className="chip chip-confirmed">{mine}</span>}
-                {everyone && <span className="chip">{t('post.everyone')}</span>}
+                {mine && <Chip tone="confirmed">{mine}</Chip>}
+                {everyone && <Chip>{t('post.everyone')}</Chip>}
                 {chip}
             </span>
         </article>

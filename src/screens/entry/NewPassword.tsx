@@ -5,6 +5,7 @@ import {supabase} from '../../lib/supabase';
 import {homePath, refreshSession} from '../../live/session';
 import {BareScreen} from '../../ui/Screen';
 import {Check, TextField} from '../../ui/Fields';
+import {Banner} from '../../ui/Display';
 
 /**
  * Where the password email's link lands: Supabase Auth has signed the person in from the link, and
@@ -36,7 +37,7 @@ export function NewPassword() {
                        hint={t('invite.passwordHint')}/>
             <Check id="np-show" label={t('invite.showPassword')} checked={show} onChange={setShow}/>
             {problem &&
-                <div className="banner banner-error small" role="alert">{t('live.refused', {reason: problem})}</div>}
+                <Banner tone="error" small role="alert">{t('live.refused', {reason: problem})}</Banner>}
         </BareScreen>
     );
 }

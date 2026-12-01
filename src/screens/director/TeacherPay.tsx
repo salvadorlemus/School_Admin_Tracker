@@ -10,6 +10,7 @@ import {Avatar, DateField, ListRow, MenuText, MoneyField, NumberField, SelectFie
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useToast} from '../../ui/Layers';
 import {PayView, schemeLine} from '../shared/PayView';
+import {Banner, Chip} from '../../ui/Display';
 
 const digits = (value: string) => Number(value.replace(/\D/g, '')) || 0;
 const copyRule = (rule: PayRule): PayRule => ({
@@ -218,7 +219,7 @@ export function PaySettings() {
                                                 onChange={event => setTier(editingTierIndex, {amount: digits(event.target.value)})}/>
                                     {tierValueChanged(editingTierIndex, 'amount') && <span className="tier-change-mark" title={t('tpaySet.changed')} role="img" aria-label={t('tpaySet.changed')}/>}
                                 </div>
-                                {tierProblem(editingTierIndex) && <div className="banner banner-error small">{tierProblem(editingTierIndex)}</div>}
+                                {tierProblem(editingTierIndex) && <Banner tone="error" small>{tierProblem(editingTierIndex)}</Banner>}
                             </>
                         )}
                     </Sheet>
@@ -264,10 +265,10 @@ export function TeacherPayScreen({id}: { id: string }) {
 }
 
 const stateChip = (state: ReturnType<typeof paymentState>) => ({
-    unpaid: <span className="chip chip-warning">{t('tpayRec.stateUnpaid')}</span>,
-    paid: <span className="chip chip-uploaded">{t('tpayRec.statePaid')}</span>,
-    confirmed: <span className="chip chip-confirmed">{t('tpayRec.stateConfirmed')}</span>,
-    flagged: <span className="chip chip-rejected">{t('tpayRec.stateFlagged')}</span>,
+    unpaid: <Chip tone="warning">{t('tpayRec.stateUnpaid')}</Chip>,
+    paid: <Chip tone="uploaded">{t('tpayRec.statePaid')}</Chip>,
+    confirmed: <Chip tone="confirmed">{t('tpayRec.stateConfirmed')}</Chip>,
+    flagged: <Chip tone="rejected">{t('tpayRec.stateFlagged')}</Chip>,
 }[state]);
 
 /** Más › Pagar a maestros: a closed period's pay for each teacher and where its payment stands. */
