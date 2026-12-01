@@ -9,7 +9,7 @@ import {currentSchool, setCurrentSchool} from '../state/school';
 import {LIVE, LIVE_STUDENTS, liveChanged, LIVE_FEES} from './state';
 import type {TextKey} from '../lib/texts';
 import {supabase} from '../lib/supabase';
-import {SCHOOL_ROWS} from '../mock/admin';
+import {DIRECTOR_BILLING} from '../mock/admin';
 
 /**
  * Loads what the signed-in person may see (the database's policies decide) into the shapes the
@@ -41,27 +41,24 @@ export async function loadLive(): Promise<void> {
     ]);
     const since = new Date(Date.now() - 70 * 86400000).toISOString();
     const until = new Date(Date.now() + 75 * 86400000).toISOString();
-    const [sessions, attendance, bookings] = await Promise.all([
+    // The platform fee's standing, only for the schools this person directs (the function refuses anyone else).
+    const directed = memberships.filter(m => m.person_id === me && m.role === 'director' && m.status === 'active').map(m => str(m.school_id));
+    const [sessions, attendance, bookings, billing] = await Promise.all([
         rows('session', '*', q => q.gte('starts_at', since).lte('starts_at', until)),
         rows('attendance', '*', q => q.gte('created_at', since)),
         rows('booking'),
+        Promise.all(directed.map(school => supabase.rpc('director_billing_status', {requested_school: school})
+            .then(({data}) => [school, ((data ?? []) as Row[])[0]] as const))),
     ]);
 
     const zoneOf = new Map(schools.map(s => [str(s.id), str(s.time_zone) || DEFAULT_ZONE]));
     const nameOf = new Map(persons.map(p => [str(p.id), str(p.full_name)]));
     const mine = memberships.filter(m => m.person_id === me);
 
-    for (const school of schools) {
-        const schoolId = str(school.id);
-        const configured = paymentMethods
-            .filter(method => str(method.school_id) === schoolId)
-            .map(method => ({
-                key: str(method.key),
-                label: str(method.label),
-                enabled: Boolean(method.enabled),
-                defaultMethod: ['transfer', 'terminal', 'cash'].includes(str(method.key)),
-            }));
-        if (configured.length) SCHOOL_PAYMENT_METHODS[schoolId] = configured;
+    for (const key of Object.keys(SCHOOL_PAYMENT_METHODS)) delete SCHOOL_PAYMENT_METHODS[key];
+    for (const method of paymentMethods) {
+        const school = str(method.school_id);
+        (SCHOOL_PAYMENT_METHODS[school] ??= []).push({key: str(method.key), label: str(method.label), enabled: Boolean(method.enabled)});
     }
 
     // ---- The clock and the school picked at the top ----
@@ -71,22 +68,12 @@ export async function loadLive(): Promise<void> {
     setClock(now.date, now.time);
     const today = now.date;
     if (!schools.some(s => s.id === currentSchool())) setCurrentSchool(firstSchool);
-    if (LIVE.on) {
-        const {data, error} = await supabase.rpc('director_billing_status', {requested_school: currentSchool()});
-        if (!error) {
-            const status = (Array.isArray(data) ? data[0] : data) as
-                {billing?: unknown; due_month?: unknown; due_on?: unknown} | null;
-            if (status) {
-                const row = SCHOOL_ROWS.find(item => item.id === currentSchool());
-                if (row) {
-                    row.billing = str(status.billing) === 'late' ? 'late'
-                        : str(status.billing) === 'soon' ? 'soon' : 'ok';
-                    row.due = str(status.due_month) || str(status.due_on)
-                        ? {month: str(status.due_month), on: str(status.due_on)}
-                        : undefined;
-                }
-            }
-        }
+    for (const key of Object.keys(DIRECTOR_BILLING)) delete DIRECTOR_BILLING[key];
+    for (const [school, status] of billing) {
+        const state = str(status?.billing);
+        DIRECTOR_BILLING[school] = state === 'late' || state === 'soon'
+            ? {billing: state, due: {month: str(status?.due_month), on: str(status?.due_on)}}
+            : {billing: 'ok'};
     }
 
     // ---- Schools, rooms, teachers ----

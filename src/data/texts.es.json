@@ -39,7 +39,6 @@
   "method.transfer": "Transferencia",
   "method.card": "Tarjeta",
   "method.terminal": "Terminal",
-  "method.deposit": "Depósito",
   "method.totalpass": "TotalPass",
   "session.givenBy": "La imparte {name} (suplente)",
   "session.replacementOn": "Reposición: {when}",

@@ -41,11 +41,9 @@ export async function loadAdmin(): Promise<void> {
         rows('admin_log', '*', q => q.order('created_at', {ascending: false}).limit(200)),
         supabase.rpc('admin_usage').then(({data}) => (data ?? []) as Record<string, unknown>[]),
         supabase.rpc('admin_director_emails').then(({data}) => (data ?? []) as { school_id: string; person_id: string; email: string }[]),
-        supabase.rpc('app_usage_summary').then(({data}) => (data ?? []) as {event_name: string; event_count: number}[]),
+        supabase.rpc('app_usage_summary').then(({data}) => (data ?? []) as Record<string, unknown>[]),
     ]);
-    if (appUsage.length) {
-        APP_USAGE.splice(0, APP_USAGE.length, ...appUsage.map(row => ({event: str(row.event_name), count: num(row.event_count)})));
-    }
+    APP_USAGE.splice(0, APP_USAGE.length, ...appUsage.map(row => ({school: str(row.school_id), event: str(row.event_name), count: num(row.event_count)})));
     const person = new Map(people.map(p => [str(p.id), p]));
     SCHOOL_ROWS.splice(0, SCHOOL_ROWS.length, ...schools.map((s): SchoolRow => {
         const id = str(s.id);

@@ -11,7 +11,7 @@ import {homePath, restoreSession} from './live/session';
 import {isPrototypePath, isPublicPath, onProductionHost} from './lib/hosts';
 import {onLiveError} from './live/actions';
 import {t} from './lib/texts';
-import {trackEvent} from './lib/analytics';
+import {setRoutePatterns, trackEvent} from './lib/analytics';
 import {useCurrentSchool} from './state/school';
 import type {ComponentType} from 'react';
 import {InsightScreen} from './screens/director/Insights';
@@ -176,6 +176,7 @@ const ROUTES: Route[] = [
     ['/checkin', CheckInLink],
     ['/invite/:token', ({token}) => <JoinWithLink token={token}/>],
 ];
+setRoutePatterns(ROUTES.map(([pattern]) => pattern));
 
 /** Opening the page: a saved session loads the real data first; otherwise the sign-in screen. */
 let booted: Promise<boolean> | null = null;

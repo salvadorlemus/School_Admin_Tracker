@@ -6,12 +6,12 @@ import {useEffect, useRef, useState} from 'react';
 import {t} from '../../lib/texts';
 import {dayMonth, dayMonthYear, dayShort, money, personName, time, weekdayLetter, weekdayLong, weekdayShort} from '../../lib/format';
 import {useRouter} from '../../lib/router';
-import {classById, CLASSES, schoolOfClass, TODAY, PRICES, PROOFS, ROOMS, roomName, SCHOOLS, studentById, TEACHERS, teacherSchools, paymentMethodLabel, type Price, type Room, roomsHere, studentsHere, pricesHere, packageLabel, PACKAGES, teacherName} from '../../mock/data';
+import {classById, CLASSES, schoolOfClass, TODAY, PRICES, PROOFS, ROOMS, roomName, SCHOOLS, studentById, TEACHERS, teacherSchools, type Price, type Room, roomsHere, studentsHere, pricesHere, packageLabel, PACKAGES, teacherName} from '../../mock/data';
 import {Screen} from '../../ui/Screen';
 import {Avatar, Check, DateField, EmailField, Empty, ListRow, MoneyField, NumberField, SearchField, Segmented, SelectField, TextField} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
-import {DetailsCard, ProofChip, StudentCardView, TermsChip, classWhen} from '../shared/pieces';
+import {DetailsCard, GrowthPausedBanner, ProofChip, StudentCardView, TermsChip, classWhen} from '../shared/pieces';
 import {NavRow} from '../shared/Common';
 import {paymentState, payRule, type PayRule, periodsOf, teacherPay} from '../../mock/pay';
 import {directorGrowthPaused} from '../../mock/admin';
@@ -27,7 +27,7 @@ const toPayLine = () => {
 
 const schemeName = (rule: PayRule) => t(rule.scheme === 'perSession' ? 'tpaySet.perSession' : rule.scheme === 'percent' ? 'tpaySet.percent' : 'tpaySet.tiers');
 import {archiveRoom, deactivateTeacher, ENDED_ENROLLMENTS, endEnrollment, futureSessionsIn, futureSessionsOf, publishTerms, reassignTeacher, schedulePrice, GROWN, SEEN, setStudentStatus, termsState, packageHolders, savePackage, removePackage, offerPackageAgain} from '../../mock/changes';
-import {coversText, planText, priceLabel} from '../shared/labels';
+import {coversText, methodText, planText, priceLabel} from '../shared/labels';
 
 /** Director screens, part 2: students, the Más menu (classes, rooms, teachers, prices, terms, attendance, export). */
 
@@ -196,7 +196,7 @@ export function DirectorStudent({id}: { id: string }) {
                     <ul className="list">
                         {proofs.map(proof => (
                             <ListRow key={proof.id} title={coversText(proof.covers)}
-                                     sub={`${paymentMethodLabel(proof.school, proof.method)} · ${money(proof.amount)} · ${dayMonth(proof.sent)} ${time(proof.sentAt)}`}
+                                     sub={`${methodText(proof.school, proof.method)} · ${money(proof.amount)} · ${dayMonth(proof.sent)} ${time(proof.sentAt)}`}
                                      right={<ProofChip state={proof.state}/>}
                                      onClick={proof.state === 'uploaded' ? () => router.navigate(`/d/payments/review/${proof.id}`) : undefined}/>
                         ))}
@@ -293,7 +293,7 @@ export function Register() {
                                     if (adult) sent.set('adult', adult);
                                     router.replace(`/d/register/sent?${sent}`);
                                 }}>{t(busy ? 'upload.sending' : 'reg.send')}</button>}>
-            {paused && <div className="banner banner-error">{t('billing.growthPaused')}</div>}
+            {paused && <GrowthPausedBanner/>}
             {grown && <div className="banner">{t('reg.grownNote', {name: grown.name, when: dayMonth(grown.turns18 ?? TODAY)})}</div>}
             {!grown && <SelectField id="rg-who" label={t('reg.who')} value={who} onChange={setWho}
                          options={[{value: 'minor', label: t('reg.minor'), hint: t('reg.minorHint')}, {
@@ -413,7 +413,7 @@ export function Rooms() {
                 footer={<button type="button" className="btn btn-lg" disabled={paused}
                                 title={paused ? t('billing.growthPaused') : undefined}
                                 onClick={() => router.navigate('/d/rooms/new')}><Icon name="plus"/>{t('rooms.add')}</button>}>
-            {paused && <div className="banner banner-error">{t('billing.growthPaused')}</div>}
+            {paused && <GrowthPausedBanner/>}
             {many && <SearchField id="rm-search" label={t('list.search')} value={query} onChange={setQuery}
                                   beside={<Segmented label={t('more.rooms')} value={tab} onChange={value => router.replace(router.withQuery('tab', value === 'active' ? null : value))}
                                                      options={[{value: 'active', label: t('rooms.tabActive', {n: ours.filter(r => !r.archived).length})}, {value: 'archived', label: t('rooms.tabArchived', {n: ours.filter(r => r.archived).length})}]}/>}/>}
@@ -444,8 +444,8 @@ export function RoomScreen({id}: { id: string }) {
     const router = useRouter();
     const toast = useToast();
     const confirm = useConfirm();
-    const paused = directorGrowthPaused(currentSchool());
     const room: Room | undefined = ROOMS.find(r => r.id === id);
+    const paused = !room && directorGrowthPaused(currentSchool());
     const ahead = room ? futureSessionsIn(room.id) : [];
     const holding = [...new Set(ahead.map(session => session.classId))].map(classId => ({
         item: classById(classId), first: ahead.find(session => session.classId === classId)?.date ?? TODAY, n: ahead.filter(session => session.classId === classId).length,
@@ -456,7 +456,7 @@ export function RoomScreen({id}: { id: string }) {
     const named = name.trim().length > 0;
     return (
         <Screen title={room ? room.name : t('rooms.add')} back="/d/rooms" nav={false}
-                note={paused && !room ? t('billing.growthPaused') : named ? undefined : t('rooms.needName')}
+                note={paused ? t('billing.growthPaused') : named ? undefined : t('rooms.needName')}
                 footer={<>
                     <button type="button" className="btn btn-lg" disabled={paused || !named} onClick={() => {
                         const fields = {name: name.trim(), classesAtOnce: Number(classes) || undefined, students: Number(students) || undefined};
@@ -467,7 +467,7 @@ export function RoomScreen({id}: { id: string }) {
                         router.back('/d/rooms');
                     }}>{room ? t('form.saveChanges') : t('rooms.add')}</button>
                     {room && !room.archived && ahead.length === 0 && (
-                        <button type="button" className="btn btn-secondary" disabled={paused} onClick={async () => {
+                        <button type="button" className="btn btn-secondary" onClick={async () => {
                             if (await confirm({title: t('rooms.archiveTitle', {name: room.name}), body: t('rooms.archiveBody'), confirm: t('rooms.archive')})) {
                                 archiveRoom(room.id);
                                 toast(t('rooms.archived1'));
@@ -476,7 +476,7 @@ export function RoomScreen({id}: { id: string }) {
                         }}>{t('rooms.archive')}</button>
                     )}
                 </>}>
-            {paused && <div className="banner banner-error">{t('billing.growthPaused')}</div>}
+            {paused && <GrowthPausedBanner/>}
             <TextField id="rm-name" label={t('rooms.name')} value={name} disabled={paused} onChange={event => setName(event.target.value)}/>
             <div className="two">
                 <NumberField id="rm-classes" label={t('rooms.classesAtOnce')} value={classes} disabled={paused} onChange={event => setClasses(event.target.value.replace(/\D/g, ''))}/>
@@ -524,7 +524,7 @@ export function Teachers() {
                                 onClick={() => invite.show()}>
                     <Icon name="mail"/>{t('teachers.invite')}
                 </button>}>
-            {paused && <div className="banner banner-error">{t('billing.growthPaused')}</div>}
+            {paused && <GrowthPausedBanner/>}
             {many && <SearchField id="tc-search" label={t('list.search')} value={query} onChange={setQuery}
                                   beside={<Segmented label={t('dstu.status')} value={status} onChange={value => router.replace(router.withQuery('status', value === 'active' ? null : value))}
                                                      options={[{value: 'active', label: t('teachers.tabActive', {n: counts.active})}, {value: 'invited', label: t('teachers.tabInvited', {n: counts.invited})}, {value: 'inactive', label: t('teachers.tabInactive', {n: counts.inactive})}]}/>}/>}
@@ -719,7 +719,7 @@ export function Prices() {
                 footer={<button type="button" className="btn btn-lg" disabled={paused}
                                 title={paused ? t('billing.growthPaused') : undefined}
                                 onClick={() => router.navigate('/d/package/new')}><Icon name="plus"/>{t('pack.add')}</button>}>
-            {paused && <div className="banner banner-error">{t('billing.growthPaused')}</div>}
+            {paused && <GrowthPausedBanner/>}
             <div className="banner">{t('prices.intro')}</div>
             {PRICE_GROUPS.map(group => (
                 <section key={group.kind} className="stack">
@@ -744,7 +744,7 @@ export function Prices() {
             <Sheet open={sheet.open} onClose={sheet.close} title={price ? label(price) : ''}
                    footer={<>
                        {!amount && <p className="hint center">{t('prices.needAmount')}</p>}
-                       <button type="button" className="btn btn-lg" disabled={paused || !amount || !from} onClick={async () => {
+                       <button type="button" className="btn btn-lg" disabled={!amount || !from} onClick={async () => {
                            if (await confirm({title: t('prices.confirmTitleWhat', {amount: money(Number(amount)), when: dayMonthYear(from)}), body: t('prices.confirmBody'), confirm: t('prices.confirmButton')})) {
                                if (price) schedulePrice(price.id, Number(amount), from);
                                toast(t('prices.saved'));
@@ -759,11 +759,11 @@ export function Prices() {
                             amount: money(price.amount),
                             when: dayMonthYear(price.from)
                         })}</p>
-                        <MoneyField id="pr-amount" label={t('prices.newAmount')} value={amount} disabled={paused} onChange={event => setAmount(event.target.value.replace(/\D/g, ''))}/>
+                        <MoneyField id="pr-amount" label={t('prices.newAmount')} value={amount} onChange={event => setAmount(event.target.value.replace(/\D/g, ''))}/>
                         {price.next && <div className="banner banner-important small">{t('prices.nextBody', {amount: money(price.next.amount), when: dayMonthYear(price.next.from)})}</div>}
-                        <DateField id="pr-from" label={t('prices.from')} min={TODAY} value={from} disabled={paused} onChange={setFrom}/>
+                        <DateField id="pr-from" label={t('prices.from')} min={TODAY} value={from} onChange={setFrom}/>
                         {price.kind === 'fee' && (
-                            <TextField id="pr-months" label={t('prices.months')} inputMode="numeric" pattern="[0-9]*" disabled={paused}
+                            <TextField id="pr-months" label={t('prices.months')} inputMode="numeric" pattern="[0-9]*"
                                        defaultValue={price.extra}
                                        hint={t('prices.monthsHint')}/>
                         )}
@@ -794,8 +794,8 @@ export function PackageForm({id}: { id: string }) {
     const router = useRouter();
     const toast = useToast();
     const confirm = useConfirm();
-    const paused = directorGrowthPaused(currentSchool());
     const pack = PACKAGES.find(item => item.id === id);
+    const paused = !pack && directorGrowthPaused(currentSchool());
     const price = PRICES.find(item => item.id === id);
     const classes = CLASSES.filter(item => item.kind === 'weekly' && schoolOfClass(item) === currentSchool() && !item.ending);
     const [name, setName] = useState(price ? priceLabel(price) : '');
@@ -818,7 +818,7 @@ export function PackageForm({id}: { id: string }) {
     const allOn = covers.length === classes.length;
     return (
         <Screen title={pack ? priceLabel(price ?? {id, kind: 'package', label: name, amount: 0, from: TODAY, history: []}) : t('pack.add')} back="/d/prices" nav={false}
-                note={paused && !pack ? t('billing.growthPaused') : missing}
+                note={paused ? t('billing.growthPaused') : missing}
                 footer={<>
                     <button type="button" className="btn btn-lg" disabled={paused || !ready} onClick={async () => {
                         const fields = {label: name.trim(), perWeek: Number(perWeek), classes: covers};
@@ -833,7 +833,7 @@ export function PackageForm({id}: { id: string }) {
                         router.back('/d/prices');
                     }}>{pack ? t('form.saveChanges') : t('pack.add')}</button>
                     {pack && !pack.retired && (
-                        <button type="button" disabled={paused} className={holders.length ? 'btn btn-secondary' : 'btn btn-danger-outline'} onClick={async () => {
+                        <button type="button" className={holders.length ? 'btn btn-secondary' : 'btn btn-danger-outline'} onClick={async () => {
                             if (await confirm(holders.length
                                 ? {title: t('pack.retireTitle'), body: t('pack.retireBody', {n: holders.length}), confirm: t('pack.retire')}
                                 : {title: t('pack.deleteTitle'), body: t('pack.deleteBody'), confirm: t('pack.delete'), danger: true})) {
@@ -844,14 +844,14 @@ export function PackageForm({id}: { id: string }) {
                         }}>{t(holders.length ? 'pack.retire' : 'pack.delete')}</button>
                     )}
                     {pack?.retired && (
-                        <button type="button" className="btn btn-secondary" disabled={paused} onClick={() => {
+                        <button type="button" className="btn btn-secondary" onClick={() => {
                             offerPackageAgain(pack.id);
                             toast(t('pack.offeredAgain'));
                             router.back('/d/prices');
                         }}>{t('pack.offerAgain')}</button>
                     )}
                 </>}>
-            {paused && <div className="banner banner-error">{t('billing.growthPaused')}</div>}
+            {paused && <GrowthPausedBanner/>}
             {pack?.retired && <div className="banner">{t('pack.retiredBody', {n: holders.length})}</div>}
             <TextField id="pk-name" label={t('pack.name')} value={name} disabled={paused} onChange={event => setName(event.target.value)} placeholder={t('pack.namePlaceholder')}/>
             <NumberField id="pk-week" label={t('pack.perWeek')} value={perWeek} disabled={paused} onChange={event => setPerWeek(event.target.value.replace(/\D/g, ''))} hint={t('pack.perWeekHint')}/>
@@ -894,7 +894,6 @@ export function PackageForm({id}: { id: string }) {
 export function Terms() {
     const toast = useToast();
     const confirm = useConfirm();
-    const paused = directorGrowthPaused(currentSchool());
     const input = useRef<HTMLInputElement>(null);
     // Who hasn't accepted: a few at first, all of them (in a box that shows five at a time) on request.
     const fresh = termsState().uploaded === TODAY;
@@ -903,9 +902,7 @@ export function Terms() {
     const [, redraw] = useState(0);
     return (
         <Screen title={t('more.terms')} back="/d/more"
-                footer={<button type="button" className="btn btn-lg" disabled={paused} title={paused ? t('billing.growthPaused') : undefined}
-                                onClick={() => input.current?.click()}><Icon name="upload"/>{t('dterms.upload')}</button>}>
-            {paused && <div className="banner banner-error">{t('billing.growthPaused')}</div>}
+                footer={<button type="button" className="btn btn-lg" onClick={() => input.current?.click()}><Icon name="upload"/>{t('dterms.upload')}</button>}>
             <div className="card">
                 <div className="row"><span className="big">{t('terms.version', {n: termsState().version})}</span><span
                     className="chip chip-confirmed">{t('dterms.current')}</span></div>

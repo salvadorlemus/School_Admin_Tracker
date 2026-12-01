@@ -9,6 +9,7 @@ import {
     dayMonth,
     dayShort,
     money,
+    monthInSentence,
     monthYear,
     personName,
     time,
@@ -25,26 +26,25 @@ import {Screen} from '../../ui/Screen';
 import {Avatar, Carousel, Check, DateField, Empty, ListRow, NumberField, SearchField, Segmented, SelectField, TextField, TimeField, useQueryIndex} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
-import {DoneMessage, DotLegend, ProofChip, SessionCard, SessionBody} from '../shared/pieces';
-import {SCHOOL_ROWS} from '../../mock/admin';
-import {directorGrowthPaused, proofReviewPressure} from '../../mock/admin';
-import {SCHOOL_PAYMENT_METHODS, paymentMethodLabel, type PaymentMethod} from '../../mock/data';
+import {DoneMessage, DotLegend, GrowthPausedBanner, ProofChip, SessionCard, SessionBody} from '../shared/pieces';
+import {billingOf, directorGrowthPaused, proofReviewPressure} from '../../mock/admin';
+import {byOldest, isDefaultMethod, schoolMethods, waitingOverADay, type PaymentMethod} from '../../mock/data';
 import {savePaymentMethods} from '../../mock/changes';
 import {trackEvent} from '../../lib/analytics';
 import {SummaryView} from './Insights';
 import {paymentState, payRule, periodsOf, teacherPay} from '../../mock/pay';
-import {coversText, planText} from '../shared/labels';
+import {coversText, methodText, planText} from '../shared/labels';
 import {cancelSession, changeTeacher, createClass, decideProof, FEES_DONE, GROWN, SEEN, termsState, editClass, endClass, giveToSubstitute, markVacation, moveSession, teacherOf, type ClassFields} from '../../mock/changes';
 
 /** Director screens, part 1: dashboard, calendar (month and weekly plan), payments. Ana Torres, Colibrí. */
 
 export function Dashboard() {
     const router = useRouter();
-    const platformBilling = SCHOOL_ROWS.find(row => row.id === currentSchool());
-    const billingDue = platformBilling?.billing === 'late'
-        ? t('billing.overdue', {month: platformBilling.due?.month ? dayMonth(platformBilling.due.month) : ''})
-        : platformBilling?.billing === 'soon'
-            ? t('billing.dueSoon', {when: platformBilling.due?.on ? dayMonth(platformBilling.due.on) : ''})
+    const platformBilling = billingOf(currentSchool());
+    const billingDue = platformBilling.billing === 'late'
+        ? t('billing.overdue', {month: platformBilling.due ? monthInSentence(platformBilling.due.month) : ''})
+        : platformBilling.billing === 'soon'
+            ? t('billing.dueSoon', {when: platformBilling.due ? dayMonth(platformBilling.due.on) : ''})
             : '';
     const reviewPressure = proofReviewPressure(currentSchool());
     const today = sessionsOn(TODAY);
@@ -54,7 +54,7 @@ export function Dashboard() {
     // Each to-do lasts until it's dealt with: screenshots reviewed, the fee marked paid, the student's
     // file opened (what's only to know), the adult registration done, every student's acceptance.
     const pendingProofs = PROOFS.filter(proof => proof.school === currentSchool() && proof.state === 'uploaded' && !isPass(proof.method) && !REVIEWED.has(proof.id));
-    const oldestPendingProof = [...pendingProofs].sort((a, b) => (a.sent + a.sentAt).localeCompare(b.sent + b.sentAt))[0];
+    const oldestPendingProof = [...pendingProofs].sort(byOldest)[0];
     const colibri = currentSchool() === 'colibri';
     const here = studentsHere();
     const newOnes = here.filter(s => s.newEnrollment && !SEEN.has(`new:${s.id}`));
@@ -91,7 +91,7 @@ export function Dashboard() {
     const view = router.query.get('view') === 'summary' ? 'summary' : 'today';
     return (
         <Screen title={t('dash.title')} subtitle={[SCHOOLS[currentSchool()].name, dayLong(TODAY)]}>
-            {reviewPressure.paused && (
+            {reviewPressure.urgent && (
                 <div className="banner banner-error">
                     <span className="strong">{t('review.pressureTitle')}</span>
                     <span className="small">{t('review.pressureBody', {n: reviewPressure.pending})}</span>
@@ -100,8 +100,8 @@ export function Dashboard() {
                 </div>
             )}
             {billingDue && (
-                <div className={platformBilling?.billing === 'late' ? 'banner banner-error' : 'banner banner-warning'}>
-                    <span className="strong">{platformBilling?.billing === 'late' ? t('billing.overdueTitle') : t('billing.dueSoonTitle')}</span>
+                <div className={platformBilling.billing === 'late' ? 'banner banner-error' : 'banner banner-warning'}>
+                    <span className="strong">{platformBilling.billing === 'late' ? t('billing.overdueTitle') : t('billing.dueSoonTitle')}</span>
                     <span className="small">{billingDue}</span>
                 </div>
             )}
@@ -143,48 +143,46 @@ export function Dashboard() {
     );
 }
 
-/** The school's accepted payment methods: three always offered, plus the options it takes. */
+/**
+ * The school's payment methods: transfer or deposit, terminal and cash always; card, TotalPass and
+ * Wellhub when it takes them; and any of its own (a name the director types).
+ */
 export function PaymentMethods() {
     const router = useRouter();
     const toast = useToast();
-    const [methods, setMethods] = useState<PaymentMethod[]>(() => {
-        const saved = SCHOOL_PAYMENT_METHODS[currentSchool()];
-        if (saved) return saved.map(method => ({...method}));
-        return [
-            {key: 'transfer', label: 'Transferencia / depósito', enabled: true, defaultMethod: true},
-            {key: 'terminal', label: 'Terminal', enabled: true, defaultMethod: true},
-            {key: 'cash', label: 'Efectivo', enabled: true, defaultMethod: true},
-            {key: 'totalpass', label: 'TotalPass', enabled: false},
-            {key: 'wellhub', label: 'Wellhub', enabled: false},
-        ];
-    });
+    const school = currentSchool();
+    const [methods, setMethods] = useState<PaymentMethod[]>(() => schoolMethods(school).map(method => ({...method})));
     const [custom, setCustom] = useState('');
-    const ready = methods.length > 0;
+    const add = () => {
+        const label = custom.trim();
+        // A name already listed (a known method in the reader's language, or one of the school's) turns that one on.
+        const same = methods.find(method => methodText(school, method.key).toLocaleLowerCase() === label.toLocaleLowerCase());
+        const slug = label.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const key = same?.key ?? `custom-${slug || Date.now()}`;
+        setMethods(list => list.some(method => method.key === key)
+            ? list.map(method => method.key === key ? {...method, enabled: true} : method)
+            : [...list, {key, label, enabled: true}]);
+        setCustom('');
+    };
     return (
         <Screen title={t('paymentMethods.title')} back="/d/setup" nav={false}
-                footer={<button type="button" className="btn btn-lg" disabled={!ready} onClick={() => {
+                footer={<button type="button" className="btn btn-lg" onClick={() => {
                     savePaymentMethods(methods);
                     toast(t('paymentMethods.saved'));
                     router.back('/d/setup');
                 }}>{t('form.saveChanges')}</button>}>
             <p className="hint">{t('paymentMethods.intro')}</p>
-            {methods.map((method, index) => (
-                <Check key={method.key} id={`pm-${method.key}-${index}`} label={method.label}
+            {methods.map(method => (
+                <Check key={method.key} id={`pm-${method.key}`} label={methodText(school, method.key)}
                        checked={method.enabled}
-                       disabled={method.defaultMethod}
+                       disabled={isDefaultMethod(method.key)}
                        onChange={enabled => setMethods(list => list.map(item => item.key === method.key ? {...item, enabled} : item))}
-                       hint={method.defaultMethod ? t('paymentMethods.defaultHint') : undefined}/>
+                       hint={isDefaultMethod(method.key) ? t('paymentMethods.defaultHint') : undefined}/>
             ))}
             <h2 className="section-title">{t('paymentMethods.other')}</h2>
             <TextField id="pm-custom" label={t('paymentMethods.customName')} value={custom}
                        onChange={event => setCustom(event.target.value)} placeholder={t('paymentMethods.customPlaceholder')}/>
-            <button type="button" className="btn btn-secondary" disabled={custom.trim().length < 2}
-                    onClick={() => {
-                        const label = custom.trim();
-                        const key = `custom-${label.toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || Date.now()}`;
-                        setMethods(list => [...list, {key, label, enabled: true}]);
-                        setCustom('');
-                    }}>
+            <button type="button" className="btn btn-secondary" disabled={custom.trim().length < 2} onClick={add}>
                 <Icon name="plus"/>{t('paymentMethods.add')}
             </button>
         </Screen>
@@ -527,13 +525,14 @@ export function ActivityForm({id}: { id: string }) {
     const router = useRouter();
     const toast = useToast();
     const confirm = useConfirm();
-    const paused = directorGrowthPaused(currentSchool());
     const copyOf = router.query.get('from');
     // A replacement for a class that ends: it starts the day after the old one's last session.
     const after = router.query.get('after');
     const starts = after ? addDays(after, 1) : TODAY;
     const source = id !== 'new' ? classById(id) : copyOf ? classById(copyOf) : null;
     const editing = id !== 'new';
+    // A late platform fee pauses new classes only: an existing one can still change or end.
+    const paused = !editing && directorGrowthPaused(currentSchool());
     const isGrabado = id === 'grabado';
     const [name, setName] = useState(source ? source.name : '');
     const [teacher, setTeacher] = useState(source?.teacher ?? '');
@@ -590,10 +589,10 @@ export function ActivityForm({id}: { id: string }) {
                         else router.back('/d/calendar?tab=plan');
                     }}>{editing ? t('form.saveChanges') : t(kind === 'free' ? 'activity.createFree' : 'activity.create')}</button>
                     {editing && kind === 'weekly' && (
-                        <button type="button" className="btn btn-ghost-danger" disabled={paused} onClick={() => router.navigate(`/d/activity/${id}/end`)}>{t('cal.endClass')}</button>
+                        <button type="button" className="btn btn-ghost-danger" onClick={() => router.navigate(`/d/activity/${id}/end`)}>{t('cal.endClass')}</button>
                     )}
                 </>}>
-            {paused && <div className="banner banner-error">{t('billing.growthPaused')}</div>}
+            {paused && <GrowthPausedBanner/>}
             {copyOf && <div className="banner">{after ? t('activity.replaceNote', {name: source?.name ?? '', when: dayMonth(after)}) : t('activity.copyNote', {name: source?.name ?? ''})}</div>}
             {upcoming.length > 0 && (
                 <SelectField id="ac-since" label={t('activity.since')} value={since} onChange={setSince} hint={t('activity.sinceHint')}
@@ -870,7 +869,7 @@ export function DirectorPayments() {
     const confirm = useConfirm();
     const tab = router.query.get('tab') ?? 'review';
     const pending = PROOFS.filter(proof => proof.school === currentSchool() && proof.state === 'uploaded' && !isPass(proof.method) && !REVIEWED.has(proof.id))
-        .sort((a, b) => (a.sent + a.sentAt).localeCompare(b.sent + b.sentAt));
+        .sort(byOldest);
     const [, redraw] = useState(0);
     const feeDone = FEES_DONE.has('hector');
     const colibri = currentSchool() === 'colibri';
@@ -890,8 +889,8 @@ export function DirectorPayments() {
                             <ListRow key={proof.id} left={<Avatar name={studentById(proof.student).name}/>}
                                      title={personName(studentById(proof.student).name)}
                                      sub={`${coversText(proof.covers)} · ${dayMonth(proof.sent)} ${time(proof.sentAt)}`}
-                                     chips={proof.sent <= addDays(TODAY, -1)
-                                         ? <span className="chip chip-rejected">{t('review.waitingOver24h')}</span>
+                                     chips={waitingOverADay(proof)
+                                         ? <span className="chip chip-warning">{t('review.waitingOver24h')}</span>
                                          : undefined}
                                      right={<ProofChip state="uploaded"/>}
                                      onClick={() => router.navigate(`/d/payments/review/${proof.id}`)}/>
@@ -1029,7 +1028,7 @@ export function Review({id}: { id: string }) {
     const [reason, setReason] = useState('');
     const proof = PROOFS.find(item => item.id === id) ?? PROOFS[0];
     const queue = PROOFS.filter(item => item.school === currentSchool() && (item.state === 'uploaded' || REVIEWED.has(item.id)) && !isPass(item.method))
-        .sort((a, b) => (a.sent + a.sentAt).localeCompare(b.sent + b.sentAt));
+        .sort(byOldest);
     const left = queue.filter(item => !REVIEWED.has(item.id));
     const position = queue.findIndex(item => item.id === id) + 1;
     const student = studentById(proof.student);
@@ -1073,7 +1072,7 @@ export function Review({id}: { id: string }) {
                 <dt>{t('review.covers')}</dt>
                 <dd>{coversText(proof.covers)}</dd>
                 <dt>{t('review.method')}</dt>
-                <dd>{paymentMethodLabel(proof.school, proof.method)}</dd>
+                <dd>{methodText(proof.school, proof.method)}</dd>
                 <dt>{t('review.amount')}</dt>
                 <dd className="num">{money(proof.amount)}</dd>
                 <dt>{t('review.sent')}</dt>
