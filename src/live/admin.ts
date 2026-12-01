@@ -19,29 +19,21 @@ import {rows, num, str} from './query';
 const ZONES: Record<string, string> = {mx: 'America/Mexico_City', tj: 'America/Tijuana', cun: 'America/Cancun'};
 export const zoneKey = (zone: string) => Object.entries(ZONES).find(([, value]) => value === zone)?.[0] ?? 'mx';
 
-const today = () => new Date().toISOString().slice(0, 10);
-const monthOf = (date: string) => `${date.slice(0, 7)}-01`;
-
-/** Where a school's fee stands this month: paid (or in its trial), due on its billing day, or late after it. */
-function standing(fee: number, day: number, trialEnds: string, paid: Set<string>): {
-    billing: SchoolRow['billing'];
-    due?: SchoolRow['due']
-} {
-    const now = today();
-    const month = monthOf(now);
-    if (fee <= 0 || (trialEnds && trialEnds >= now) || paid.has(month)) return {billing: 'ok'};
-    const on = `${now.slice(0, 7)}-${String(day).padStart(2, '0')}`;
-    return {billing: now > on ? 'late' : 'soon', due: {month, on}};
+/** Where a school's fee stands, as the database works it out (the same status its directors see). */
+function standing(row: Record<string, unknown> | undefined): { billing: SchoolRow['billing']; due?: SchoolRow['due'] } {
+    const billing = row?.billing === 'late' || row?.billing === 'soon' ? row.billing : 'ok';
+    return billing === 'ok' ? {billing} : {billing, due: {month: str(row?.due_month), on: str(row?.due_on)}};
 }
 
 export async function loadAdmin(): Promise<void> {
-    const [schools, billing, members, people, payments, log, usage, emails, appUsage] = await Promise.all([
+    const [schools, billing, members, people, payments, log, usage, emails, appUsage, status] = await Promise.all([
         rows('school'), rows('school_billing'), rows('membership', 'school_id, person_id, role, status', q => q.eq('role', 'director')),
         rows('person', 'id, full_name, phone'), rows('billing_payment', '*', q => q.order('paid_on', {ascending: false})),
         rows('admin_log', '*', q => q.order('created_at', {ascending: false}).limit(200)),
         supabase.rpc('admin_usage').then(({data}) => (data ?? []) as Record<string, unknown>[]),
         supabase.rpc('admin_director_emails').then(({data}) => (data ?? []) as { school_id: string; person_id: string; email: string }[]),
         supabase.rpc('app_usage_summary').then(({data}) => (data ?? []) as Record<string, unknown>[]),
+        supabase.rpc('admin_billing_status').then(({data}) => (data ?? []) as Record<string, unknown>[]),
     ]);
     APP_USAGE.splice(0, APP_USAGE.length, ...appUsage.map(row => ({school: str(row.school_id), event: str(row.event_name), count: num(row.event_count)})));
     const person = new Map(people.map(p => [str(p.id), p]));
@@ -49,7 +41,6 @@ export async function loadAdmin(): Promise<void> {
         const id = str(s.id);
         const bill = billing.find(b => b.school_id === id);
         const used = usage.find(u => u.school_id === id);
-        const paid = new Set(payments.filter(p => p.school_id === id).map(p => str(p.month)));
         const fee = num(bill?.monthly_fee);
         DETAILS[id] = {
             tz: zoneKey(str(s.time_zone)), billingDay: num(bill?.billing_day) || 1, trialEnd: str(bill?.trial_ends),
@@ -58,7 +49,7 @@ export async function loadAdmin(): Promise<void> {
         if (s.logo_path) void fileUrl(str(s.logo_path)).then(url => url && SCHOOL_LOGOS.set(id, url));
         return {
             id, name: str(s.name), enabled: Boolean(s.enabled), fee,
-            ...standing(fee, DETAILS[id].billingDay, DETAILS[id].trialEnd, paid),
+            ...standing(status.find(b => b.school_id === id)),
             students: num(used?.students), teachers: num(used?.teachers), classes: num(used?.classes),
             checkins: num(used?.check_ins), active: num(used?.active_people),
             storage: num(used?.storage_bytes) / 1e9,
