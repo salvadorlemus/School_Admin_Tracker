@@ -2,7 +2,7 @@
 -- mid-month), who may read it, and the growth pause a late fee brings.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(19);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -40,8 +40,10 @@ $$;
 insert into ids values
     ('u_dir', pg_temp.login('dir@billing.mx')),
     ('u_dir_late', pg_temp.login('late@billing.mx')),
-    ('u_teacher', pg_temp.login('teacher@billing.mx'));
+    ('u_teacher', pg_temp.login('teacher@billing.mx')),
+    ('u_admin', pg_temp.login('admin@billing.mx'));
 insert into person (id, user_id, full_name) select gen_random_uuid(), id, name from ids;
+insert into platform_admin values (pg_temp.id('u_admin'));
 insert into ids select 'p_' || substr(i.name, 3), p.id from ids i join person p on p.user_id = i.id;
 
 with s as (
@@ -97,6 +99,13 @@ select pg_temp.act_as(pg_temp.id('u_teacher'));
 select throws_ok($$ select public.director_billing_status(pg_temp.id('Dates')) $$,
     '42501', null, 'a teacher cannot read platform billing status');
 
+select throws_ok($$ select public.admin_billing_status() $$,
+    '42501', null, 'only the platform admin reads every school''s status');
+
+select pg_temp.act_as(pg_temp.id('u_admin'));
+select is((select billing from public.admin_billing_status() where school_id = pg_temp.id('Late now')), 'late',
+    'the admin reads the same status the directors and the growth pause use');
+
 select pg_temp.act_as_anon();
 select throws_ok($$ select public.director_billing_status(pg_temp.id('Dates')) $$,
     '42501', null, 'anonymous visitors cannot run the billing status function');
@@ -120,7 +129,7 @@ select lives_ok($$ insert into membership (school_id, person_id, role, status)
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname in ('public', 'private')
              and has_function_privilege('anon', p.oid, 'execute')
-             and p.proname in ('director_billing_status', 'set_vacation_dates', 'billing_state', 'growth_paused')), 0,
+             and p.proname in ('director_billing_status', 'admin_billing_status', 'set_vacation_dates', 'billing_state', 'growth_paused')), 0,
     'the billing and vacation functions are not executable by anon');
 
 select * from finish();
