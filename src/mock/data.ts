@@ -897,8 +897,8 @@ export interface Notice {
     id: string;
     school: SchoolId;
     date: string;
-    /** A schedule change, price change, school vacation, or note. */
-    kind: 'substitute' | 'cancelled' | 'schedule' | 'ended' | 'teacher' | 'price' | 'note' | 'vacation' | 'vacation_removed';
+    /** A schedule change, price change, school vacation, a presentation pinned by a director, or note. */
+    kind: 'substitute' | 'cancelled' | 'schedule' | 'ended' | 'teacher' | 'price' | 'note' | 'vacation' | 'vacation_removed' | 'showcase';
     /** The class it's about, by id: two classes can share a name. */
     classId?: string;
     title: string;
@@ -916,6 +916,26 @@ export interface Notice {
 }
 
 export const BOARD: Notice[] = [
+    {
+        id: 'n-showcase-colibri',
+        school: 'colibri',
+        date: '2026-11-23',
+        kind: 'showcase',
+        title: 'Función de invierno',
+        body: 'Boletos en recepción desde el lunes. ¡Inviten a su familia!',
+        vars: {showcaseId: 'sc-colibri', until: '2026-12-12'},
+        author: 'Ana Torres',
+    },
+    {
+        id: 'n-showcase-helios',
+        school: 'helios',
+        date: '2026-11-20',
+        kind: 'showcase',
+        title: 'Función de fin de año',
+        body: 'Ensayo general el jueves 10 a las 18:00 en el foro.',
+        vars: {showcaseId: 'sc-helios', until: '2026-12-12'},
+        author: 'Ana Torres',
+    },
     {
         id: 'n7',
         school: 'colibri',
@@ -1013,6 +1033,14 @@ export interface Personal {
 export const PERSONAL: Record<'s' | 'g' | 't' | 'd', Personal[]> = {
     s: [
         {
+            id: 'ps-showcase',
+            text: 'personal.showcasePerformer',
+            vars: {name: 'Sofía', when: '2026-12-12 17:00'},
+            date: '2026-11-23',
+            unread: true,
+            school: 'colibri',
+        },
+        {
             id: 'ps1',
             text: 'personal.due',
             vars: {what: 'Hamaca aérea', school: 'Ámbar Danza Aérea', when: '2026-11-30'},
@@ -1098,6 +1126,11 @@ const plusDays = (iso: string, days: number) => {
 export function isLive(notice: Notice): boolean {
     if (notice.keep) return true;
     const iso = (value?: string) => (value && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : undefined);
+    // A presentation's post stays until its last day (`until`, kept in step with its slots).
+    if (notice.kind === 'showcase') {
+        const last = iso(notice.vars?.until);
+        return last !== undefined && TODAY <= last;
+    }
     const until = notice.kind === 'note' ? plusDays(notice.date, 30)
         : notice.kind === 'price' ? plusDays(iso(notice.vars?.when) ?? notice.date, 30)
             : notice.kind === 'teacher' ? plusDays(iso(notice.vars?.when) ?? notice.date, 7)
@@ -1111,7 +1144,8 @@ export function boardFor(role: string, school: SchoolId): Notice[] {
             // A class that's becoming theirs is theirs to read about too.
             || (notice.kind === 'teacher' && notice.vars?.name === TEACHERS.find(teacher => teacher.id === STAFF_ME.t)?.name)
             : (BOARD_READERS[role] ?? []).some(id => classesOf(id).includes(notice.classId ?? '')))))
-        .sort((a, b) => b.date.localeCompare(a.date));
+        // A pinned presentation stays at the top until it's over; the rest, newest first.
+        .sort((a, b) => Number(b.kind === 'showcase') - Number(a.kind === 'showcase') || b.date.localeCompare(a.date));
 }
 
 export function unreadNotices(role: string): number {

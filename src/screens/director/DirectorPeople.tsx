@@ -4,9 +4,9 @@ import {LIVE} from '../../live/state';
 import {currentSchool} from '../../state/school';
 import {useEffect, useLayoutEffect, useRef, useState, type ComponentType} from 'react';
 import {t} from '../../lib/texts';
-import {dayMonth, dayMonthYear, dayShort, money, personName, time, weekdayLetter, weekdayLong, weekdayShort} from '../../lib/format';
+import {dayMonth, dayMonthYear, dayShort, listOf, money, personName, time, weekdayLetter, weekdayLong, weekdayShort} from '../../lib/format';
 import {useRouter} from '../../lib/router';
-import {classById, CLASSES, schoolOfClass, TODAY, PRICES, PROOFS, ROOMS, roomName, SCHOOLS, studentById, TEACHERS, teacherSchools, type Price, type Room, roomsHere, studentsHere, pricesHere, packageLabel, PACKAGES, teacherName} from '../../mock/data';
+import {classById, CLASSES, schoolOfClass, STAFF_ME, TODAY, VACATION_DAYS, PRICES, PROOFS, ROOMS, roomName, SCHOOLS, studentById, TEACHERS, teacherSchools, type Price, type Room, roomsHere, studentsHere, pricesHere, packageLabel, PACKAGES, teacherName} from '../../mock/data';
 import {DetailPane, MasterDetail, Screen, type FrameProps} from '../../ui/Screen';
 import {useWide} from '../../ui/media';
 import {Avatar, Check, DateField, EmailField, Empty, ListRow, MoneyField, NumberField, SearchField, Segmented, SelectField, TextField} from '../../ui/Fields';
@@ -26,9 +26,22 @@ const toPayLine = () => {
     return t('tpayRec.moreSub', {unpaid: rows.filter(state => state === 'unpaid').length, flagged: rows.filter(state => state === 'flagged').length});
 };
 
+/** The school's next vacation days, or that none are marked. */
+const vacationsLine = () => {
+    const ahead = VACATION_DAYS.filter(item => item.school === currentSchool() && item.date >= TODAY).map(item => item.date).sort();
+    return ahead.length ? t('vacation.moreSub', {dates: listOf(ahead.slice(0, 3).map(dayMonth)), n: ahead.length}) : t('vacation.moreNone');
+};
+
+/** The next función's name and days, or how many there have been. */
+const showcasesLine = () => {
+    const next = showcasesHere().filter(item => !isOver(item))[0];
+    return next ? `${next.name} · ${showcaseWhen(next)}` : t('showcase.moreSub', {n: showcasesHere().length});
+};
+
 const schemeName = (rule: PayRule) => t(rule.scheme === 'perSession' ? 'tpaySet.perSession' : rule.scheme === 'percent' ? 'tpaySet.percent' : 'tpaySet.tiers');
 import {archiveRoom, deactivateTeacher, ENDED_ENROLLMENTS, endEnrollment, futureSessionsIn, futureSessionsOf, publishTerms, reassignTeacher, schedulePrice, GROWN, SEEN, setStudentStatus, termsState, packageHolders, savePackage, removePackage, offerPackageAgain} from '../../mock/changes';
-import {coversText, methodText, planText, priceLabel} from '../shared/labels';
+import {coversText, methodText, planText, priceLabel, showcaseWhen} from '../shared/labels';
+import {isOver, showcasesHere} from '../../mock/showcases';
 import {Banner, Chip, Progress} from '../../ui/Display';
 import {REGISTER_SAMPLE} from '../../mock/samples';
 
@@ -435,10 +448,18 @@ export function More() {
                 <NavRow label={t('more.terms')} sub={t('todo.termsSub', {done: termsState().accepted, of: termsState().students})} to="/d/terms" icon="file"/>
                 <NavRow label={t('more.export')} sub={t('more.exportSub')} to="/d/export" icon="download"/>
             </ul>
+            <h2 className="section-title">{t('more.events')}</h2>
+            <ul className="list">
+                <NavRow label={t('showcase.title')} sub={showcasesLine()} to="/d/showcases" icon="star"/>
+                <NavRow label={t('vacation.title')} sub={vacationsLine()} to="/d/vacations" icon="calendar"/>
+            </ul>
             <h2 className="section-title">{t('more.me')}</h2>
             <ul className="list">
-                <NavRow label={t('more.myStudents')} sub={t('more.myStudentsSub')} to="/d/my-students" icon="people"/>
-                <NavRow label={t('more.myAttendance')} sub={t('more.myAttendanceSub')} to="/d/my-payments" icon="chart"/>
+                {/* Only for a director who teaches here: their students and pay. */}
+                {CLASSES.some(item => item.teacher === STAFF_ME.d && schoolOfClass(item) === currentSchool()) && <>
+                    <NavRow label={t('more.myStudents')} sub={t('more.myStudentsSub')} to="/d/my-students" icon="people"/>
+                    <NavRow label={t('more.myAttendance')} sub={t('more.myAttendanceSub')} to="/d/my-payments" icon="chart"/>
+                </>}
                 <NavRow label={t('account.title')} sub={t('more.accountSub')} to="/d/account" icon="user"/>
             </ul>
         </Screen>
@@ -576,7 +597,7 @@ export function Teachers() {
             {many && <SearchField id="tc-search" label={t('list.search')} value={query} onChange={setQuery}
                                   beside={<Segmented label={t('dstu.status')} value={status} onChange={value => router.replace(router.withQuery('status', value === 'active' ? null : value))}
                                                      options={[{value: 'active', label: t('teachers.tabActive', {n: counts.active})}, {value: 'invited', label: t('teachers.tabInvited', {n: counts.invited})}, {value: 'inactive', label: t('teachers.tabInactive', {n: counts.inactive})}]}/>}/>}
-            <div className={many || wide ? 'list-fill' : 'stack'}>
+            <div className="list-fill">
             <ul className="list">
                 {shown.map(teacher => (
                     <ListRow key={teacher.id} fixed left={<Avatar name={teacher.name}/>} title={personName(teacher.name)}
@@ -596,7 +617,7 @@ export function Teachers() {
         </>
     );
     return (
-        <Screen title={t('more.teachers')} subtitle={many ? t('teachers.count', {n: ours.length}) : undefined} back="/d/more" fixedList={many || wide} wide
+        <Screen title={t('more.teachers')} subtitle={many ? t('teachers.count', {n: ours.length}) : undefined} back="/d/more" fixedList wide
                 footer={<button type="button" className="btn btn-lg" disabled={paused}
                                 title={paused ? t('billing.growthPaused') : undefined}
                                 onClick={() => invite.show()}>

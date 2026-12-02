@@ -37,6 +37,8 @@ use the words in brackets, not the owner's.
 | physical affections | known health conditions a teacher should know of ["health conditions"] | `student_card.health_notes` |
 | authorized person | an adult allowed to pick a minor up from school (name and photo) | `authorized_pickup` |
 | payment day | the day a student's monthly plans are due: the 15th or the 30th | `membership.payment_day` |
+| función | the weekend show where students perform the period's work ["show"] | `showcase` |
+| bloque | one part of a función: its own day, times, place, seats, theme and line-up ["block"] | `showcase_slot` |
 
 The school's fee to the platform (admin panel) is `billing_payment`; never mix it with `payment_proof`.
 Each school's finances (payment screenshots, registration fees, prices) are its own: nothing about a
@@ -146,6 +148,14 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
   app's calculation, or another with a note), date, method (transfer, cash), an optional receipt
   photo, who recorded it and when; then the teacher's answer: received, or "doesn't match" with a
   note. Never edited: a correction is another entry for the same period.
+- `showcase`: a función (the weekend where students show the period's work): its name.
+  `showcase_slot`: each bloque's day and times (`timestamptz`), place (a room or a theatre, typed),
+  optional seats and its own theme. `showcase_performer`: one solo in a bloque: the student (who can
+  be in several bloques, or perform more than once in one), an optional act name, and the order (who
+  evaluates them comes from attendance).
+  `showcase_evaluator`: the teachers a director picked for a performer with no classes in the 90 days
+  before (new at the school). Written only through `save_showcase` (the slots given; the others stay),
+  `remove_showcase_slot`, `save_showcase_performers`, `pin_showcase` and `delete_showcase`.
 - `notification`: a personal in-app notice for a person (what it's about, read or not). Payment
   notices are also emailed. Reminders are created by a `pg_cron` job and emailed by an Edge Function; each
   reminder is sent once.
@@ -374,6 +384,30 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    in it (`teacher_payment`): a director records it for a closed period, the teacher gets a notice
    and confirms it was received or says it doesn't match (with a note), which becomes a director's
    to-do; a correction is another payment, never an edit.
+25. **Funciones**: a school's directors set each función's name and its bloques (up to 20; usually
+   eight, four on Friday and four on Saturday; several on one day at different times), each with its
+   own theme (the children's bloque too), and each bloque's line-up: solos by the school's active
+   students, a student in as many bloques as needed, or more than once in one. A director changes a
+   line-up, moves a solo to another bloque of the función, or takes a student out of a bloque or of
+   the whole función (its bloques that haven't started). Who evaluates a performer is never picked: it comes
+   from attendance, the teachers who gave a session they came to in the 90 days before the slot (the
+   substitute, for one they covered), however many they are; a student with no classes in that time
+   (new at the school) has theirs picked by the director, which saving requires. Two performances at
+   the same place can't overlap. A student added to a bloque is told in the app once (the guardian,
+   for a minor). A bloque that has started never changes, and a función that has started can't be
+   deleted: its performances are history. The whole school sees the función and its bloques with
+   their themes; teachers and directors see every line-up, and a student (or guardian) only their
+   own solos. Creating a función pins it on the board (rule 23) by
+   itself: one important post, at the top of the board, showing its days as they are now, until its
+   last bloque's day is over (it follows the slots when they change); a director can add text to it,
+   which posts it again and replaces the earlier post. A student deleted from the school (rule 20)
+   leaves its line-ups. Still to come, in this order: tickets (sales recorded, never processed; a
+   presale price until the slot's day; seats only warn; a QR and a short printed code per ticket; a
+   door role whose access ends by itself), evaluating performances (per student, by criteria the
+   school sets, anonymous to the school; open feedback the director can read and hide), and
+   students evaluating teachers (open for a week after the función to students who came to at
+   least 80% of their classes in a month; the results show to the teacher and the directors as soon
+   as it closes, and are deleted a week later).
 
 Enforce these where the data lives (database constraints, RLS, triggers that stamp who and when),
 not only in the screens, so a tampered client can't skip them.
@@ -407,7 +441,8 @@ screens show no email under their title: it belongs to the card.
 
 **Student** (and guardian, for their minors). All their schools together, each item labelled with
 its school; no school menu. Bottom bar: Home, Classes, Payments, Account.
-- **Home**: today's and upcoming sessions (class, teacher, room, time), substitutes and
+- **Home**: their next performance in a función, until it's given (a card opening the función;
+  a guardian's, the soonest of their children's); today's and upcoming sessions (class, teacher, room, time), substitutes and
   cancellations marked; a big **Check in** button kept above the bottom bar. An upcoming session's
   class opens as a popup (when, teacher, room, how they pay, next sessions, leave), like the board.
   A guardian's Home follows the child picked in its carousel: a card only when a payment needs
@@ -451,7 +486,8 @@ its school; no school menu. Bottom bar: Home, Classes, Payments, Account.
   the button on; it asks once more, then emails the link.
 
 **Teacher**. One school at a time; the school line under each main tab's title switches it when they teach in several.
-- **My schedule**: the month, with the days that have classes marked; tapping a day opens its
+- **My schedule**: the month, with the days that have classes marked (función days too, in their
+  colour, the day's función as a card opening its programme); tapping a day opens its
   sessions in a popup (tapping today scrolls to today's sessions, listed below the month instead);
   substitutes in their colour.
 - **Session** (one screen for the teacher and the school's directors): **Show QR** (full screen,
@@ -510,7 +546,9 @@ keeps to the sessions they give, each opening its Session.
   where its colours change, and names each class with its teacher, days and hours (classes can share
   a name).
 - **Calendar**, two tabs. **Month**: every session by day, with previous and next month and a legend drawn
-  with the calendar's own dots; tap one to open its Session (QR and attendance: add, remove or
+  with the calendar's own dots (vacation days, and función days in their own colour, with the day's
+  función as a card opening it); **Mine** (my classes) shares the month's line; vacations and
+  funciones are set from More, being occasional. Tap a session to open its Session (QR and attendance: add, remove or
   correct, with the change history), then two groups of changes. **Only this session**: move it
   (another day, time or room: stored as a cancellation with its linked replacement), give it to a
   substitute (or, when it has one, back to its teacher), or cancel it (no make-up; its screen offers moving instead). **From this session on**
@@ -579,6 +617,31 @@ keeps to the sessions they give, each opening its Session.
 - **Terms**: upload a new version; who has and hasn't accepted (a few, then a last row for the rest,
   in a list that shows five at a time), counting only current students (a deactivated one leaves
   the counts); earlier versions with their full date.
+- **Funciones** (from More's special events): upcoming and past ones. A new one is one
+  form: its name and bloques (each a card: day, times, place, seats, its theme; **Add another
+  block** starts where the last one ended, with its length, place and seats); **Create**
+  creates it and pins it on the board, and opens its screen in the form's place. The form catches
+  wrong dates and hours before saving (red, blocking: missing, ending before it starts, in the past,
+  overlapping another at the same place; a warning that doesn't block: longer than 4 hours, before
+  7:00 or after 23:00, more than 6 months ahead, bloques over a week apart, more than 3,000 seats), and nothing typed is lost: a new one's draft is kept on the device until it's saved, and a
+  refused save leaves every form as it was with the reason (`useEntryState` keeps a form's state
+  through the live app's reload). Its screen: its post on the board with **Add more info to the
+  post**, its bloques by day as cards (time, theme, place and seats, how many perform, and a chevron:
+  each opens), **Add block** in the footer and **Delete show** pinned apart until it starts. Each
+  bloque on its own: day, times, place, seats, theme, and its line-up (**Add a student** above it, so
+  a long list never hides it), each solo in a popup: the student (searched by name), the act, and
+  the bloque it's in (another one of the función moves it there, after asking); a student already
+  in it gets another solo; each row says who evaluates them, and a new student's evaluators are
+  picked there. **Save changes** turns on only once something changed. A saved solo's student can
+  also leave the bloque (after asking, with the bloque's save) or the whole función (at once). Students,
+  guardians and teachers open a función from its post on the board (`/{role}/showcase/:id`): its
+  programme, each bloque with its theme, and their part in it (a student or guardian sees the
+  bloques, no other names, theirs marked, with when they perform; a teacher sees each line-up with
+  their own students counted).
+- **Vacations** (from More's special events, beside Funciones): the month to pick the days the school
+  closes (or **Whole week**), the days already marked, and a footer button that says how many days
+  it marks or removes; confirming says the classes affected show as cancelled for vacation to
+  everyone and that a post goes on the board (removing posts a correction).
 - **Export**; notices are the popup on every screen, where directors also post.
 
 **Admin**: the admin panel only (below), and an Account tab (password, language, **Sign out**).
@@ -707,7 +770,8 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
   deleted", ending an enrollment, deleting); a neutral outline is reversible (deactivate, archive,
   leave a class, sign out). An off button keeps its kind, only faded (a neutral outline, a pale red). Each screen's own "add" is a labelled footer button; the top bar's only add
   icon is the director's **Register a student** (on the main tabs), which no screen repeats in its
-  footer. A session card already shows its times: no separate time column beside it; inside its class's popup it leaves out the class name (the title says it). A screen that would scroll for a line or two is tightened to fit a phone with its browser bars (390 × 664). The school line under the title (staff in several schools) replaces a subtitle naming the school. Lists of
+  footer. A card that opens something shows a chevron at its right, like a list row (CSS on
+  `button.card`). A session card already shows its times: no separate time column beside it; inside its class's popup it leaves out the class name (the title says it). A screen that would scroll for a line or two is tightened to fit a phone with its browser bars (390 × 664). The school line under the title (staff in several schools) replaces a subtitle naming the school. Lists of
   names joined in a sentence use the language's own "and". A person named in a chip shows as first
   name and surname initial ("Mariana R."), so chips stay short; in lists and cards, people show as
   first name and first surname ("Sofía Ramírez" for "Sofía Ramírez Castro"), the full name only in

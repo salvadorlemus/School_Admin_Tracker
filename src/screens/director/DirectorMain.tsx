@@ -1,4 +1,5 @@
 import {monthRange, shiftMonth} from '../../lib/months';
+import {showcasesOn} from '../../mock/showcases';
 import {live} from '../../live/actions';
 import {currentSchool} from '../../state/school';
 import {useState} from 'react';
@@ -36,7 +37,7 @@ import {trackEvent} from '../../lib/analytics';
 import {SummaryView} from './Insights';
 import {paymentState, payRule, periodsOf, teacherPay} from '../../mock/pay';
 import {coversText, methodText, planText} from '../shared/labels';
-import {cancelSession, changeTeacher, createClass, decideProof, FEES_DONE, GROWN, SEEN, termsState, editClass, endClass, giveToSubstitute, markVacation, moveSession, teacherOf, type ClassFields} from '../../mock/changes';
+import {cancelSession, changeTeacher, createClass, decideProof, FEES_DONE, GROWN, SEEN, termsState, editClass, endClass, giveToSubstitute, moveSession, teacherOf, type ClassFields} from '../../mock/changes';
 import {Banner, Chip, Progress} from '../../ui/Display';
 import {NEW_SCHOOL, SAMPLE_IDS} from '../../mock/samples';
 
@@ -257,13 +258,7 @@ export function Setup() {
 
 export function Calendar() {
     const router = useRouter();
-    const confirm = useConfirm();
-    const toast = useToast();
-    const [vacationMode, setVacationMode] = useState(false);
-    const [vacationDates, setVacationDates] = useState<string[]>([]);
     const tab = router.query.get('tab') === 'plan' ? 'plan' : 'month';
-    const removeVacation = vacationDates.length > 0 && vacationDates.every(date => isVacationDate(currentSchool(), date));
-    const vacationChanges = removeVacation ? vacationDates : vacationDates.filter(date => !isVacationDate(currentSchool(), date));
     return (
         <Screen title={t('cal.title')} subtitle={SCHOOLS[currentSchool()].name} wide
                 footer={tab === 'plan' ? (
@@ -279,33 +274,11 @@ export function Calendar() {
                             <Icon name="plus"/>{t('plan.addShort')}
                         </button>
                     </div>
-                ) : vacationMode && (
-                    <button type="button" className="btn btn-lg" disabled={vacationChanges.length === 0} onClick={async () => {
-                        if (await confirm({
-                            title: t(removeVacation ? 'vacation.confirmRemoveTitle' : 'vacation.confirmTitle', {n: vacationChanges.length}),
-                            body: t(removeVacation ? 'vacation.confirmRemoveBody' : 'vacation.confirmBody', {dates: listOf(vacationChanges.map(dayMonth))}),
-                            confirm: t(removeVacation ? 'vacation.remove' : 'vacation.publish'),
-                        })) {
-                            if (!await markVacation(vacationChanges, !removeVacation)) return;
-                            toast(t(removeVacation ? 'vacation.removed' : 'vacation.published', {n: vacationChanges.length}));
-                            setVacationDates([]);
-                            setVacationMode(false);
-                        }
-                    }}>{t(removeVacation ? 'vacation.remove' : 'vacation.publish')}</button>
-                )}>
+                ) : undefined}>
             <Segmented label={t('cal.view')} value={tab}
                        onChange={value => router.replace(router.withQuery('tab', value === 'month' ? null : value))}
                        options={[{value: 'month', label: t('cal.month')}, {value: 'plan', label: t('cal.plan')}]}/>
-            {tab === 'month' ? <MonthView vacationMode={vacationMode} vacationDates={vacationDates}
-                                          onVacationMode={setVacationMode}
-                                          onSelectVacation={date => setVacationDates(list => list.includes(date) ? list.filter(item => item !== date) : [...list, date])}
-                                          onSelectWeek={date => {
-                                              const monday = addDays(date, 1 - weekdayOf(date));
-                                              const week = Array.from({length: 7}, (_, index) => addDays(monday, index))
-                                                  .filter(selected => selected >= TODAY && !isVacationDate(currentSchool(), selected));
-                                              setVacationDates(list => [...new Set([...list, ...week])]);
-                                          }}
-                                          onClearVacationSelection={() => setVacationDates([])}/> : <PlanView/>}
+            {tab === 'month' ? <MonthView/>: <PlanView/>}
         </Screen>
     );
 }
@@ -313,14 +286,8 @@ export function Calendar() {
 /** Is the session over? Past sessions only offer their attendance: there's nothing left to change. */
 const isPast = (session: Session) => session.date < TODAY || (session.date === TODAY && session.end <= NOW);
 
-function MonthView({vacationMode, vacationDates, onVacationMode, onSelectVacation, onSelectWeek, onClearVacationSelection}: {
-    vacationMode: boolean;
-    vacationDates: string[];
-    onVacationMode: (enabled: boolean) => void;
-    onSelectVacation: (date: string) => void;
-    onSelectWeek: (date: string) => void;
-    onClearVacationSelection: () => void;
-}) {
+/** The month: every session by day (vacations and función days marked), and the day picked beside it. */
+function MonthView() {
     const router = useRouter();
     const day = router.query.get('day') ?? TODAY;
     const onlyMine = router.query.get('mine') === '1';
@@ -346,41 +313,28 @@ function MonthView({vacationMode, vacationDates, onVacationMode, onSelectVacatio
                     <button type="button" className="icon-btn" aria-label={t('schedule.nextMonth')} disabled={first >= monthRange().max}
                             onClick={() => goMonth(shiftMonth(first, 1))}><Icon name="chevron"/></button>
                 </span>
-                <div className="wrap">
-                    <button type="button" className="chip-toggle" aria-pressed={onlyMine}
-                            onClick={() => router.replace(router.withQuery('mine', onlyMine ? null : '1'))}>
-                        {t('cal.mine')}
-                    </button>
-                    <button type="button" className="chip-toggle" aria-pressed={vacationMode}
-                            onClick={() => onVacationMode(!vacationMode)}>{t(vacationMode ? 'vacation.doneSelecting' : 'vacation.select')}</button>
-                </div>
+                <button type="button" className="chip-toggle" aria-pressed={onlyMine} aria-label={t('cal.mine')} title={t('cal.mine')}
+                        onClick={() => router.replace(router.withQuery('mine', onlyMine ? null : '1'))}>
+                    {t('cal.mineShort')}
+                </button>
             </div>
-            {vacationMode && (
-                <div className="card">
-                    <p className="small">{t('vacation.selectHint')}</p>
-                    <div className="row">
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => onSelectWeek(day)}>{t('vacation.selectWeek')}</button>
-                        {vacationDates.length > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={onClearVacationSelection}>{t('vacation.clear')}</button>}
-                    </div>
-                    {vacationDates.length > 0 && <p className="small muted">{t('vacation.selected', {n: vacationDates.length})}</p>}
-                </div>
-            )}
+
+
             <div className="month" role="group" aria-label={monthYear(first)}>
                 {[1, 2, 3, 4, 5, 6, 7].map(w => <span key={w} className="month-head" aria-hidden="true">{weekdayShort(w).slice(0, 2)}</span>)}
                 {cells.map(date => {
                     const sessions = on(date);
                     const out = !date.startsWith(first.slice(0, 7));
                     const vacation = isVacationDate(currentSchool(), date);
-                    const selected = vacationDates.includes(date);
                     return (
-                        <button key={date} type="button" aria-pressed={vacationMode ? selected : date === day} data-out={out} data-today={date === TODAY}
-                                data-vacation={vacation || undefined} data-selected={selected || undefined}
-                                disabled={vacationMode && date < TODAY && !vacation}
+                        <button key={date} type="button" aria-pressed={date === day} data-out={out} data-today={date === TODAY}
+                                data-vacation={vacation || undefined}
                                 aria-label={`${dayLong(date)}: ${t('cal.nSessions', {n: sessions.length})}${vacation ? `, ${t('legend.vacation')}` : ''}`}
-                                onClick={() => vacationMode ? onSelectVacation(date) : router.replace(router.withQuery('day', date))}>
+                                onClick={() => router.replace(router.withQuery('day', date))}>
                             {Number(date.slice(8))}
                             <span className="dots">
                                 {vacation && <i data-kind="vacation"/>}
+                                {showcasesOn(date).length > 0 && <i data-kind="showcase"/>}
                                 {sessions.slice(0, 4).map(session => (
                                     <i key={session.id} data-kind={session.status === 'cancelled' ? 'cancelled' : session.substitute ? 'substitute' : 'class'}/>
                                 ))}
@@ -389,12 +343,19 @@ function MonthView({vacationMode, vacationDates, onVacationMode, onSelectVacatio
                     );
                 })}
             </div>
-            <DotLegend/>
+            <DotLegend showcase/>
             </section>
             <section className="column">
-            {!vacationMode && isVacationDate(currentSchool(), day) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
+            {isVacationDate(currentSchool(), day) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
             <h2 className="section-title">{dayLong(day)}</h2>
-            {list.length === 0 && <Empty>{t('cal.noSessions')}</Empty>}
+            {showcasesOn(day).map(({showcase, slots}) => (
+                <button key={showcase.id} type="button" className="card card-showcase" onClick={() => router.navigate(`/d/showcases/${showcase.id}`)}>
+                    <span className="small"><Icon name="star" size={12}/> {t('showcase.chip')}</span>
+                    <span className="strong">{showcase.name}</span>
+                    <span className="small">{`${timeRange(slots[0].start, slots.at(-1)?.end ?? slots[0].end)} · ${t('showcase.slotsCount', {n: slots.length})}`}</span>
+                </button>
+            ))}
+            {list.length === 0 && showcasesOn(day).length === 0 && <Empty>{t('cal.noSessions')}</Empty>}
             {list.map(session => (
                 <SessionCard key={session.id} session={session} onClick={() => sheet.show(session.id)}
                              extra={(isPast(session) && session.status !== 'cancelled') || isMine(session) ? (

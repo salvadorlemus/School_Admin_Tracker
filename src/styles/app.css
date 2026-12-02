@@ -66,6 +66,8 @@
     --color-shadow: rgba(29, 27, 32, 0.18);
 
     --color-substitute: #5B3FB0;
+    /* Función days on the calendars: apart from classes (accent), substitutes and vacations. */
+    --color-showcase: #B8306F;
     --color-substitute-text: #3E2A80;
     --color-substitute-soft: #EEE9FB;
     --color-cancelled: #6B6770;
@@ -158,6 +160,7 @@
         --color-overlay: rgba(0, 0, 0, 0.6);
         --color-shadow: rgba(0, 0, 0, 0.5);
         --color-substitute: #A893F0;
+        --color-showcase: #F07AB4;
         --color-substitute-text: #D5CAFA;
         --color-substitute-soft: #2D2547;
         --color-cancelled: #9C97A3;
@@ -209,6 +212,7 @@
     --color-overlay: rgba(0, 0, 0, 0.6);
     --color-shadow: rgba(0, 0, 0, 0.5);
     --color-substitute: #A893F0;
+    --color-showcase: #F07AB4;
     --color-substitute-text: #D5CAFA;
     --color-substitute-soft: #2D2547;
     --color-cancelled: #9C97A3;
@@ -581,12 +585,28 @@ p { margin: 0; }
 }
 
 button.card, a.card { text-align: left; color: inherit; text-decoration: none; cursor: pointer; font: inherit; }
+/* Every card that opens something says so with a chevron at its right, like a list row's. */
+button.card, a.card, button.metric { position: relative; padding-right: calc(var(--space-16) + 22px); }
+button.card::after, a.card::after, button.metric::after {
+    content: "";
+    position: absolute;
+    right: var(--space-12);
+    top: 50%;
+    width: 18px;
+    height: 18px;
+    transform: translateY(-50%);
+    background: currentColor;
+    opacity: 0.45;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 button.card:hover, a.card:hover { background: var(--color-surface-2); }
 .card-accent { border: 2px solid var(--color-accent); }
 .card-substitute { background: var(--color-substitute-soft); border: 2px solid var(--color-substitute); color: var(--color-substitute-text); }
 .card-vacation { background: var(--color-warning-soft); border: 2px solid var(--color-warning); color: var(--color-text); }
 .card-cancelled { background: var(--color-cancelled-soft); border-color: var(--color-cancelled-soft); }
 .card-important { background: var(--color-important-soft); border: 2px solid var(--color-important); }
+.card-showcase { border: 2px solid var(--color-showcase); }
 .card-flat { background: transparent; border-style: dashed; border-color: var(--color-line-strong); }
 
 /* Horizontal cards that scroll sideways, so a section stays one card tall. */
@@ -807,6 +827,9 @@ button.list-row:hover { background: var(--color-surface-2); }
 .label { font-size: var(--fs-ui); font-weight: 600; }
 .hint { font-size: var(--fs-sm); color: var(--color-muted); }
 .field-error { font-size: var(--fs-sm); color: var(--color-rejected); font-weight: 600; }
+/* A value that looks like a typo but may be right (a performance of 5 hours): said, never blocking. */
+.warning-line { color: var(--color-warning-text); }
+.warning-line::before { content: "⚠ "; }
 
 .input {
     min-height: 50px;
@@ -916,6 +939,8 @@ select.input { appearance: auto; }
 .month .dots i[data-kind="substitute"] { background: var(--color-substitute); }
 .month .dots i[data-kind="cancelled"] { background: transparent; border: 1px solid var(--color-cancelled); box-sizing: border-box; }
 .month .dots i[data-kind="vacation"] { background: var(--color-warning); }
+.month .dots i[data-kind="showcase"], .legend i[data-kind="showcase"] { background: var(--color-showcase); }
+
 .month button[data-vacation="true"] { box-shadow: inset 0 0 0 1px var(--color-warning); }
 .month button[data-selected="true"] { background: var(--color-warning-soft); box-shadow: inset 0 0 0 2px var(--color-warning); }
 .banner-vacation { background: var(--color-warning-soft); border-color: var(--color-warning); }
@@ -925,6 +950,15 @@ select.input { appearance: auto; }
 .slot { display: flex; gap: var(--space-12); align-items: flex-start; }
 .slot-time { width: 52px; flex: none; font-weight: 600; font-variant-numeric: tabular-nums; padding-top: var(--space-14); font-size: var(--fs-ui); }
 .slot > .card, .slot > button.card { flex: 1; }
+/* A presentation's slot: its time (and "given"), place and seats, and who performs; each line one line. */
+.slot-card { gap: var(--space-4); min-width: 0; }
+.slot-card > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.slot-card > .row { justify-content: space-between; }
+
+/* A performance's fields in the new presentation's form, each in its own card. */
+.slot-fields { gap: var(--space-10); }
+.slot-fields > .row { justify-content: space-between; }
+.slot-fields .field-error, .slot-fields .warning-line { margin: 0; }
 
 /* ---------- Layers: sheets, dialogs, toasts ---------- */
 
@@ -1696,6 +1730,8 @@ details.collapse > div { padding: 0 var(--space-16) var(--space-14); display: fl
 .pane-empty { align-items: center; justify-content: center; padding: var(--space-24); }
 /* The row whose file shows beside the list. */
 button.list-row[aria-current="true"] { background: var(--color-accent-soft); }
+/* The reader's own block in a función's programme. */
+.list-row-mine { background: var(--color-accent-soft); }
 
 /* The terms PDF, drawn page by page by the reader. */
 .pdf-canvas { display: block; margin: 0 auto var(--space-12); background: var(--fixed-paper); border-radius: var(--radius-sm); box-shadow: 0 2px 10px var(--color-shadow); }

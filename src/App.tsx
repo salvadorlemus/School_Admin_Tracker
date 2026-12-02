@@ -18,6 +18,9 @@ import {InsightScreen} from './screens/director/Insights';
 import {PaySettings, TeacherPaymentForm, TeacherPayouts, TeacherPayScreen} from './screens/director/TeacherPay';
 import {matchPath, useRouter} from './lib/router';
 import {Device} from './ui/Layers';
+import {NewShowcase, Showcases, ShowcaseScreen, SlotForm} from './screens/director/Showcases';
+import {ShowcaseView} from './screens/shared/ShowcaseView';
+import {Vacations} from './screens/director/Vacations';
 import {
     DeleteLink, InviteCard, InviteChild, InviteDone, InviteFamily, InviteLanding, InviteTeacherCard,
     SchoolDisabled, SignIn, JoinWithLink, TermsReader,
@@ -104,6 +107,7 @@ const ROUTES: Route[] = [
         [`/${role}/card/:id`, ({id}) => <CardEdit id={id}/>],
         [`/${role}/account`, Account],
         [`/${role}/delete-sent`, DeleteSent],
+        [`/${role}/showcase/:id`, ({id}) => <ShowcaseView id={id} role={role}/>],
     ]),
 
     ['/g/profile', Profile],
@@ -120,6 +124,7 @@ const ROUTES: Route[] = [
     ['/t/students', Students],
     ['/t/student/:id', ({id}) => <StudentCard id={id}/>],
     ['/t/payments', TeacherPayments],
+    ['/t/showcase/:id', ({id}) => <ShowcaseView id={id} role="t"/>],
     // A director who teaches: the teacher's students and attendance, from Más.
     ['/d/my-students', Students],
     ['/d/my-payments', TeacherPayments],
@@ -156,6 +161,12 @@ const ROUTES: Route[] = [
     ['/d/package/:id', ({id}) => <PackageForm id={id}/>],
     ['/d/terms', Terms],
     ['/d/export', Export],
+    ['/d/vacations', Vacations],
+    ['/d/showcases', Showcases],
+    ['/d/showcases/new', NewShowcase],
+    ['/d/showcases/:id', ({id}) => <ShowcaseScreen id={id}/>],
+    ['/d/showcases/:id/slots/new', ({id}) => <SlotForm showcaseId={id}/>],
+    ['/d/showcases/:id/slots/:slot', ({id, slot}) => <SlotForm showcaseId={id} slotId={slot}/>],
 
     ['/a/schools', Schools],
     ['/a/schools/new', SchoolNew],

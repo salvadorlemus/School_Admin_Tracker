@@ -213,7 +213,7 @@ export function LiveStudentHome() {
                     <span className="row"><span className="strong">{t('home.dueTitle', {
                         what: due.title,
                         school: SCHOOLS[due.school]?.name ?? ''
-                    })}</span><Icon name="chevron" size={18}/></span>
+                    })}</span></span>
                     <span className="small">{due.due} · {money(due.amount)}</span>
                 </button>
             )}
@@ -267,8 +267,7 @@ export function LiveGuardianHome() {
             {due && (
                 <button type="button" className="card card-accent"
                         onClick={() => router.navigate(`/g/upload?plan=${encodeURIComponent(due.key)}`)}>
-                    <span className="row"><span className="strong">{due.title}</span><Icon name="chevron"
-                                                                                           size={18}/></span>
+                    <span className="row"><span className="strong">{due.title}</span></span>
                     <span
                         className="small">{t(due.owed ? 'home.kidOwes' : 'home.kidRejected', {amount: money(due.amount)})}</span>
                 </button>

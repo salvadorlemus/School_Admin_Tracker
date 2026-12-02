@@ -36,6 +36,24 @@ export function send(change: () => PromiseLike<{ error: { message: string } | nu
     })();
 }
 
+/**
+ * Sends one change and waits for the database's answer: the refusal's message, or null once it's
+ * saved (everything reloads either way). For forms that keep what was typed until it's really saved,
+ * so a refused or failed change never loses it. The prototype has nothing to wait for.
+ */
+export async function sendNow(change: () => PromiseLike<{ error: { message: string } | null }>): Promise<string | null> {
+    if (!LIVE.on) return null;
+    let problem: string | null;
+    try {
+        const {error} = await change();
+        problem = error ? error.message : null;
+    } catch (reason) {
+        problem = String(reason);
+    }
+    await loadLive().catch(reason => listeners.forEach(listener => listener(String(reason))));
+    return problem;
+}
+
 export const live = {
     /** New terms: the row names the file (the database numbers the version and notifies the students), then the PDF goes up. */
     publishTerms: (school: string, file: File) => send(async () => {
@@ -157,7 +175,10 @@ export async function invitePerson(invite: Invite): Promise<string | null> {
         email: invite.email.trim(),
         full_name: invite.fullName.trim(),
         payment_day: invite.paymentDay ?? null,
-        children: (invite.children ?? []).filter(name => name.trim()).map(name => ({full_name: name.trim(), payment_day: invite.paymentDay ?? 30})),
+        children: (invite.children ?? []).filter(name => name.trim()).map(name => ({
+            full_name: name.trim(),
+            payment_day: invite.paymentDay ?? 30
+        })),
     });
     if (!error) await loadLive().catch(() => undefined);
     return error ? error.message : null;
@@ -179,8 +200,15 @@ export async function resendInvite(school: string, role: Invite['role'], fullNam
 // ---- The school's setup ----
 
 type Fields = {
-    name: string; teacher: string; slots: { weekday: number; start: string; end: string; room: string }[]; from: string; until: string;
-    max?: number; inPackages: boolean; perVisit?: boolean; monthly?: { sessions: number; price: number };
+    name: string;
+    teacher: string;
+    slots: { weekday: number; start: string; end: string; room: string }[];
+    from: string;
+    until: string;
+    max?: number;
+    inPackages: boolean;
+    perVisit?: boolean;
+    monthly?: { sessions: number; price: number };
 };
 type Result = { error: { message: string } | null };
 const ok: Result = {error: null};
@@ -201,20 +229,35 @@ async function setInPackages(school: string, classId: string, on: boolean): Prom
     if (!on) return supabase.from('package_offer_class').delete().eq('class_id', classId).in('offer_id', offers);
     const {data: have} = await supabase.from('package_offer_class').select('offer_id').eq('class_id', classId);
     const missing = offers.filter(id => !((have ?? []) as { offer_id: string }[]).some(h => h.offer_id === id));
-    return missing.length ? supabase.from('package_offer_class').insert(missing.map(offer_id => ({offer_id, class_id: classId}))) : ok;
+    return missing.length ? supabase.from('package_offer_class').insert(missing.map(offer_id => ({
+        offer_id,
+        class_id: classId
+    }))) : ok;
 }
 
 /** A new weekly class: the class, its weekly slots (the database makes its sessions), its monthly price, its packages. */
 export async function createClassLive(school: string, fields: Fields): Promise<string | null> {
     const id = crypto.randomUUID();
     const made = await supabase.from('class').insert({
-        id, school_id: school, name: fields.name.trim(), teacher_id: fields.teacher, kind: 'weekly', max_students: fields.max ?? null,
-        monthly_sessions: fields.monthly?.sessions ?? null, per_visit: fields.perVisit ?? !fields.monthly,
+        id,
+        school_id: school,
+        name: fields.name.trim(),
+        teacher_id: fields.teacher,
+        kind: 'weekly',
+        max_students: fields.max ?? null,
+        monthly_sessions: fields.monthly?.sessions ?? null,
+        per_visit: fields.perVisit ?? !fields.monthly,
     });
     if (made.error) return made.error.message;
     const result = first(
         await supabase.from('schedule').insert(fields.slots.map(slot => slotRow(school, id, slot, fields.from, fields.until))),
-        fields.monthly ? await supabase.from('price').insert({school_id: school, kind: 'monthly', class_id: id, amount: fields.monthly.price, starts_on: schoolToday(school)}) : ok,
+        fields.monthly ? await supabase.from('price').insert({
+            school_id: school,
+            kind: 'monthly',
+            class_id: id,
+            amount: fields.monthly.price,
+            starts_on: schoolToday(school)
+        }) : ok,
         fields.inPackages ? await setInPackages(school, id, true) : ok,
     );
     await loadLive().catch(() => undefined);
@@ -234,7 +277,11 @@ export async function editClassLive(classId: string, before: Fields, fields: Fie
     }).eq('id', classId));
     if (fields.teacher !== before.teacher) {
         const from = SESSIONS.find(s => s.classId === classId && s.date >= since && s.status === 'scheduled');
-        if (from) results.push(await supabase.rpc('change_teacher', {class_id: classId, from_session: from.id, teacher: fields.teacher}));
+        if (from) results.push(await supabase.rpc('change_teacher', {
+            class_id: classId,
+            from_session: from.id,
+            teacher: fields.teacher
+        }));
     }
     const key = (slots: Fields['slots']) => slots.map(x => `${x.weekday} ${x.start} ${x.end} ${x.room}`).sort().join('|');
     const {data} = await supabase.from('schedule').select('id, first_date').eq('class_id', classId);
@@ -249,14 +296,26 @@ export async function editClassLive(classId: string, before: Fields, fields: Fie
                 // A slot that hasn't started yet takes one of the new ones (or ends on its first day).
                 const slot = waiting.shift();
                 results.push(await supabase.from('schedule').update(slot
-                    ? {weekday: slot.weekday, start_time: slot.start, end_time: slot.end, room_id: slot.room, last_date: fields.until}
+                    ? {
+                        weekday: slot.weekday,
+                        start_time: slot.start,
+                        end_time: slot.end,
+                        room_id: slot.room,
+                        last_date: fields.until
+                    }
                     : {last_date: old.first_date}).eq('id', old.id));
             }
         }
         if (waiting.length) results.push(await supabase.from('schedule').insert(waiting.map(slot => slotRow(school, classId, slot, since, fields.until))));
     }
     if (fields.monthly && fields.monthly.price !== before.monthly?.price) {
-        results.push(await supabase.from('price').insert({school_id: school, kind: 'monthly', class_id: classId, amount: fields.monthly.price, starts_on: schoolToday(school)}));
+        results.push(await supabase.from('price').insert({
+            school_id: school,
+            kind: 'monthly',
+            class_id: classId,
+            amount: fields.monthly.price,
+            starts_on: schoolToday(school)
+        }));
     }
     if (fields.inPackages !== before.inPackages) results.push(await setInPackages(school, classId, fields.inPackages));
     await loadLive().catch(() => undefined);
@@ -278,18 +337,63 @@ export const setup = {
         if (!result.error) await loadLive().catch(() => undefined);
         return result;
     }),
-    saveRoom: (id: string | undefined, fields: { name: string; classesAtOnce?: number; students?: number }) => send(() => {
-        const row = {name: fields.name, classes_at_once: fields.classesAtOnce ?? null, max_students: fields.students ?? null};
-        return id ? supabase.from('room').update(row).eq('id', id) : supabase.from('room').insert({...row, school_id: currentSchool()});
+    saveRoom: (id: string | undefined, fields: {
+        name: string;
+        classesAtOnce?: number;
+        students?: number
+    }) => send(() => {
+        const row = {
+            name: fields.name,
+            classes_at_once: fields.classesAtOnce ?? null,
+            max_students: fields.students ?? null
+        };
+        return id ? supabase.from('room').update(row).eq('id', id) : supabase.from('room').insert({
+            ...row,
+            school_id: currentSchool()
+        });
     }),
     archiveRoom: (id: string) => send(() => supabase.from('room').update({archived_at: new Date().toISOString()}).eq('id', id)),
+    /**
+     * A presentation and the slots given (the others stay as they are); new rows keep the ids the
+     * screen gave them, so a new slot's performers can follow it in the same change.
+     */
+    saveShowcase: (school: string, id: string, fields: { name: string },
+                   slots: { id: string; date: string; start: string; end: string; place: string; seats?: number; theme?: string }[],
+                   lineUp?: { slot: string; performers: { id: string; student: string; piece?: string; evaluators?: string[] }[] }) => sendNow(async () => {
+        const saved = await supabase.rpc('save_showcase', {
+            requested_school: school, showcase_id: id, name: fields.name,
+            slots: slots.map(item => ({
+                id: item.id, day: item.date, start: item.start, end: item.end, place: item.place, seats: item.seats ?? null, theme: item.theme ?? null,
+            })),
+        });
+        if (saved.error || !lineUp) return saved;
+        return supabase.rpc('save_showcase_performers', {
+            slot: lineUp.slot,
+            performers: lineUp.performers.map(item => ({id: item.id, student_id: item.student, piece: item.piece ?? null, evaluator_ids: item.evaluators ?? []})),
+        });
+    }),
+    pinShowcase: (id: string, body: string) => sendNow(() => supabase.rpc('pin_showcase', {showcase_id: id, body: body.trim() || null})),
+    deleteShowcase: (id: string) => sendNow(() => supabase.rpc('delete_showcase', {showcase_id: id})),
+    removeShowcaseSlot: (slot: string) => sendNow(() => supabase.rpc('remove_showcase_slot', {slot})),
+    moveShowcasePerformer: (performer: string, toSlot: string, piece?: string, evaluators?: string[]) =>
+        sendNow(() => supabase.rpc('move_showcase_performer', {performer, to_slot: toSlot, piece: piece ?? null, evaluator_ids: evaluators ?? null})),
+    removeShowcaseStudent: (showcase: string, student: string) => sendNow(() => supabase.rpc('remove_showcase_student', {showcase_id: showcase, student})),
     /** A package: its name, sessions a week and classes; a new one also gets its price. */
-    savePackage: (fields: { label: string; perWeek: number; classes: string[] }, id?: string, amount?: number) => send(async () => {
+    savePackage: (fields: {
+        label: string;
+        perWeek: number;
+        classes: string[]
+    }, id?: string, amount?: number) => send(async () => {
         const school = currentSchool();
         const offer = id ?? crypto.randomUUID();
         const saved = id
             ? await supabase.from('package_offer').update({name: fields.label, per_week: fields.perWeek}).eq('id', id)
-            : await supabase.from('package_offer').insert({id: offer, school_id: school, name: fields.label, per_week: fields.perWeek});
+            : await supabase.from('package_offer').insert({
+                id: offer,
+                school_id: school,
+                name: fields.label,
+                per_week: fields.perWeek
+            });
         if (saved.error) return saved;
         const {data} = await supabase.from('package_offer_class').select('class_id').eq('offer_id', offer);
         const had = ((data ?? []) as { class_id: string }[]).map(c => c.class_id);
@@ -297,8 +401,17 @@ export const setup = {
         const added = fields.classes.filter(c => !had.includes(c));
         return first(
             gone.length ? await supabase.from('package_offer_class').delete().eq('offer_id', offer).in('class_id', gone) : ok,
-            added.length ? await supabase.from('package_offer_class').insert(added.map(class_id => ({offer_id: offer, class_id}))) : ok,
-            !id ? await supabase.from('price').insert({school_id: school, kind: 'package', offer_id: offer, amount: amount ?? 0, starts_on: schoolToday(school)}) : ok,
+            added.length ? await supabase.from('package_offer_class').insert(added.map(class_id => ({
+                offer_id: offer,
+                class_id
+            }))) : ok,
+            !id ? await supabase.from('price').insert({
+                school_id: school,
+                kind: 'package',
+                offer_id: offer,
+                amount: amount ?? 0,
+                starts_on: schoolToday(school)
+            }) : ok,
         );
     }),
     /** One nobody holds is deleted; one in use stops being offered (whoever has it keeps it). */
@@ -307,11 +420,22 @@ export const setup = {
         : supabase.from('package_offer').delete().eq('id', id)),
     offerPackageAgain: (id: string) => send(() => supabase.from('package_offer').update({retired_at: null}).eq('id', id)),
     savePayRule: (school: string, rule: {
-        days: 'half' | 'month'; scheme: 'perSession' | 'percent' | 'tiers'; perSession: Record<string, number>; defaultPerSession: number;
-        percent: number; totalpassValue: number; tiers: { from: number; to?: number; amount: number }[]; emptyPay: number;
+        days: 'half' | 'month';
+        scheme: 'perSession' | 'percent' | 'tiers';
+        perSession: Record<string, number>;
+        defaultPerSession: number;
+        percent: number;
+        totalpassValue: number;
+        tiers: { from: number; to?: number; amount: number }[];
+        emptyPay: number;
     }) => send(() => supabase.rpc('save_pay_rule', {
-        school, days: rule.days, scheme: rule.scheme === 'perSession' ? 'per_session' : rule.scheme,
-        default_per_session: rule.defaultPerSession, percent: rule.percent, pass_value: rule.totalpassValue, empty_pay: rule.emptyPay,
+        school,
+        days: rule.days,
+        scheme: rule.scheme === 'perSession' ? 'per_session' : rule.scheme,
+        default_per_session: rule.defaultPerSession,
+        percent: rule.percent,
+        pass_value: rule.totalpassValue,
+        empty_pay: rule.emptyPay,
         rates: Object.entries(rule.perSession).map(([teacher_id, amount]) => ({teacher_id, amount})),
         tiers: rule.scheme === 'tiers' ? rule.tiers.map(x => ({from: x.from, to: x.to ?? null, amount: x.amount})) : [],
     })),
@@ -323,7 +447,10 @@ export const setup = {
         const found = ENROLLMENTS.find(e => e.student === student && (e.id === what || e.classId === what || e.packageId === what
             || CLASSES.find(c => c.id === e.classId)?.name === what));
         if (!found) return;
-        const ids = found.how === 'package' ? {enrollment_id: null, package_id: found.id} : {enrollment_id: found.id, package_id: null};
+        const ids = found.how === 'package' ? {enrollment_id: null, package_id: found.id} : {
+            enrollment_id: found.id,
+            package_id: null
+        };
         send(() => byStudent ? supabase.rpc('leave', ids) : supabase.rpc('end_enrollment', {...ids, last_day: until}));
     },
     deactivateTeacher: (id: string) => send(() => supabase.from('membership').update({status: 'inactive'})

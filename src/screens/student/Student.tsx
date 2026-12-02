@@ -1,4 +1,5 @@
 import {supabase} from '../../lib/supabase';
+import {NextPerformance} from '../shared/ShowcaseView';
 import {saveCardEdit, saveOwnDetails} from '../../live/cards';
 import {LIVE} from '../../live/state';
 import {LiveCheckIn, LiveCheckInResult, LiveGuardianHome, LiveStudentHome, livePlans, uploadProof, todayLine} from './LiveStudent';
@@ -58,6 +59,7 @@ export function Home() {
                         </span>
                     </button>
                 }>
+            <NextPerformance role={guardian ? 'g' : 's'}/>
             {LIVE.on ? (guardian ? <LiveGuardianHome/> : <LiveStudentHome/>) : guardian ? <GuardianHomeBody/> : <StudentHomeBody/>}
             {guardian && (
                 <Sheet open={who.open} onClose={who.close} title={t('checkin.whoTitle')}
@@ -89,7 +91,7 @@ function StudentHomeBody() {
                 <span className="row"><span className="strong">{t('home.dueTitle', {
                     what: classById(SAMPLE_IDS.dueClass).name,
                     school: SCHOOLS.ambar.name
-                })}</span><Icon name="chevron" size={18}/></span>
+                })}</span></span>
                 <span className="small">{t('home.dueBody', {when: dayMonth('2026-11-30'), amount: money(1400)})}</span>
             </button>
             <h2 className="section-title">{t('home.today')}</h2>
@@ -153,7 +155,7 @@ function GuardianHomeBody() {
             {loading ? <><Skeleton rows={2} card/><Skeleton rows={3} card/></> : <>
             {due && (
                 <button type="button" className="card card-accent" onClick={() => router.navigate(`/g/upload?plan=${due.key}`)}>
-                    <span className="row"><span className="strong">{due.title}</span><Icon name="chevron" size={18}/></span>
+                    <span className="row"><span className="strong">{due.title}</span></span>
                     <span className="small">{t(due.owed ? 'home.kidOwes' : 'home.kidRejected', {amount: money(due.amount)})}</span>
                 </button>
             )}
