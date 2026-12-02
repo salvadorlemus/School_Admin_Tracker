@@ -663,7 +663,9 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
   student's Classes, the admin's lists) takes a wider column (`--content-wide`): sections side by side
   (`.columns`: a month beside its day, a screenshot beside its details), lists as a grid of rows, and
   stacked cards as a `.card-grid`; every carousel becomes a grid of tiles with the same tap rules
-  (`useWide()` in `src/ui/media.ts`). Forms, details and account screens keep the reading column.
+  (`useWide()` in `src/ui/media.ts`). Students and Teachers show the picked person's file beside the list
+  (`?pick=`, `MasterDetail` and `DetailPane` in `src/ui/Screen.tsx`), so the list keeps its search, filter
+  and scroll; a file's own address (a to-do, a payment) opens it picked there. Forms, details and account screens keep the reading column.
   Below 1200px those wrappers are `display: contents`, so the phone layout never changes. `?frame` shows the phone outline on a laptop,
   to review the phone layout. Keep content clear of the
   notch and home bar (safe areas); the page itself never scrolls (iOS Safari would drag the bars with it), only one scroll area between the top bar and the bottom bar (a long list of people under a search

@@ -235,6 +235,47 @@ export function Screen({title, subtitle, titleLine, back, onBack, nav = true, fo
     );
 }
 
+/** What a person's or item's file needs from its frame: a whole screen on a phone, a pane beside the list on a desktop. */
+export interface FrameProps {
+    title: string;
+    subtitle?: string;
+    note?: ReactNode;
+    footer?: ReactNode;
+    children: ReactNode;
+}
+
+/**
+ * A desktop list with the picked item's file beside it: the list keeps its search, filter and
+ * scroll while the file changes. Only on wide windows (`useWide()`); a phone opens the file as its own screen.
+ */
+export function MasterDetail({list, children}: { list: ReactNode; children: ReactNode }) {
+    return (
+        <div className="master-detail">
+            <div className="master">{list}</div>
+            {children}
+        </div>
+    );
+}
+
+/** The file's side of a MasterDetail: its title, a body that scrolls on its own, and its pinned actions. */
+export function DetailPane({title, subtitle, note, footer, children}: FrameProps) {
+    return (
+        <section className="pane" aria-label={title}>
+            <header className="pane-head">
+                <h2>{title}</h2>
+                {subtitle && <span>{subtitle}</span>}
+            </header>
+            <div className="pane-body">{children}</div>
+            {(footer || note) && (
+                <div className="pane-foot">
+                    {note && <p className="hint center">{note}</p>}
+                    {footer}
+                </div>
+            )}
+        </section>
+    );
+}
+
 /** A screen with no bars at all (sign in, registration, the QR). */
 export function BareScreen({children, footer, note}: { children: ReactNode; footer?: ReactNode; note?: ReactNode }) {
     return (

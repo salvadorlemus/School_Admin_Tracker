@@ -1438,8 +1438,8 @@ details.collapse > div { padding: 0 var(--space-16) var(--space-14); display: fl
 /* With a mouse on the web, a hidden scrollbar reads as content cut off at the window's edge, and a
    mouse without a wheel can't reach the rest: up and down scroll areas show a thin one. */
 @media (min-width: 600px) and (hover: hover) and (pointer: fine) {
-    html:not(.framed) :is(.scroll, .list-fill, .sheet-body, .list-max-5) { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
-    html:not(.framed) :is(.scroll, .list-fill, .sheet-body, .list-max-5)::-webkit-scrollbar { display: block; }
+    html:not(.framed) :is(.scroll, .list-fill, .sheet-body, .list-max-5, .pane-body) { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+    html:not(.framed) :is(.scroll, .list-fill, .sheet-body, .list-max-5, .pane-body)::-webkit-scrollbar { display: block; }
 }
 
 /* The students' calendar: their sessions as dots, classes they could join as rings. */
@@ -1659,8 +1659,9 @@ details.collapse > div { padding: 0 var(--space-16) var(--space-14); display: fl
         align-items: stretch;
     }
     /* Lists become a grid of separate rows, as many columns as fit (one in a narrow column). A box
-       showing five rows at a time keeps its own scroll, so it stays a list. */
-    html:not(.framed) .screen-wide .scroll .list:not(.list-max-5) {
+       showing five rows at a time keeps its own scroll, so it stays a list, and so do the lists in a
+       file shown beside its list. */
+    html:not(.framed) .screen-wide .scroll .list:not(.list-max-5, .pane .list) {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
         gap: var(--space-8);
@@ -1669,7 +1670,7 @@ details.collapse > div { padding: 0 var(--space-16) var(--space-14); display: fl
         border-radius: 0;
         overflow: visible;
     }
-    html:not(.framed) .screen-wide .scroll .list:not(.list-max-5) > li {
+    html:not(.framed) .screen-wide .scroll .list:not(.list-max-5, .pane .list) > li {
         background: var(--color-surface);
         border: 1px solid var(--color-line);
         border-radius: var(--radius-md);
@@ -1678,6 +1679,23 @@ details.collapse > div { padding: 0 var(--space-16) var(--space-14); display: fl
     /* The summary's six numbers: two rows of three. */
     html:not(.framed) .screen-wide .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* A desktop list with the picked file beside it (MasterDetail, only rendered on wide windows): the
+   list and the file fill the room left under the bars, and each scrolls on its own. */
+.master-detail { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr); gap: var(--space-24); }
+.master { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; min-height: 0; }
+.pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--color-bg); border: 1px solid var(--color-line); border-radius: var(--radius-lg); overflow: hidden; }
+.pane-head { flex: none; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-16) var(--space-20) var(--space-12); border-bottom: 1px solid var(--color-line); }
+.pane-head h2 { font-size: var(--fs-xl); }
+.pane-head h2, .pane-head span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pane-head span { font-size: var(--fs-sm); color: var(--color-muted); }
+.pane-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-16) var(--space-20); }
+.pane-body > * { flex-shrink: 0; }
+.pane-foot { flex: none; display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-12) var(--space-20); border-top: 1px solid var(--color-line); }
+.pane-foot .hint { margin: 0; }
+.pane-empty { align-items: center; justify-content: center; padding: var(--space-24); }
+/* The row whose file shows beside the list. */
+button.list-row[aria-current="true"] { background: var(--color-accent-soft); }
 
 /* The terms PDF, drawn page by page by the reader. */
 .pdf-canvas { display: block; margin: 0 auto var(--space-12); background: var(--fixed-paper); border-radius: var(--radius-sm); box-shadow: 0 2px 10px var(--color-shadow); }

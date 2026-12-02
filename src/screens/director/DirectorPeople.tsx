@@ -2,12 +2,13 @@ import {invitePerson, resendInvite, setup} from '../../live/actions';
 import {live} from '../../live/actions';
 import {LIVE} from '../../live/state';
 import {currentSchool} from '../../state/school';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState, type ComponentType} from 'react';
 import {t} from '../../lib/texts';
 import {dayMonth, dayMonthYear, dayShort, money, personName, time, weekdayLetter, weekdayLong, weekdayShort} from '../../lib/format';
 import {useRouter} from '../../lib/router';
 import {classById, CLASSES, schoolOfClass, TODAY, PRICES, PROOFS, ROOMS, roomName, SCHOOLS, studentById, TEACHERS, teacherSchools, type Price, type Room, roomsHere, studentsHere, pricesHere, packageLabel, PACKAGES, teacherName} from '../../mock/data';
-import {Screen} from '../../ui/Screen';
+import {DetailPane, MasterDetail, Screen, type FrameProps} from '../../ui/Screen';
+import {useWide} from '../../ui/media';
 import {Avatar, Check, DateField, EmailField, Empty, ListRow, MoneyField, NumberField, SearchField, Segmented, SelectField, TextField} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
@@ -33,17 +34,43 @@ import {REGISTER_SAMPLE} from '../../mock/samples';
 
 /** Director screens, part 2: students, the Más menu (classes, rooms, teachers, prices, terms, attendance, export). */
 
-/** The student list scrolls on its own; "Registrar alumno" is the top bar's button. */
+/**
+ * A file opened by its own address (a to-do, a payment): on a desktop it opens picked beside the
+ * list instead, keeping whatever else the address asked for (the file's tab).
+ */
+function OpenPicked({list}: { list: string }) {
+    const router = useRouter();
+    const id = router.path.split('/')[3];
+    useLayoutEffect(() => {
+        const query = new URLSearchParams(router.query);
+        query.set('pick', id);
+        router.replace(`${list}?${query.toString()}`);
+    }, []);
+    return null;
+}
+
+/** `/d/students/:id`: the student's own screen on a phone, the list with their file beside it on a desktop. */
+export function StudentRoute({id}: { id: string }) {
+    return useWide() ? <OpenPicked list="/d/students"/> : <DirectorStudent id={id}/>;
+}
+
+/**
+ * The student list scrolls on its own; "Registrar alumno" is the top bar's button. On a desktop the
+ * picked student's file (`?pick=`) shows beside it, so going through students never loses the list.
+ */
 export function DirectorStudents() {
     const router = useRouter();
+    const wide = useWide();
     const [query, setQuery] = useState('');
     const status = router.query.get('status') ?? 'active';
     // From the to-do: just the new enrollments, until the director goes back to everyone.
     const onlyNew = router.query.get('new') === '1';
     const list = studentsHere().filter(student => onlyNew ? Boolean(student.newEnrollment) : student.status === status)
         .filter(student => student.name.toLowerCase().includes(query.toLowerCase()));
-    return (
-        <Screen title={t('dstu.title')} subtitle={t('dstu.subtitle', {n: studentsHere().filter(student => student.status === 'active').length})} fixedList wide>
+    const pickParam = wide ? router.query.get('pick') : null;
+    const picked = pickParam && studentsHere().some(student => student.id === pickParam) ? pickParam : null;
+    const rows = (
+        <>
             <SearchField id="ds-search" label={t('students.search')} value={query} onChange={setQuery} beside={<>
             {onlyNew ? (
                 <Banner>
@@ -71,20 +98,37 @@ export function DirectorStudents() {
                                  {student.feeOwed && <Chip tone="rejected">{t('chip.feeOwed')}</Chip>}
                                  {student.turns18 && <Chip>{t('chip.turns18', {when: dayMonth(student.turns18)})}</Chip>}
                              </>}
-                             onClick={() => router.navigate(`/d/students/${student.id}`)}/>
+                             current={student.id === picked}
+                             onClick={() => wide ? router.replace(router.withQuery('pick', student.id)) : router.navigate(`/d/students/${student.id}`)}/>
                 ))}
             </ul>
             {list.length === 0 && <Empty>{t('students.none')}</Empty>}
             </div>
+        </>
+    );
+    return (
+        <Screen title={t('dstu.title')} subtitle={t('dstu.subtitle', {n: studentsHere().filter(student => student.status === 'active').length})} fixedList wide>
+            {wide ? (
+                <MasterDetail list={rows}>
+                    {picked ? <StudentFile key={picked} id={picked} frame={DetailPane}/> : <section className="pane pane-empty"><Empty>{t('dstu.pickOne')}</Empty></section>}
+                </MasterDetail>
+            ) : rows}
         </Screen>
     );
+}
+
+/** A student's file as its own screen (phones). */
+const StudentScreen = (props: FrameProps) => <Screen {...props} back="/d/students" nav={false}/>;
+
+export function DirectorStudent({id}: { id: string }) {
+    return <StudentFile id={id} frame={StudentScreen}/>;
 }
 
 /**
  * One student's file, in tabs so each part stays one screen tall: card, classes, payments,
  * history. Students enroll themselves; the director sees their classes and can end one.
  */
-export function DirectorStudent({id}: { id: string }) {
+function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<FrameProps> }) {
     const router = useRouter();
     const toast = useToast();
     const confirm = useConfirm();
@@ -117,7 +161,7 @@ export function DirectorStudent({id}: { id: string }) {
         if (tab === 'log') SEEN.add(`card:${id}`);
     }, [id, tab]);
     return (
-        <Screen title={student.name} subtitle={planText(student)} back="/d/students" nav={false}
+        <Frame title={student.name} subtitle={planText(student)}
                 note={!inactive && open > 0 ? t('dstu.endFirst') : undefined}
                 footer={<>
                     {inactive ? (
@@ -214,7 +258,7 @@ export function DirectorStudent({id}: { id: string }) {
                              sub={`${student.name.split(' ')[0]} · ${dayShort('2026-09-01')}`}/>
                 </ul>
             )}
-        </Screen>
+        </Frame>
     );
 }
 
@@ -503,8 +547,15 @@ export function RoomScreen({id}: { id: string }) {
 /** A teacher's classes in a list row: the first two, then how many more. */
 const classesLine = (names: string[]) => names.length > 2 ? `${names.slice(0, 2).join(' · ')} ${t('list.andMore', {n: names.length - 2})}` : names.join(' · ');
 
+/** `/d/teachers/:id`: the teacher's own screen on a phone, the list with their file beside it on a desktop. */
+export function TeacherRoute({id}: { id: string }) {
+    return useWide() ? <OpenPicked list="/d/teachers"/> : <TeacherDetail id={id}/>;
+}
+
+/** The school's teachers; on a desktop the picked teacher's file (`?pick=`) shows beside the list. */
 export function Teachers() {
     const router = useRouter();
+    const wide = useWide();
     const paused = directorGrowthPaused(currentSchool());
     const toast = useToast();
     const invite = useSheetRoute('invite');
@@ -518,18 +569,14 @@ export function Teachers() {
     const counts = {active: 0, invited: 0, inactive: 0};
     ours.forEach(teacher => counts[teacher.status]++);
     const shown = ours.filter(teacher => (!many || teacher.status === status) && teacher.name.toLowerCase().includes(query.trim().toLowerCase()));
-    return (
-        <Screen title={t('more.teachers')} subtitle={many ? t('teachers.count', {n: ours.length}) : undefined} back="/d/more" fixedList={many} wide
-                footer={<button type="button" className="btn btn-lg" disabled={paused}
-                                title={paused ? t('billing.growthPaused') : undefined}
-                                onClick={() => invite.show()}>
-                    <Icon name="mail"/>{t('teachers.invite')}
-                </button>}>
-            {paused && <GrowthPausedBanner/>}
+    const pickParam = wide ? router.query.get('pick') : null;
+    const picked = pickParam && ours.some(teacher => teacher.id === pickParam) ? pickParam : null;
+    const rows = (
+        <>
             {many && <SearchField id="tc-search" label={t('list.search')} value={query} onChange={setQuery}
                                   beside={<Segmented label={t('dstu.status')} value={status} onChange={value => router.replace(router.withQuery('status', value === 'active' ? null : value))}
                                                      options={[{value: 'active', label: t('teachers.tabActive', {n: counts.active})}, {value: 'invited', label: t('teachers.tabInvited', {n: counts.invited})}, {value: 'inactive', label: t('teachers.tabInactive', {n: counts.inactive})}]}/>}/>}
-            <div className={many ? 'list-fill' : 'stack'}>
+            <div className={many || wide ? 'list-fill' : 'stack'}>
             <ul className="list">
                 {shown.map(teacher => (
                     <ListRow key={teacher.id} fixed left={<Avatar name={teacher.name}/>} title={personName(teacher.name)}
@@ -541,10 +588,26 @@ export function Teachers() {
                                  {teacher.emergency.length === 0 && teacher.status === 'active' &&
                                      <Chip tone="warning">{t('teachers.noEmergency')}</Chip>}
                              </>}
-                             onClick={() => router.navigate(`/d/teachers/${teacher.id}`)}/>
+                             current={teacher.id === picked}
+                             onClick={() => wide ? router.replace(router.withQuery('pick', teacher.id)) : router.navigate(`/d/teachers/${teacher.id}`)}/>
                 ))}
             </ul>
             </div>
+        </>
+    );
+    return (
+        <Screen title={t('more.teachers')} subtitle={many ? t('teachers.count', {n: ours.length}) : undefined} back="/d/more" fixedList={many || wide} wide
+                footer={<button type="button" className="btn btn-lg" disabled={paused}
+                                title={paused ? t('billing.growthPaused') : undefined}
+                                onClick={() => invite.show()}>
+                    <Icon name="mail"/>{t('teachers.invite')}
+                </button>}>
+            {paused && <GrowthPausedBanner/>}
+            {wide ? (
+                <MasterDetail list={rows}>
+                    {picked ? <TeacherFile key={picked} id={picked} frame={DetailPane}/> : <section className="pane pane-empty"><Empty>{t('teachers.pickOne')}</Empty></section>}
+                </MasterDetail>
+            ) : rows}
             <Sheet open={invite.open} onClose={invite.close} title={t('teachers.invite')}
                    footer={<>
                        {!ready && <p className="hint center">{t('teachers.inviteNeed')}</p>}
@@ -566,7 +629,14 @@ export function Teachers() {
     );
 }
 
+/** A teacher's file as its own screen (phones). */
+const TeacherScreen = (props: FrameProps) => <Screen {...props} back="/d/teachers" nav={false}/>;
+
 export function TeacherDetail({id}: { id: string }) {
+    return <TeacherFile id={id} frame={TeacherScreen}/>;
+}
+
+function TeacherFile({id, frame: Frame}: { id: string; frame: ComponentType<FrameProps> }) {
     const router = useRouter();
     const toast = useToast();
     const confirm = useConfirm();
@@ -577,7 +647,7 @@ export function TeacherDetail({id}: { id: string }) {
     const ahead = futureSessionsOf(id);
     const canLeave = teacher.status === 'active' && !teacher.director;
     return (
-        <Screen title={teacher.name} subtitle={teacher.email} back="/d/teachers" nav={false}
+        <Frame title={teacher.name} subtitle={teacher.email}
                 note={canLeave && ahead.length > 0 ? t('teachers.reassignFirst') : undefined}
                 footer={canLeave ? (
                     <button type="button" className="btn btn-secondary" disabled={ahead.length > 0} onClick={async () => {
@@ -638,7 +708,7 @@ export function TeacherDetail({id}: { id: string }) {
                                                onClick={() => router.navigate(`/d/activity/${c.id}`)}/>)}
                 </ul>
             )}
-        </Screen>
+        </Frame>
     );
 }
 
