@@ -655,7 +655,16 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
 - **Phones first, for every role**: directors too mostly use the app on their phone. Design every
   screen at 390px wide first; wider screens only give it more room. On the web (600px and up) the app fills the window: the
   content is one centred column (`--content-max`), popups open as dialogs in the middle, and from 900px
-  the bottom bar becomes a side menu with the app's name. `?frame` shows the phone outline on a laptop,
+  the bottom bar becomes a side menu with the app's name. **Full HD (1920×1080) is the largest
+  layout**: the app never grows past 1920px wide (`--app-max`; a wider window shows it centred), and
+  desktop screens are designed to fit 1920×1080 (laptop windows down to ~1280px still work, and may
+  scroll). From 1200px a screen marked `wide` (list and overview screens: Dashboard, Calendar, Payments
+  and its review, Students, Teachers, Rooms, Prices, More, the teacher's schedule and students, the
+  student's Classes, the admin's lists) takes a wider column (`--content-wide`): sections side by side
+  (`.columns`: a month beside its day, a screenshot beside its details), lists as a grid of rows, and
+  stacked cards as a `.card-grid`; every carousel becomes a grid of tiles with the same tap rules
+  (`useWide()` in `src/ui/media.ts`). Forms, details and account screens keep the reading column.
+  Below 1200px those wrappers are `display: contents`, so the phone layout never changes. `?frame` shows the phone outline on a laptop,
   to review the phone layout. Keep content clear of the
   notch and home bar (safe areas); the page itself never scrolls (iOS Safari would drag the bars with it), only one scroll area between the top bar and the bottom bar (a long list of people under a search
   field scrolls in its own box instead, so the field stays and the list ends above the bottom bar); prefer
@@ -690,7 +699,7 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
   menu row. A finished step
   (registration, enrolling) centres its message and shows a short confetti burst, and takes the
   form's place in the history, so back never reopens a form that was already sent. A popup's main
-  action is pinned at its bottom too. Popups fade and rise in, and fade and sink out (the exit starts in the same frame, so nothing flickers). Scroll areas show no scrollbar, as on a phone. Main buttons are 48px tall (the check-in button two short lines), so a pinned action leaves the content its room. Deactivating, deleting and signing out are pinned at the
+  action is pinned at its bottom too. Popups fade and rise in, and fade and sink out (the exit starts in the same frame, so nothing flickers). Scroll areas show no scrollbar, as on a phone; on the web with a mouse, up-and-down scroll areas show a thin one, so content past the window's edge never looks cut off. Main buttons are 48px tall (the check-in button two short lines), so a pinned action leaves the content its room. Deactivating, deleting and signing out are pinned at the
   bottom of their screen, drawn apart from a main action (outline or plain), sign out last. Button
   colours say what happens: the accent goes ahead; red deletes or ends something ("I want my data
   deleted", ending an enrollment, deleting); a neutral outline is reversible (deactivate, archive,

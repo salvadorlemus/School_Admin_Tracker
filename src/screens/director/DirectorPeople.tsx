@@ -43,7 +43,7 @@ export function DirectorStudents() {
     const list = studentsHere().filter(student => onlyNew ? Boolean(student.newEnrollment) : student.status === status)
         .filter(student => student.name.toLowerCase().includes(query.toLowerCase()));
     return (
-        <Screen title={t('dstu.title')} subtitle={t('dstu.subtitle', {n: studentsHere().filter(student => student.status === 'active').length})} fixedList>
+        <Screen title={t('dstu.title')} subtitle={t('dstu.subtitle', {n: studentsHere().filter(student => student.status === 'active').length})} fixedList wide>
             <SearchField id="ds-search" label={t('students.search')} value={query} onChange={setQuery} beside={<>
             {onlyNew ? (
                 <Banner>
@@ -376,7 +376,7 @@ export function RegisterSent() {
 
 export function More() {
     return (
-        <Screen title={t('more.title')} subtitle={SCHOOLS[currentSchool()].name}>
+        <Screen title={t('more.title')} subtitle={SCHOOLS[currentSchool()].name} wide>
             <h2 className="section-title">{t('more.school')}</h2>
             <ul className="list">
                 <NavRow label={t('more.setup')} sub={t('setup.progress', {done: 7, of: 7})} to="/d/setup" icon="check"/>
@@ -410,7 +410,7 @@ export function Rooms() {
     const tab = router.query.get('tab') === 'archived' ? 'archived' : 'active';
     const shown = ours.filter(r => r.name.toLowerCase().includes(query.trim().toLowerCase()));
     return (
-        <Screen title={t('more.rooms')} subtitle={many ? t('rooms.count', {n: ours.filter(r => !r.archived).length}) : undefined} back="/d/more" fixedList={many}
+        <Screen title={t('more.rooms')} subtitle={many ? t('rooms.count', {n: ours.filter(r => !r.archived).length}) : undefined} back="/d/more" wide fixedList={many}
                 footer={<button type="button" className="btn btn-lg" disabled={paused}
                                 title={paused ? t('billing.growthPaused') : undefined}
                                 onClick={() => router.navigate('/d/rooms/new')}><Icon name="plus"/>{t('rooms.add')}</button>}>
@@ -519,7 +519,7 @@ export function Teachers() {
     ours.forEach(teacher => counts[teacher.status]++);
     const shown = ours.filter(teacher => (!many || teacher.status === status) && teacher.name.toLowerCase().includes(query.trim().toLowerCase()));
     return (
-        <Screen title={t('more.teachers')} subtitle={many ? t('teachers.count', {n: ours.length}) : undefined} back="/d/more" fixedList={many}
+        <Screen title={t('more.teachers')} subtitle={many ? t('teachers.count', {n: ours.length}) : undefined} back="/d/more" fixedList={many} wide
                 footer={<button type="button" className="btn btn-lg" disabled={paused}
                                 title={paused ? t('billing.growthPaused') : undefined}
                                 onClick={() => invite.show()}>
@@ -716,7 +716,7 @@ export function Prices() {
     const label = priceLabel;
     const router = useRouter();
     return (
-        <Screen title={t('more.prices')} back="/d/more"
+        <Screen title={t('more.prices')} back="/d/more" wide
                 footer={<button type="button" className="btn btn-lg" disabled={paused}
                                 title={paused ? t('billing.growthPaused') : undefined}
                                 onClick={() => router.navigate('/d/package/new')}><Icon name="plus"/>{t('pack.add')}</button>}>

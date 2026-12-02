@@ -82,7 +82,9 @@ export function Schedule() {
             : undefined;
 
     return (
-        <Screen title={t('schedule.title')}>
+        <Screen title={t('schedule.title')} wide>
+            <div className="columns">
+            <section className="column">
             <div className="row">
                 <button type="button" className="icon-btn" aria-label={t('schedule.prevMonth')}
                         disabled={month <= monthRange().min}
@@ -119,12 +121,16 @@ export function Schedule() {
                 })}
             </div>
             <DotLegend/>
+            </section>
+            <section className="column">
             {isVacationDate(school, TODAY) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
             <p className="hint">{t('schedule.hint')}</p>
             <h2 ref={todayList} className="section-title">{t('schedule.today')}</h2>
             {today.length === 0 && <Empty>{t('schedule.empty')}</Empty>}
             {today.map(session => <SessionCard key={session.id} session={session} onClick={open(session)}
                                                extra={extra(session)}/>)}
+            </section>
+            </div>
             <Sheet open={day.open} onClose={day.close} title={day.item ? dayLong(day.item) : ''}>
                 {day.item && isVacationDate(school, day.item) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
                 {onDay.map(session => <SessionCard key={session.id} session={session} onClick={open(session)}
@@ -400,7 +406,7 @@ export function Students() {
     const shown = groups.filter(group => only === 'all' || group.item.id === only);
     const cut = several && only === 'all' && !query.trim();
     return (
-        <Screen title={t('students.title')} subtitle={t('students.subtitle')}
+        <Screen title={t('students.title')} subtitle={t('students.subtitle')} wide
                 back={director ? '/d/more' : undefined} fixedList>
             <SearchField id="st-search" label={t('students.search')} value={query} onChange={setQuery} beside={several ? (
                 <MenuText id="st-class" label={t('students.whichClass')} value={only} onChange={setOnly}
