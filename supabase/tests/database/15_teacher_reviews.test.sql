@@ -3,7 +3,7 @@
 -- teacher and the directors, and are deleted a week later.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(21);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -31,7 +31,7 @@ create function pg_temp.today() returns date language sql as $$ select (now() at
 insert into school (id, name) values ('00000000-0000-0000-0000-0000000005c1', 'Reviews A');
 insert into ids values ('A', '00000000-0000-0000-0000-0000000005c1');
 insert into ids values ('u_dir', pg_temp.login('dir@rev.mx')), ('u_t', pg_temp.login('t@rev.mx')), ('u_u', pg_temp.login('u@rev.mx')),
-    ('u_good', pg_temp.login('good@rev.mx')), ('u_poor', pg_temp.login('poor@rev.mx'));
+    ('u_good', pg_temp.login('good@rev.mx')), ('u_poor', pg_temp.login('poor@rev.mx')), ('u_pk', pg_temp.login('pk@rev.mx'));
 insert into person (user_id, full_name) select id, name from ids where name like 'u\_%';
 insert into ids select 'p_' || substr(i.name, 3), p.id from ids i join person p on p.user_id = i.id;
 insert into terms (school_id, file_path) values (pg_temp.id('A'), 'rev-terms.pdf');
@@ -40,7 +40,8 @@ insert into membership (school_id, person_id, role, status, payment_day) values
     (pg_temp.id('A'), pg_temp.id('p_t'), 'teacher', 'active', null),
     (pg_temp.id('A'), pg_temp.id('p_u'), 'teacher', 'active', null),
     (pg_temp.id('A'), pg_temp.id('p_good'), 'student', 'active', 15),
-    (pg_temp.id('A'), pg_temp.id('p_poor'), 'student', 'active', 15);
+    (pg_temp.id('A'), pg_temp.id('p_poor'), 'student', 'active', 15),
+    (pg_temp.id('A'), pg_temp.id('p_pk'), 'student', 'active', 15);
 
 -- History the app could never write today (back-dated enrollments and attendance): set up with the
 -- triggers off, as a restore would.
@@ -60,6 +61,21 @@ select pg_temp.id('A'), ('00000000-0000-0000-0000-0000000005e' || n)::uuid, pg_t
 insert into attendance (school_id, session_id, person_id, method)
 select pg_temp.id('A'), ('00000000-0000-0000-0000-0000000005e' || n)::uuid, pg_temp.id('p_poor'), 'teacher' from generate_series(1, 3) n;
 
+-- "pk" has a package (one a week) covering U's class only, and came to every one of its sessions last
+-- month (enough for the package), plus once to T's class, which the package doesn't cover.
+insert into class (id, school_id, name, teacher_id) values ('00000000-0000-0000-0000-0000000005b2', pg_temp.id('A'), 'Aro', pg_temp.id('p_u'));
+insert into package_offer (id, school_id, name, per_week) values ('00000000-0000-0000-0000-0000000005d1', pg_temp.id('A'), 'Uno', 1);
+insert into package_offer_class values ('00000000-0000-0000-0000-0000000005d1', '00000000-0000-0000-0000-0000000005b2');
+insert into student_package (school_id, student_id, offer_id, per_week, starts_on)
+values (pg_temp.id('A'), pg_temp.id('p_pk'), '00000000-0000-0000-0000-0000000005d1', 1, pg_temp.today() - 120);
+insert into session (id, school_id, class_id, room_id, starts_at, ends_at, teacher_id)
+select ('00000000-0000-0000-0000-0000000006e' || n)::uuid, pg_temp.id('A'), '00000000-0000-0000-0000-0000000005b2', '00000000-0000-0000-0000-0000000005a1',
+       ((date_trunc('month', pg_temp.today() - 1) - interval '1 month')::date + (n * 5) + time '10:00') at time zone 'America/Mexico_City',
+       ((date_trunc('month', pg_temp.today() - 1) - interval '1 month')::date + (n * 5) + time '11:00') at time zone 'America/Mexico_City', pg_temp.id('p_u')
+from generate_series(1, 5) n;
+insert into attendance (school_id, session_id, person_id, method)
+select pg_temp.id('A'), ('00000000-0000-0000-0000-0000000006e' || n)::uuid, pg_temp.id('p_pk'), 'teacher' from generate_series(1, 5) n;
+insert into attendance (school_id, session_id, person_id, method) values (pg_temp.id('A'), '00000000-0000-0000-0000-0000000005e1', pg_temp.id('p_pk'), 'teacher');
 set local session_replication_role = origin;
 
 -- A función that started yesterday: ratings are open.
@@ -81,6 +97,9 @@ select lives_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_
 select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_t'), 1, 1, 1, 1, 1) $$,
     '23505', null, 'once per función');
 select is((select reviewed from public.reviewable(pg_temp.id('show'), pg_temp.id('p_good'))), true, 'and see it''s done');
+select pg_temp.act_as(pg_temp.id('u_pk'));
+select is((select array_agg(teacher_id) from public.reviewable(pg_temp.id('show'), pg_temp.id('p_pk'))), array[pg_temp.id('p_u')],
+    'a package holder rates the teachers of the package''s classes, not one they came to once outside it');
 select pg_temp.act_as(pg_temp.id('u_poor'));
 select is((select count(*)::int from public.reviewable(pg_temp.id('show'), pg_temp.id('p_poor'))), 0, 'a student under 80% has nobody to rate');
 select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_poor'), pg_temp.id('p_t'), 5, 5, 5, 5, 5) $$,
