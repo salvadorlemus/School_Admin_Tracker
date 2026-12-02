@@ -90,9 +90,9 @@ export const schoolMethods = (school: SchoolId): PaymentMethod[] =>
  * Which methods can pay what (rules 4 and 10; the database checks it too): TotalPass and Wellhub
  * never pay the registration fee, and a single visit or trial class is paid by a pass or cash.
  */
-export function methodsFor(school: SchoolId, kind: 'monthly' | 'package' | 'trial' | 'visit' | 'fee'): string[] {
+export function methodsFor(school: SchoolId, kind: 'monthly' | 'package' | 'trial' | 'visit' | 'fee' | 'tickets'): string[] {
     const on = schoolMethods(school).filter(method => method.enabled).map(method => method.key);
-    if (kind === 'fee') return on.filter(key => !isPass(key));
+    if (kind === 'fee' || kind === 'tickets') return on.filter(key => !isPass(key));
     if (kind === 'trial' || kind === 'visit') return on.filter(key => isPass(key) || key === 'cash');
     return on;
 }

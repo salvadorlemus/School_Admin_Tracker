@@ -1,4 +1,5 @@
 import {createClassLive, editClassLive, live, liveProblem, setup} from '../live/actions';
+import {ticketProofConfirmed} from './tickets';
 import {LIVE} from '../live/state';
 import {currentSchool} from '../state/school';
 import {addDays, money, timeRange, weekdayOf, weekdayShort} from '../lib/format';
@@ -368,6 +369,7 @@ export function decideProof(id: string, state: 'confirmed' | 'rejected', reason:
     if (!proof) return;
     proof.state = state;
     if (reason) proof.reason = reason;
+    if (state === 'confirmed') ticketProofConfirmed(proof.covers);
     const role = BOARD_READERS.g.includes(proof.student) ? 'g' : BOARD_READERS.s.includes(proof.student) ? 's' : null;
     if (role) PERSONAL[role].unshift({
         id: `proof-${id}`, school: proof.school, date: TODAY, unread: true,

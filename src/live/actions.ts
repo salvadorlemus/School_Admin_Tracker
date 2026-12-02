@@ -1,4 +1,4 @@
-import {DEFAULT_ZONE, instant} from '../lib/zone';
+import {DEFAULT_ZONE, instant, localParts} from '../lib/zone';
 import {supabase} from '../lib/supabase';
 import {CLASSES, ENROLLMENTS, PRICES, SCHOOLS, SESSIONS, studentById, type PaymentMethod} from '../mock/data';
 import {currentSchool} from '../state/school';
@@ -375,6 +375,58 @@ export const setup = {
     pinShowcase: (id: string, body: string) => sendNow(() => supabase.rpc('pin_showcase', {showcase_id: id, body: body.trim() || null})),
     deleteShowcase: (id: string) => sendNow(() => supabase.rpc('delete_showcase', {showcase_id: id})),
     removeShowcaseSlot: (slot: string) => sendNow(() => supabase.rpc('remove_showcase_slot', {slot})),
+    setTicketPrices: (showcase: string, price: number, presale?: { price: number; until: string }) =>
+        sendNow(() => supabase.rpc('set_ticket_prices', {showcase_id: showcase, price, presale_price: presale?.price ?? null, presale_until: presale?.until ?? null})),
+    buyTickets: async (slot: string, student: string, quantity: number): Promise<{ id?: string; problem?: string }> => {
+        if (!LIVE.on) return {};
+        let id: string | undefined;
+        const problem = await sendNow(async () => {
+            const answer = await supabase.rpc('buy_tickets', {slot, student, quantity});
+            id = answer.data ? String(answer.data) : undefined;
+            return answer;
+        });
+        return problem ? {problem} : {id};
+    },
+    inviteDoor: (showcase: string, email: string, name: string) =>
+        sendNow(() => supabase.rpc('invite_door', {showcase, email: email.trim(), full_name: name.trim()})),
+    endDoor: (membership: string) => sendNow(() => supabase.rpc('end_door', {membership})),
+    cancelTicketOrder: (order: string) => sendNow(() => supabase.rpc('cancel_ticket_order', {order_id: order})),
+    sellTickets: async (slot: string, quantity: number, method: string, buyerName: string): Promise<{ id?: string; problem?: string }> => {
+        if (!LIVE.on) return {};
+        let id: string | undefined;
+        const problem = await sendNow(async () => {
+            const answer = await supabase.rpc('sell_tickets', {slot, quantity, method, buyer_name: buyerName.trim() || null});
+            id = answer.data ? String(answer.data) : undefined;
+            return answer;
+        });
+        return problem ? {problem} : {id};
+    },
+    /** At the door: answers what happened (the reload after it shows the ticket used). */
+    redeemTicket: async (slot: string, code: string) => {
+        let outcome: Record<string, unknown> = {};
+        const problem = await sendNow(async () => {
+            const answer = await supabase.rpc('redeem_ticket', {slot, code});
+            outcome = (answer.data ?? {}) as Record<string, unknown>;
+            return answer;
+        });
+        if (problem) return {problem};
+        return {
+            result: String(outcome.result) as 'ok' | 'used' | 'other_block' | 'unknown',
+            ticketId: outcome.ticket_id ? String(outcome.ticket_id) : undefined, orderId: outcome.order_id ? String(outcome.order_id) : undefined,
+            left: outcome.left === undefined ? undefined : Number(outcome.left),
+            usedAt: outcome.used_at ? (({date, time}) => `${date}T${time}`)(localParts(String(outcome.used_at), zoneOf(currentSchool()))) : undefined,
+            slotId: outcome.slot_id ? String(outcome.slot_id) : undefined,
+        };
+    },
+    redeemOrder: async (slot: string, order: string): Promise<number | { problem: string }> => {
+        let n = 0;
+        const problem = await sendNow(async () => {
+            const answer = await supabase.rpc('redeem_order', {slot, order_id: order});
+            n = Number(answer.data ?? 0);
+            return answer;
+        });
+        return problem ? {problem} : n;
+    },
     moveShowcasePerformer: (performer: string, toSlot: string, piece?: string, evaluators?: string[]) =>
         sendNow(() => supabase.rpc('move_showcase_performer', {performer, to_slot: toSlot, piece: piece ?? null, evaluator_ids: evaluators ?? null})),
     removeShowcaseStudent: (showcase: string, student: string) => sendNow(() => supabase.rpc('remove_showcase_student', {showcase_id: showcase, student})),

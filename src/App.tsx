@@ -21,6 +21,8 @@ import {Device} from './ui/Layers';
 import {NewShowcase, Showcases, ShowcaseScreen, SlotForm} from './screens/director/Showcases';
 import {ShowcaseView} from './screens/shared/ShowcaseView';
 import {Vacations} from './screens/director/Vacations';
+import {CodeSheets, DoorHome, DoorScreen} from './screens/director/ShowcaseTickets';
+import {BuyTickets} from './screens/shared/Tickets';
 import {
     DeleteLink, InviteCard, InviteChild, InviteDone, InviteFamily, InviteLanding, InviteTeacherCard,
     SchoolDisabled, SignIn, JoinWithLink, TermsReader,
@@ -108,6 +110,7 @@ const ROUTES: Route[] = [
         [`/${role}/account`, Account],
         [`/${role}/delete-sent`, DeleteSent],
         [`/${role}/showcase/:id`, ({id}) => <ShowcaseView id={id} role={role}/>],
+        [`/${role}/showcase/:id/buy`, ({id}) => <BuyTickets id={id} role={role}/>],
     ]),
 
     ['/g/profile', Profile],
@@ -166,6 +169,9 @@ const ROUTES: Route[] = [
     ['/d/showcases/new', NewShowcase],
     ['/d/showcases/:id', ({id}) => <ShowcaseScreen id={id}/>],
     ['/d/showcases/:id/slots/new', ({id}) => <SlotForm showcaseId={id}/>],
+    ['/d/showcases/:id/door', ({id}) => <DoorScreen id={id}/>],
+    ['/x/door', DoorHome],
+    ['/d/showcases/:id/codes', ({id}) => <CodeSheets id={id}/>],
     ['/d/showcases/:id/slots/:slot', ({id, slot}) => <SlotForm showcaseId={id} slotId={slot}/>],
 
     ['/a/schools', Schools],

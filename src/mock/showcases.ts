@@ -43,6 +43,11 @@ export interface Showcase {
     school: SchoolId;
     name: string;
     slots: ShowcaseSlot[];
+    /** One ticket price for the whole función (none: tickets aren't on sale yet). */
+    ticketPrice?: number;
+    /** A presale price, up to its last day. */
+    presalePrice?: number;
+    presaleUntil?: string;
 }
 
 const slot = (id: string, date: string, start: string, end: string, place: string, seats: number | undefined, theme: string,
@@ -56,7 +61,7 @@ const SALA = 'Sala Helios';
 
 export const SHOWCASES: Showcase[] = [
     {
-        id: 'sc-helios', school: 'helios', name: 'Función de fin de año',
+        id: 'sc-helios', school: 'helios', name: 'Función de fin de año', ticketPrice: 250, presalePrice: 200, presaleUntil: '2026-12-05',
         slots: [
             slot('hs-1', '2026-12-11', '16:00', '17:15', FORO, 120, 'Agua: vestuario azul, música del mar', [['h-andrea', 'Telas'], ['h-valeria', 'Aro'], ['h-ximena', 'Telas']]),
             slot('hs-2', '2026-12-11', '17:30', '18:45', FORO, 120, 'Aire: telas blancas y vuelo', [['h-fernanda', 'Trapecio'], ['h-itzel', 'Telas'], ['h-carla', 'Aro', ['dafne']]]),
@@ -69,7 +74,7 @@ export const SHOWCASES: Showcase[] = [
         ],
     },
     {
-        id: 'sc-colibri', school: 'colibri', name: 'Función de invierno',
+        id: 'sc-colibri', school: 'colibri', name: 'Función de invierno', ticketPrice: 150, presalePrice: 120, presaleUntil: '2026-12-08',
         // Colibrí's sample has no attendance history: its performers' evaluators were picked.
         slots: [
             slot('cs-1', '2026-12-12', '12:00', '13:30', 'Sala aérea 1', 80, 'Infantil: cuentos de invierno', [['mateo', 'Aro', ['lucia']], ['valentina', 'Telas', ['lucia']], ['emilio', 'Telas', ['mariana']]]),

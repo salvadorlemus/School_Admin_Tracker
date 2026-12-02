@@ -1,4 +1,6 @@
 import {supabase} from '../../lib/supabase';
+import {orderProof, orderSlot, ordersOf, orderTotal, ticketsLabel} from '../../mock/tickets';
+import {BOARD_READERS} from '../../mock/data';
 import {NextPerformance} from '../shared/ShowcaseView';
 import {saveCardEdit, saveOwnDetails} from '../../live/cards';
 import {LIVE} from '../../live/state';
@@ -263,7 +265,7 @@ export function CheckInResult() {
 
 // ---- Payments ----
 
-type PayKind = 'monthly' | 'package' | 'trial' | 'visit' | 'fee';
+type PayKind = 'monthly' | 'package' | 'trial' | 'visit' | 'fee' | 'tickets';
 
 export interface Plan {
     key: string;
@@ -279,15 +281,38 @@ export interface Plan {
     owed?: boolean;
     proofs: (proof: Proof) => boolean;
     /** The live app: what a screenshot for it covers. */
-    ref?: { student: string; enrollmentId?: string; packageId?: string; month?: string; feeId?: string; sessionId?: string };
+    ref?: { student: string; enrollmentId?: string; packageId?: string; month?: string; feeId?: string; sessionId?: string; ticketOrderId?: string };
 }
 
 /**
  * What a student (or guardian) pays for: monthly plans, packages, trial classes and per-visit
- * sessions, and the registration fee while it's owed. Each one is a card on Payments and a choice on
- * Upload.
+ * sessions, the registration fee while it's owed, and ticket purchases still to pay. Each one is a
+ * card on Payments and a choice on Upload.
  */
 export function plansFor(guardian: boolean): Plan[] {
+    return [...basePlans(guardian), ...ticketPlans(guardian)];
+}
+
+/** Ticket purchases still to pay (pending): each one paid with a screenshot, like any other payment. */
+function ticketPlans(guardian: boolean): Plan[] {
+    return ordersOf(BOARD_READERS[guardian ? 'g' : 's'] ?? []).filter(order => order.state === 'pending').map(order => {
+        const slot = orderSlot(order);
+        const who = guardian && order.student ? `${studentById(order.student).name.split(' ')[0]} · ` : '';
+        return {
+            key: `t:${order.id}`,
+            kind: 'tickets',
+            title: `${who}${t('tickets.covers', ticketsLabel(order))}`,
+            school: order.school,
+            amount: orderTotal(order),
+            due: slot ? t('tickets.payBefore', {when: dayMonth(slot.date)}) : '',
+            state: orderProof(order)?.state,
+            proofs: proof => proof.covers === `tickets:${order.id}`,
+            ref: {student: order.student ?? '', ticketOrderId: order.id},
+        };
+    });
+}
+
+function basePlans(guardian: boolean): Plan[] {
     if (LIVE.on) return livePlans(guardian);
     if (guardian) {
         return [

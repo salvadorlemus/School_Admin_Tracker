@@ -185,6 +185,8 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
 - **Student**: an adult student has their own login. Sees the classes they're linked to, checks in by
   scanning the teacher's QR, uploads their payment screenshots, fills in and edits their card, and
   gets their notifications. A minor student has no login.
+- **Door** (`door`): an outside person a director invites to keep one función's door: checks and
+  sells its tickets until the función is over, and sees nothing else of the school (rule 26).
 - **Guardian**: registered with one or more minor students; is obliged to do every step for them
   (filling in the card, accepting the terms, checking in with their own phone, uploading
   screenshots), and receives their notifications and emails.
@@ -401,13 +403,31 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    itself: one important post, at the top of the board, showing its days as they are now, until its
    last bloque's day is over (it follows the slots when they change); a director can add text to it,
    which posts it again and replaces the earlier post. A student deleted from the school (rule 20)
-   leaves its line-ups. Still to come, in this order: tickets (sales recorded, never processed; a
-   presale price until the slot's day; seats only warn; a QR and a short printed code per ticket; a
-   door role whose access ends by itself), evaluating performances (per student, by criteria the
+   leaves its line-ups. Still to come, in this order: evaluating performances (per student, by criteria the
    school sets, anonymous to the school; open feedback the director can read and hide), and
    students evaluating teachers (open for a week after the función to students who came to at
    least 80% of their classes in a month; the results show to the teacher and the directors as soon
    as it closes, and are deleted a week later).
+
+26. **Tickets**: one price per función, and optionally a presale price up to a day the director
+   sets (included; the school's date decides). Each ticket is one person in one bloque, with its own
+   six-character code (no I, O, 0 or 1) and a QR of it (`LYRA-T:CODE`); a purchase of four makes four,
+   so whoever arrives shows their own, and a screenshot of a ticket is enough. Sales are recorded,
+   never processed: a student (or guardian, under a child) buys in the app, after a confirmation that
+   says exactly what is paid and that there are no refunds, and the purchase waits for its payment
+   screenshot (`payment_proof` covering `tickets`, the usual review); confirming it issues the tickets
+   and tells the buyer (emailed). An unpaid purchase can be dropped; nothing is refunded. A director
+   records sales at reception, paid there, issued at once. Seats only warn ("almost full", "full:
+   standing"). At the door each code is used once (scanned or typed): it answers go in, already used
+   (and when), another bloque, or unknown, and lets the rest of a purchase in at once. The director
+   prints one code sheet per bloque, sorted by code, to tick by hand if the signal drops. A purchase
+   and its tickets are the buyer's and the directors' to read. Ticket money never counts toward
+   teacher pay. **The door**: a director invites an outside person by email for one función
+   (`invite_door`); their membership (role `door`, with the función and `access_until`) ends by itself
+   when the función's last bloque's day is over, or earlier when a director removes it. It never
+   counts as a member's anywhere else (`is_member` leaves it out): they read only that función's
+   bloques and tickets (codes, used or not; no names, no purchases), check tickets, and sell at the
+   door (`ticket_order.channel = door`), where the buyers go in with the sale.
 
 Enforce these where the data lives (database constraints, RLS, triggers that stamp who and when),
 not only in the screens, so a tampered client can't skip them.
@@ -634,10 +654,21 @@ keeps to the sessions they give, each opening its Session.
   in it gets another solo; each row says who evaluates them, and a new student's evaluators are
   picked there. **Save changes** turns on only once something changed. A saved solo's student can
   also leave the bloque (after asking, with the bloque's save) or the whole función (at once). Students,
-  guardians and teachers open a función from its post on the board (`/{role}/showcase/:id`): its
+  guardians and teachers open a función from its post on the board (`/{role}/showcase/:id`), which
+  shows the ticket price too: its
   programme, each bloque with its theme, and their part in it (a student or guardian sees the
   bloques, no other names, theirs marked, with when they perform; a teacher sees each line-up with
   their own students counted).
+  A función's screen also has its **Tickets** (rule 26): the price and presale (a popup, confirmed
+  before saving), each bloque's sales against its seats, **Sell at reception** (a popup: bloque, how
+  many, how they paid, a name; confirmed with the total), **Door** (`/d/showcases/:id/door`: the
+  bloque being let in, scan or type a code, the answer in large type, its count) and **Code sheets**
+  (`/d/showcases/:id/codes`, printable, one page per bloque), and **Who's at the door** (invite by
+  name and email, after a confirmation; remove access). The door signs in to `/x/door`: the función's
+  door screen with no menu, **Sell at the door** and **Sign out**; once its access ends, a thank-you. A student's or guardian's función shows
+  the price, **Buy tickets** (`/{role}/showcase/:id/buy`: the bloque, how many, under which child;
+  then Upload in its place) and their purchases: to pay (send the screenshot, or cancel), in review,
+  or their tickets, each with its QR and code; a purchase to pay is also on Payments.
 - **Vacations** (from More's special events, beside Funciones): the month to pick the days the school
   closes (or **Whole week**), the days already marked, and a footer button that says how many days
   it marks or removes; confirming says the classes affected show as cancelled for vacation to

@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import {TicketsPanel} from './ShowcaseTickets';
 import {t} from '../../lib/texts';
 import {dayLong, dayShort, listOf, personName, shortName, timeRange} from '../../lib/format';
 import {useEntryState, useRouter} from '../../lib/router';
@@ -290,6 +291,7 @@ export function ShowcaseScreen({id}: { id: string }) {
                     </div>
                 </section>
             ))}
+            {showcase.slots.length > 0 && <TicketsPanel showcase={showcase}/>}
             {/* Its name, in a popup: one field doesn't need a screen. */}
             <Sheet open={rename.open} onClose={rename.close} title={t('showcase.editDetails')}
                    footer={<>

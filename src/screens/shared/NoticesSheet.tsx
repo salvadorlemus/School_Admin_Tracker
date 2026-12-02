@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {priceLine} from './Tickets';
 import {t} from '../../lib/texts';
 import {dayMonth, listOf, shortName} from '../../lib/format';
 import {useRouter} from '../../lib/router';
@@ -142,6 +143,7 @@ export function BoardPost({notice, showSchool, mine}: { notice: Notice; showScho
             {item && <span
                 className="small muted">{[teacherName(item.teacher), classSlots(item)].filter(Boolean).join(' · ')}</span>}
             {showcase && <span className="small">{showcaseWhen(showcase)}</span>}
+            {showcase && priceLine(showcase) && <span className="small strong">{priceLine(showcase)}</span>}
             <p className="small">{notice.text ? t(notice.text, noticeVars(notice.vars)) : notice.body}</p>
             {showcase && (
                 <button type="button" className="btn btn-secondary btn-sm self-start"

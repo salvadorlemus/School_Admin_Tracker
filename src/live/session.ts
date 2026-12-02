@@ -11,7 +11,7 @@ import {loadLive} from './load';
  * memberships decide where they land (rule: students and guardians never choose a school).
  */
 
-export const ROLES = {director: false, teacher: false, student: false, guardian: false};
+export const ROLES = {director: false, teacher: false, student: false, guardian: false, door: false};
 /** A student's or guardian's registration still to finish (card and terms). */
 export const PENDING: { registration: boolean; terms: NewTerms | null; disabled: string[] } = {registration: false, terms: null, disabled: []};
 
@@ -150,6 +150,8 @@ export function homePath(): string {
     if (ROLES.teacher) return '/t/schedule';
     if (ROLES.guardian) return '/g/home';
     if (ROLES.student) return '/s/home';
+    // An outside person keeping a función's door: only the door.
+    if (ROLES.door) return '/x/door';
     if (LIVE.admin && !onAppHost()) return '/a/schools';
     return '/';
 }
