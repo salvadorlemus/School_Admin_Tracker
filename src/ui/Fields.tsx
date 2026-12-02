@@ -402,7 +402,7 @@ function fewChips(chips: ReactNode): ReactNode {
     return <>{items.slice(0, 2)}<Chip tone="outline" aria-label={t('chip.moreN', {n: items.length - 2})}>+{items.length - 2}</Chip></>;
 }
 
-export function ListRow({title, sub, left, right, chips, onClick, fixed, oneLineTitle}: {
+export function ListRow({title, sub, left, right, chips, onClick, fixed, oneLineTitle, current}: {
     title: ReactNode;
     sub?: ReactNode;
     left?: ReactNode;
@@ -411,6 +411,8 @@ export function ListRow({title, sub, left, right, chips, onClick, fixed, oneLine
     onClick?: () => void;
     fixed?: boolean;
     oneLineTitle?: boolean;
+    /** The row whose detail shows beside the list (a desktop list with its file beside it). */
+    current?: boolean;
 }) {
     const inner = (
         <>
@@ -428,7 +430,7 @@ export function ListRow({title, sub, left, right, chips, onClick, fixed, oneLine
     return (
         <li>
             {onClick
-                ? <button type="button" className={css} onClick={onClick}>{inner}</button>
+                ? <button type="button" className={css} aria-current={current || undefined} onClick={onClick}>{inner}</button>
                 : <div className={css}>{inner}</div>}
         </li>
     );

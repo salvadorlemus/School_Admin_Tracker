@@ -51,7 +51,7 @@ import {
 } from './screens/director/DirectorMain';
 import {
     DeleteStudent,
-    DirectorStudent,
+    StudentRoute,
     DirectorStudents,
     Export,
     More,
@@ -60,7 +60,7 @@ import {
     Register,
     RegisterSent,
     Rooms, RoomScreen,
-    TeacherDetail,
+    TeacherRoute,
     Teachers,
     Terms,
 } from './screens/director/DirectorPeople';
@@ -137,7 +137,7 @@ const ROUTES: Route[] = [
     ['/d/payments', DirectorPayments],
     ['/d/payments/review/:id', ({id}) => <Review id={id}/>],
     ['/d/students', DirectorStudents],
-    ['/d/students/:id', ({id}) => <DirectorStudent id={id}/>],
+    ['/d/students/:id', ({id}) => <StudentRoute id={id}/>],
     ['/d/students/:id/delete', ({id}) => <DeleteStudent id={id}/>],
     ['/d/register', Register],
     ['/d/register/sent', RegisterSent],
@@ -145,7 +145,7 @@ const ROUTES: Route[] = [
     ['/d/rooms', Rooms],
     ['/d/rooms/:id', ({id}) => <RoomScreen id={id}/>],
     ['/d/teachers', Teachers],
-    ['/d/teachers/:id', ({id}) => <TeacherDetail id={id}/>],
+    ['/d/teachers/:id', ({id}) => <TeacherRoute id={id}/>],
     ['/d/teachers/:id/reassign', ({id}) => <Reassign id={id}/>],
     ['/d/teachers/:id/pay', ({id}) => <TeacherPayScreen id={id}/>],
     ['/d/teachers/:id/pay/record', ({id}) => <TeacherPaymentForm id={id}/>],
