@@ -1,4 +1,4 @@
-import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode} from 'react';
 
 /**
  * A small hash router. Every screen and popup is its own browser history entry, so the phone's
@@ -79,7 +79,13 @@ export function RouterProvider({children}: { children: ReactNode }) {
                 window.history.replaceState(next, '', `#${url}`);
                 setEntry(next);
             } else if (isEntry(event.state)) setEntry(event.state);
-            else setEntry({key: newKey(), index: 0, url: urlFromHash()});
+            else {
+                // A hash typed by hand: give its entry a key of its own and keep it there, so coming back
+                // to it (from a popup opened on it) finds the same entry, its scroll and its form.
+                const next: Entry = {key: newKey(), index: 0, url: urlFromHash()};
+                window.history.replaceState(next, '', `#${next.url}`);
+                setEntry(next);
+            }
         };
         window.addEventListener('popstate', onPop);
         return () => window.removeEventListener('popstate', onPop);
@@ -195,4 +201,38 @@ export function rememberScroll(key: string, path: string, top: number): void {
 
 export function recallScroll(key: string, path: string, isTab: boolean): number {
     return byEntry.get(key) ?? (isTab ? byPath.get(path) ?? 0 : 0);
+}
+
+// ---- Form memory ----
+
+/** What a form holds, per history entry: the live app redraws every screen after each change. */
+const formByEntry = new Map<string, unknown>();
+const formListeners = new Map<string, Set<() => void>>();
+/** Each path's screen entry: a popup opened on it (`?sheet=`) is another entry, and shares its form. */
+const screenKeyByPath = new Map<string, string>();
+
+/**
+ * A form's state that survives its screen being drawn again on the same history entry (the live app
+ * reloads, and redraws, after every change, refused ones too), so a refused save never loses what was
+ * typed, and an answer that arrives after the redraw (the refusal's message) still reaches the form.
+ * Opening the screen anew (another entry) starts from `initial`.
+ */
+export function useEntryState<T>(name: string, initial: T | (() => T)): [T, (value: T | ((old: T) => T)) => void] {
+    const {key, path, query} = useRouter();
+    if (!query.has('sheet')) screenKeyByPath.set(path, key);
+    const id = `${screenKeyByPath.get(path) ?? key}:${name}`;
+    if (!formByEntry.has(id)) formByEntry.set(id, typeof initial === 'function' ? (initial as () => T)() : initial);
+    const subscribe = useCallback((listener: () => void) => {
+        const listeners = formListeners.get(id) ?? new Set();
+        listeners.add(listener);
+        formListeners.set(id, listeners);
+        return () => listeners.delete(listener);
+    }, [id]);
+    const value = useSyncExternalStore(subscribe, () => formByEntry.get(id) as T);
+    const set = useCallback((next: T | ((old: T) => T)) => {
+        const old = formByEntry.get(id) as T;
+        formByEntry.set(id, typeof next === 'function' ? (next as (old: T) => T)(old) : next);
+        formListeners.get(id)?.forEach(listener => listener());
+    }, [id]);
+    return [value, set];
 }

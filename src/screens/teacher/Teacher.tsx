@@ -1,4 +1,6 @@
 import {saveStaffCard} from '../../live/cards';
+import {showcasesOn} from '../../mock/showcases';
+import {ShowcaseDayCards} from '../shared/ShowcaseView';
 import {LIVE} from '../../live/state';
 import {LiveQr} from './LiveQr';
 import {monthRange, pickedMonth, shiftMonth} from '../../lib/months';
@@ -101,9 +103,10 @@ export function Schedule() {
                     const mine = sessions.filter(session => session.date === date);
                     const out = date.slice(5, 7) !== month.slice(5, 7);
                     const vacation = isVacationDate(school, date);
+                    const showcase = showcasesOn(date).length > 0;
                     return (
                         <button key={date} type="button" data-out={out} data-today={date === TODAY}
-                                disabled={mine.length === 0 && !vacation}
+                                disabled={mine.length === 0 && !vacation && !showcase}
                                 aria-label={`${dayLong(date)}: ${t('cal.nSessions', {n: mine.length})}${vacation ? `, ${t('legend.vacation')}` : ''}`}
                                 onClick={() => date === TODAY
                                     ? todayList.current?.scrollIntoView({behavior: 'smooth', block: 'start'})
@@ -111,6 +114,7 @@ export function Schedule() {
                             {Number(date.slice(8))}
                             <span className="dots">
                                 {vacation && <i data-kind="vacation"/>}
+                                {showcase && <i data-kind="showcase"/>}
                                 {mine.slice(0, 4).map(session => (
                                     <i key={session.id}
                                        data-kind={session.status === 'cancelled' ? 'cancelled' : session.substitute ? 'substitute' : 'class'}/>
@@ -120,19 +124,21 @@ export function Schedule() {
                     );
                 })}
             </div>
-            <DotLegend/>
+            <DotLegend showcase/>
             </section>
             <section className="column">
             {isVacationDate(school, TODAY) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
             <p className="hint">{t('schedule.hint')}</p>
             <h2 ref={todayList} className="section-title">{t('schedule.today')}</h2>
-            {today.length === 0 && <Empty>{t('schedule.empty')}</Empty>}
+            <ShowcaseDayCards date={TODAY} role="t"/>
+            {today.length === 0 && showcasesOn(TODAY).length === 0 && <Empty>{t('schedule.empty')}</Empty>}
             {today.map(session => <SessionCard key={session.id} session={session} onClick={open(session)}
                                                extra={extra(session)}/>)}
             </section>
             </div>
             <Sheet open={day.open} onClose={day.close} title={day.item ? dayLong(day.item) : ''}>
                 {day.item && isVacationDate(school, day.item) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
+                {day.item && <ShowcaseDayCards date={day.item} role="t"/>}
                 {onDay.map(session => <SessionCard key={session.id} session={session} onClick={open(session)}
                                                    extra={extra(session)}/>)}
             </Sheet>
@@ -444,7 +450,7 @@ export function Students() {
                         )}
                     </section>
                 ))}
-                {shown.length === 0 && <Empty>{t('students.none')}</Empty>}
+                {shown.length === 0 && <Empty>{t(classes.length === 0 ? 'students.noClasses' : query.trim() ? 'students.none' : 'students.noStudents')}</Empty>}
             </div>
         </Screen>
     );

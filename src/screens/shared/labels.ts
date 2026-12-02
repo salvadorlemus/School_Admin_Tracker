@@ -1,6 +1,7 @@
 import {t, type TextKey} from '../../lib/texts';
 import {dayMonth, dayMonthYear, dayShort, listOf, monthInSentence, time} from '../../lib/format';
 import {isKnownMethod, packageLabel, PRICES, RELATIONS, schoolMethods, TODAY, type Notice, type Price, type SchoolId, type Student} from '../../mock/data';
+import {slotDays, type Showcase} from '../../mock/showcases';
 
 /**
  * What the app writes about the data, in the reader's language. The data keeps names (classes,
@@ -69,4 +70,10 @@ export function noticeTitle(notice: Notice): string {
     const price = notice.priceId ? PRICES.find(item => item.id === notice.priceId) : undefined;
     const title = price ? priceLabel(price) : notice.title;
     return notice.at ? `${title} · ${dateText(notice.at)}` : title;
+}
+
+/** A presentation's days and how many slots: "Vie 11 dic y Sáb 12 dic · 8 funciones". */
+export function showcaseWhen(showcase: Showcase): string {
+    const days = slotDays(showcase).map(day => dayShort(day.date));
+    return days.length ? `${listOf(days)} · ${t('showcase.slotsCount', {n: showcase.slots.length})}` : t('showcase.noSlots');
 }

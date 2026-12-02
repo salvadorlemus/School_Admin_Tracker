@@ -348,7 +348,6 @@ export function InsightScreen({id}: { id: string }) {
                                  onClick={() => router.navigate(`/d/students/${row.student}`)}/>
                     ))}
                 </ul>}
-                <p className="hint">{t('ins.lateHow')}</p>
             </>
         );
     } else {

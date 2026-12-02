@@ -43,13 +43,14 @@ export function UnpaidChip() {
 
 /** What a session card shows inside, for carousels (which draw their own card) and plain cards. */
 /** The calendar dots' meaning, drawn with the same dots. */
-export function DotLegend() {
+export function DotLegend({showcase}: { showcase?: boolean }) {
     return (
         <p className="legend small muted">
             <span><i data-kind="class"/>{t('legend.class')}</span>
             <span><i data-kind="substitute"/>{t('legend.substitute')}</span>
             <span><i data-kind="cancelled"/>{t('legend.cancelled')}</span>
             <span><i data-kind="vacation"/>{t('legend.vacation')}</span>
+            {showcase && <span><i data-kind="showcase"/>{t('legend.showcase')}</span>}
         </p>
     );
 }

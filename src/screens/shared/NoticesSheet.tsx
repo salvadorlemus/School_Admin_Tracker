@@ -8,7 +8,9 @@ import {Icon} from '../../ui/Icon';
 import {MenuText} from '../../ui/Fields';
 import type {Role} from '../../ui/Screen';
 import {useCurrentSchool} from '../../state/school';
-import {noticeTitle, noticeVars} from './labels';
+import {noticeTitle, noticeVars, showcaseWhen} from './labels';
+import {showcaseById} from '../../mock/showcases';
+import {roleOf} from '../../ui/Screen';
 import {classSlots, SchoolLogo} from './pieces';
 import {payReminders} from '../../mock/pay';
 import {Chip} from '../../ui/Display';
@@ -108,7 +110,8 @@ export function NoticesSheet({role, open, onClose, keepNav}: {
  * with the same name can't be mistaken for each other; `mine` marks it as the reader's class.
  */
 export function BoardPost({notice, showSchool, mine}: { notice: Notice; showSchool?: boolean; mine?: string }) {
-    const css = notice.kind === 'price' ? 'card card-important'
+    const router = useRouter();
+    const css = notice.kind === 'price' || notice.kind === 'showcase' ? 'card card-important'
         : notice.kind === 'substitute' ? 'card card-substitute'
             : notice.kind === 'vacation' || notice.kind === 'vacation_removed' ? 'card card-vacation' : 'card';
     const chip = {
@@ -120,10 +123,14 @@ export function BoardPost({notice, showSchool, mine}: { notice: Notice; showScho
         teacher: <Chip>{t('notices.teacherChange')}</Chip>,
         vacation: <Chip tone="vacation">{t('chip.vacation')}</Chip>,
         vacation_removed: <Chip tone="vacation">{t('chip.vacationRemoved')}</Chip>,
+        showcase: <Chip tone="important"><Icon name="star" size={12}/>{t('showcase.chip')}</Chip>,
         note: <Chip tone="outline">{t('notices.noteBy', {name: notice.author ? shortName(notice.author) : SCHOOLS[notice.school ?? 'colibri']?.short ?? ''})}</Chip>,
     }[notice.kind];
     const item = notice.classId ? classById(notice.classId) : undefined;
-    const everyone = !item && (notice.kind === 'note' || notice.kind === 'vacation' || notice.kind === 'vacation_removed');
+    const everyone = !item && (notice.kind === 'note' || notice.kind === 'vacation' || notice.kind === 'vacation_removed' || notice.kind === 'showcase');
+    // A pinned presentation: its days and slots as they are now, the director's text, and the way to its slots.
+    const showcase = notice.kind === 'showcase' ? showcaseById(notice.vars?.showcaseId ?? '') : undefined;
+    const role = roleOf(router.path);
     return (
         <article className={css}>
             <div className="row">
@@ -134,7 +141,14 @@ export function BoardPost({notice, showSchool, mine}: { notice: Notice; showScho
             <span className="strong">{noticeTitle(notice)}</span>
             {item && <span
                 className="small muted">{[teacherName(item.teacher), classSlots(item)].filter(Boolean).join(' · ')}</span>}
+            {showcase && <span className="small">{showcaseWhen(showcase)}</span>}
             <p className="small">{notice.text ? t(notice.text, noticeVars(notice.vars)) : notice.body}</p>
+            {showcase && (
+                <button type="button" className="btn btn-secondary btn-sm self-start"
+                        onClick={() => router.navigate(role === 'd' ? `/d/showcases/${showcase.id}` : `/${role}/showcase/${showcase.id}`)}>
+                    {t('showcase.see')}
+                </button>
+            )}
             <span className="wrap">
                 {mine && <Chip tone="confirmed">{mine}</Chip>}
                 {everyone && <Chip>{t('post.everyone')}</Chip>}

@@ -10,6 +10,7 @@ import {LIVE, LIVE_STUDENTS, liveChanged, LIVE_FEES} from './state';
 import type {TextKey} from '../lib/texts';
 import {supabase} from '../lib/supabase';
 import {DIRECTOR_BILLING} from '../mock/admin';
+import {SHOWCASES, type Showcase} from '../mock/showcases';
 
 /**
  * Loads what the signed-in person may see (the database's policies decide) into the shapes the
@@ -31,13 +32,15 @@ const replace = <T, >(list: T[], items: T[]) => list.splice(0, list.length, ...i
 export async function loadLive(): Promise<void> {
     const me = LIVE.person;
     const [schools, memberships, persons, rooms, classes, schedules, offers, offerClasses, prices, enrollments, packages, cards, contacts, links,
-        fees, terms, acceptances, proofs, announcements, vacations, notifications, rules, tiers, rates, payments, staffContacts, staffCards, family, familyKids, paymentMethods] = await Promise.all([
+        fees, terms, acceptances, proofs, announcements, vacations, notifications, rules, tiers, rates, payments, staffContacts, staffCards, family, familyKids, paymentMethods,
+        showcases, showcaseSlots, performers, evaluators] = await Promise.all([
         rows('school'), rows('membership'), rows('person', 'id, full_name, phone'), rows('room'), rows('class'), rows('schedule'),
         rows('package_offer'), rows('package_offer_class'), rows('price'), rows('enrollment'), rows('student_package'), rows('student_card'),
         rows('emergency_contact'), rows('guardian_link'), rows('registration_fee'), rows('terms'), rows('terms_acceptance'),
         rows('payment_proof'), rows('announcement'), rows('school_vacation'), rows('notification', '*', q => q.order('created_at', {ascending: false}).limit(100)),
         rows('teacher_pay_rule'), rows('teacher_pay_tier'), rows('teacher_pay_rate'), rows('teacher_payment'), rows('staff_emergency_contact'), rows('staff_card'),
         rows('family_person'), rows('family_person_child'), rows('school_payment_method', '*', q => q.order('sort_order', {ascending: true})),
+        rows('showcase'), rows('showcase_slot'), rows('showcase_performer', '*', q => q.order('position', {ascending: true})), rows('showcase_evaluator'),
     ]);
     const since = new Date(Date.now() - 70 * 86400000).toISOString();
     const until = new Date(Date.now() + 75 * 86400000).toISOString();
@@ -369,7 +372,7 @@ export async function loadLive(): Promise<void> {
         const body = str(a.body);
         const rawKind = str(a.kind);
         const kind = kindMap[rawKind] ?? (rawKind === 'vacation' ? 'vacation'
-            : rawKind === 'vacation_removed' ? 'vacation_removed' : 'note');
+            : rawKind === 'vacation_removed' ? 'vacation_removed' : rawKind === 'showcase' ? 'showcase' : 'note');
         const textOf: Partial<Record<string, TextKey>> = {
             cancelled: 'notice.cancelledOnly',
             substitute: 'notice.substitute',
@@ -389,23 +392,46 @@ export async function loadLive(): Promise<void> {
             kind,
             classId: a.class_id ? str(a.class_id) : undefined,
             priceId: a.kind === 'price' ? (vars.offer_id ? str(vars.offer_id) : undefined) : undefined,
-            title: a.class_id ? classNameOf.get(str(a.class_id)) ?? '' : shortTitle(body),
+            title: a.class_id ? classNameOf.get(str(a.class_id)) ?? ''
+                : rawKind === 'showcase' ? str(showcases.find(item => item.id === a.showcase_id)?.name) : shortTitle(body),
             at: startAt ? `${startAt.date} ${startAt.time}` : undefined,
             keep: !a.visible_until,
             text: textOf[str(a.kind)],
-            body: a.kind === 'note' ? body : undefined,
+            body: a.kind === 'note' || rawKind === 'showcase' ? body || undefined : undefined,
             vars: (a.kind === 'price' ? {
                     from: money(num(vars.from)),
                     to: money(num(vars.to)),
                     when: str(vars.starts_on)
                 }
                 : str(a.kind) === 'vacation' || str(a.kind) === 'vacation_removed' ? {dates: Array.isArray(vars.dates) ? vars.dates.map(String).join(',') : ''}
+                    : rawKind === 'showcase' ? {showcaseId: str(a.showcase_id), until: str(a.visible_until)}
                     : {name: who, when: str(vars.last_day ?? (startAt ? `${startAt.date} ${startAt.time}` : '')), room: ''}) as Record<string, string>,
             author: a.created_by ? nameOf.get(str(a.created_by)) : undefined,
             unread: false,
         };
     }).sort((a, b) => b.date.localeCompare(a.date)));
     replace(VACATION_DAYS, vacations.map(vacation => ({school: str(vacation.school_id), date: str(vacation.vacation_date)})));
+
+    // ---- Funciones: each bloque in its school's time; solos as far as this person may see them (staff all, a student their own) ----
+    replace<Showcase>(SHOWCASES, showcases.map(item => {
+        const school = str(item.school_id);
+        return {
+            id: str(item.id), school, name: str(item.name),
+            slots: showcaseSlots.filter(row => row.showcase_id === item.id).map(row => {
+                const start = local(str(row.starts_at), zoneOf.get(school) ?? zone);
+                const end = local(str(row.ends_at), zoneOf.get(school) ?? zone);
+                return {
+                    id: str(row.id), date: start.date, start: start.time, end: end.time, place: str(row.place),
+                    seats: row.seats == null ? undefined : num(row.seats), theme: row.theme ? str(row.theme) : undefined,
+                    performers: performers.filter(p => p.slot_id === row.id)
+                        .map(p => ({
+                            id: str(p.id), student: str(p.student_id), piece: p.piece ? str(p.piece) : undefined,
+                            evaluators: evaluators.filter(e => e.performer_id === p.id).map(e => str(e.teacher_id)),
+                        })),
+                };
+            }),
+        };
+    }));
 
     const personal: Personal[] = [];
     for (const n of notifications) {
@@ -420,9 +446,12 @@ export async function loadLive(): Promise<void> {
             pay_rule: 'personal.payRule',
             teacher_paid: 'personal.teacherPaid',
             teacher_payday: 'personal.teacherPayday',
+            showcase_performer: 'personal.showcasePerformer',
         };
         const text = keyOf[str(n.kind)];
         if (!text) continue;
+        // A presentation slot's start, in its school's time.
+        const slotAt = vars.starts_at ? local(str(vars.starts_at), zoneOf.get(str(n.school_id)) ?? zone) : null;
         personal.push({
             id: str(n.id), school: str(n.school_id), date: str(n.created_at).slice(0, 10), unread: !n.read_at, text,
             vars: {
@@ -430,7 +459,7 @@ export async function loadLive(): Promise<void> {
                 what: str(vars.covers ?? ''),
                 count: `${str(vars.used)} / ${str(vars.allowed)}`,
                 amount: money(num(vars.amount)),
-                when: str(vars.payday ?? ''),
+                when: slotAt ? `${slotAt.date} ${slotAt.time}` : str(vars.payday ?? ''),
                 line: '',
                 n: '1',
                 month: str(vars.month ?? '')
