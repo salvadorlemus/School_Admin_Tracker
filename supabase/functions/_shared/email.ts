@@ -27,7 +27,8 @@ const ROLES: Record<string, string> = {
     director: 'dirección',
     teacher: 'maestra o maestro',
     student: 'alumna o alumno',
-    guardian: 'tutora o tutor'
+    guardian: 'tutora o tutor',
+    door: 'encargada o encargado de la entrada de una función'
 };
 
 function page(title: string, body: string, button?: { label: string; url: string }): string {

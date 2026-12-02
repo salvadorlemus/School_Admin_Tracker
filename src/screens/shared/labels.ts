@@ -2,6 +2,7 @@ import {t, type TextKey} from '../../lib/texts';
 import {dayMonth, dayMonthYear, dayShort, listOf, monthInSentence, time} from '../../lib/format';
 import {isKnownMethod, packageLabel, PRICES, RELATIONS, schoolMethods, TODAY, type Notice, type Price, type SchoolId, type Student} from '../../mock/data';
 import {slotDays, type Showcase} from '../../mock/showcases';
+import {orderById, ticketsLabel} from '../../mock/tickets';
 
 /**
  * What the app writes about the data, in the reader's language. The data keeps names (classes,
@@ -49,6 +50,10 @@ export function dateText(value: string): string {
 
 /** What a payment screenshot covers: "Aéreo infantil · noviembre", "3 a week package · November", a session's date. */
 export function coversText(covers: string): string {
+    if (covers.startsWith('tickets:')) {
+        const order = orderById(covers.slice('tickets:'.length));
+        return order ? t('tickets.covers', ticketsLabel(order)) : t('tickets.title');
+    }
     const [what, period] = covers.split(' · ');
     const pack = PRICES.find(price => price.kind === 'package' && price.id === what);
     const name = pack ? priceLabel(pack) : what;

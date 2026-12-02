@@ -1749,3 +1749,24 @@ button.list-row[aria-current="true"] { background: var(--color-accent-soft); }
 
 /* The check-in code under the QR, to type it when the camera can't read the QR. */
 .qr-code-text { font-size: var(--fs-2xl); font-weight: 700; letter-spacing: 0.12em; color: var(--qr-ink); margin: 0; }
+
+/* ---------- Tickets ---------- */
+
+/* A ticket: its QR first, then its code in large letters, then the función and bloque. */
+.ticket { align-items: center; text-align: center; gap: var(--space-4); }
+.ticket .qr-code { background: #fff; padding: var(--space-6); border-radius: var(--radius-md); }
+.ticket-code { font-size: var(--fs-xl); font-weight: 700; letter-spacing: 0.15em; }
+.ticket-used { opacity: 0.6; }
+/* How many tickets: minus, the number, plus. */
+.stepper { display: flex; align-items: center; gap: var(--space-12); }
+.stepper .big { min-width: 2ch; text-align: center; }
+/* The printed code sheets: one bloque per page. */
+.code-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.code-table th, .code-table td { text-align: left; padding: var(--space-6) var(--space-8); border-bottom: 1px solid var(--color-line); }
+.code-table th { font-weight: 600; color: var(--color-muted); }
+@media print {
+    .topbar, .footer, .nav, .no-print { display: none !important; }
+    html, body, .device, .screen, .scroll { overflow: visible !important; height: auto !important; position: static !important; }
+    .code-sheet { break-after: page; }
+    .code-table th, .code-table td { border-bottom: 1px solid #999; color: #000; }
+}

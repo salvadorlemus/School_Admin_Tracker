@@ -1,0 +1,335 @@
+import {PROOFS, TODAY, NOW, type Proof, type SchoolId} from './data';
+import {showcaseById, slotsOf, type Showcase, type ShowcaseSlot} from './showcases';
+import {setup} from '../live/actions';
+import {LIVE} from '../live/state';
+
+/**
+ * Tickets for a función (rule 26): one price per función, and optionally a presale price until a day
+ * the director sets. Each ticket is one person in one bloque, with its own six-character code (and a
+ * QR of it). A purchase in the app is pending until the director confirms its payment screenshot;
+ * a sale at reception is confirmed at once. The prototype's: Sofía's three tickets for Colibrí's
+ * función, a guardian's purchase still to pay, and Helios's first sales.
+ */
+
+export interface TicketOrder {
+    id: string;
+    school: SchoolId;
+    showcaseId: string;
+    slotId: string;
+    /** The student it was bought under, in the app (a guardian buys under a child). */
+    student?: string;
+    buyerName?: string;
+    quantity: number;
+    unitPrice: number;
+    channel: 'app' | 'reception' | 'door';
+    method?: string;
+    state: 'pending' | 'confirmed' | 'cancelled';
+    createdAt: string;
+}
+
+export interface Ticket {
+    id: string;
+    orderId: string;
+    slotId: string;
+    code: string;
+    number: number;
+    usedAt?: string;
+}
+
+export const TICKET_ORDERS: TicketOrder[] = [
+    {
+        id: 'to-sofia',
+        school: 'colibri',
+        showcaseId: 'sc-colibri',
+        slotId: 'cs-2',
+        student: 'sofia',
+        quantity: 3,
+        unitPrice: 120,
+        channel: 'app',
+        state: 'confirmed',
+        createdAt: '2026-11-24'
+    },
+    {
+        id: 'to-mateo',
+        school: 'colibri',
+        showcaseId: 'sc-colibri',
+        slotId: 'cs-1',
+        student: 'mateo',
+        quantity: 2,
+        unitPrice: 120,
+        channel: 'app',
+        state: 'pending',
+        createdAt: '2026-11-26'
+    },
+    {
+        id: 'to-h1',
+        school: 'helios',
+        showcaseId: 'sc-helios',
+        slotId: 'hs-1',
+        buyerName: 'Familia Gutiérrez',
+        quantity: 4,
+        unitPrice: 200,
+        channel: 'reception',
+        method: 'cash',
+        state: 'confirmed',
+        createdAt: '2026-11-25'
+    },
+    {
+        id: 'to-h2',
+        school: 'helios',
+        showcaseId: 'sc-helios',
+        slotId: 'hs-1',
+        quantity: 2,
+        unitPrice: 200,
+        channel: 'reception',
+        method: 'transfer',
+        state: 'confirmed',
+        createdAt: '2026-11-25'
+    },
+    {
+        id: 'to-h3',
+        school: 'helios',
+        showcaseId: 'sc-helios',
+        slotId: 'hs-2',
+        student: 'h-itzel',
+        quantity: 3,
+        unitPrice: 200,
+        channel: 'app',
+        state: 'pending',
+        createdAt: '2026-11-26'
+    },
+];
+
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode = (showcaseId: string): string => {
+    for (; ;) {
+        const code = Array.from({length: 6}, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('');
+        if (!TICKETS.some(ticket => ticket.code === code && orderOf(ticket)?.showcaseId === showcaseId)) return code;
+    }
+};
+
+export const TICKETS: Ticket[] = [
+    ...['K7QM4P', 'R2XW9D', 'H8TN3F'].map((code, index) => ({
+        id: `tk-sofia-${index + 1}`,
+        orderId: 'to-sofia',
+        slotId: 'cs-2',
+        code,
+        number: index + 1
+    })),
+    ...['B4MZ7K', 'Q9RT2W', 'E3PH8N', 'Y6LC5V'].map((code, index) => ({
+        id: `tk-h1-${index + 1}`,
+        orderId: 'to-h1',
+        slotId: 'hs-1',
+        code,
+        number: index + 1
+    })),
+    ...['T5GS8M', 'W2KD7R'].map((code, index) => ({
+        id: `tk-h2-${index + 1}`,
+        orderId: 'to-h2',
+        slotId: 'hs-1',
+        code,
+        number: index + 1
+    })),
+];
+
+/** People a director invited to keep a función's door: their access ends by itself the day after its last bloque. */
+export interface DoorPerson {
+    id: string;
+    showcaseId: string;
+    name: string;
+    status: 'invited' | 'active' | 'inactive';
+    until: string;
+}
+
+export const DOOR_PEOPLE: DoorPerson[] = [
+    {id: 'door-helios', showcaseId: 'sc-helios', name: 'Rodrigo Salinas', status: 'active', until: '2026-12-13'},
+];
+
+export async function inviteDoor(showcase: Showcase, email: string, name: string): Promise<string | null> {
+    const problem = await setup.inviteDoor(showcase.id, email, name);
+    if (problem || LIVE.on) return problem;
+    DOOR_PEOPLE.push({id: `door-${Date.now().toString(36)}`, showcaseId: showcase.id, name: name.trim(), status: 'invited', until: ''});
+    return null;
+}
+
+export async function endDoor(person: DoorPerson): Promise<string | null> {
+    const problem = await setup.endDoor(person.id);
+    if (problem || LIVE.on) return problem;
+    person.status = 'inactive';
+    return null;
+}
+
+export const orderOf = (ticket: Ticket) => TICKET_ORDERS.find(order => order.id === ticket.orderId);
+export const ticketsOf = (orderId: string) => TICKETS.filter(ticket => ticket.orderId === orderId).sort((a, b) => a.number - b.number);
+export const orderById = (id: string) => TICKET_ORDERS.find(order => order.id === id);
+export const orderTotal = (order: TicketOrder) => order.unitPrice * order.quantity;
+
+/** Today's price for the función: the presale price up to its last day, then the full one (none: not on sale). */
+export function priceToday(showcase: Showcase): number | undefined {
+    if (showcase.ticketPrice === undefined) return undefined;
+    return showcase.presalePrice !== undefined && showcase.presaleUntil && TODAY <= showcase.presaleUntil ? showcase.presalePrice : showcase.ticketPrice;
+}
+
+/** A bloque's tickets: issued (confirmed purchases), still to pay, and let in. */
+export function slotSales(slotId: string): { sold: number; pending: number; used: number } {
+    return {
+        sold: TICKETS.filter(ticket => ticket.slotId === slotId).length,
+        pending: TICKET_ORDERS.filter(order => order.slotId === slotId && order.state === 'pending').reduce((n, order) => n + order.quantity, 0),
+        used: TICKETS.filter(ticket => ticket.slotId === slotId && ticket.usedAt).length,
+    };
+}
+
+/** A bloque that still sells: its función has a price and the bloque isn't over. */
+export const selling = (showcase: Showcase, slot: ShowcaseSlot) => showcase.ticketPrice !== undefined && (slot.date > TODAY || (slot.date === TODAY && slot.end > NOW));
+
+/** The purchases of these students (a student's own, a guardian's children's), newest first. */
+export const ordersOf = (students: string[], showcaseId?: string) => TICKET_ORDERS
+    .filter(order => order.student && students.includes(order.student) && order.state !== 'cancelled' && (!showcaseId || order.showcaseId === showcaseId))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+/** A screenshot for a purchase: its latest one, if any. */
+export const orderProof = (order: TicketOrder): Proof | undefined => PROOFS.filter(proof => proof.covers === `tickets:${order.id}`)
+    .sort((a, b) => (b.sent + b.sentAt).localeCompare(a.sent + a.sentAt))[0];
+
+/** What a ticket screenshot covers, in words: "Boletos × 3 · Función de invierno". */
+export function ticketsLabel(order: TicketOrder): { n: number; name: string } {
+    return {n: order.quantity, name: showcaseById(order.showcaseId)?.name ?? ''};
+}
+
+/** The bloque a purchase is for. */
+export const orderSlot = (order: TicketOrder) => {
+    const showcase = showcaseById(order.showcaseId);
+    return showcase ? slotsOf(showcase).find(item => item.id === order.slotId) : undefined;
+};
+
+// ---- Changes (the database does the same and checks each rule again) ----
+
+export async function setTicketPrices(showcase: Showcase, price: number, presale?: {
+    price: number;
+    until: string
+}): Promise<string | null> {
+    const problem = await setup.setTicketPrices(showcase.id, price, presale);
+    if (problem || LIVE.on) return problem;
+    showcase.ticketPrice = price;
+    showcase.presalePrice = presale?.price;
+    showcase.presaleUntil = presale?.until;
+    return null;
+}
+
+/** A purchase in the app: pending until its screenshot is confirmed. Answers its id, or the refusal. */
+export async function buyTickets(showcase: Showcase, slotId: string, student: string, quantity: number): Promise<{
+    id?: string;
+    problem?: string
+}> {
+    const answer = await setup.buyTickets(slotId, student, quantity);
+    if (answer.problem || LIVE.on) return answer;
+    const id = `to-${Date.now().toString(36)}`;
+    TICKET_ORDERS.push({
+        id,
+        school: showcase.school,
+        showcaseId: showcase.id,
+        slotId,
+        student,
+        quantity,
+        unitPrice: priceToday(showcase) ?? 0,
+        channel: 'app',
+        state: 'pending',
+        createdAt: TODAY
+    });
+    return {id};
+}
+
+export async function cancelOrder(order: TicketOrder): Promise<string | null> {
+    const problem = await setup.cancelTicketOrder(order.id);
+    if (problem || LIVE.on) return problem;
+    order.state = 'cancelled';
+    return null;
+}
+
+function issue(order: TicketOrder) {
+    if (ticketsOf(order.id).length) return;
+    for (let number = 1; number <= order.quantity; number++) {
+        TICKETS.push({
+            id: `tk-${order.id}-${number}`,
+            orderId: order.id,
+            slotId: order.slotId,
+            code: newCode(order.showcaseId),
+            number
+        });
+    }
+    order.state = 'confirmed';
+}
+
+/** A sale at reception, paid there: its tickets are issued at once. */
+export async function sellTickets(showcase: Showcase, slotId: string, quantity: number, method: string, buyerName: string): Promise<{
+    id?: string;
+    problem?: string
+}> {
+    const answer = await setup.sellTickets(slotId, quantity, method, buyerName);
+    if (answer.problem || LIVE.on) return answer;
+    const order: TicketOrder = {
+        id: `to-${Date.now().toString(36)}`,
+        school: showcase.school,
+        showcaseId: showcase.id,
+        slotId,
+        buyerName: buyerName.trim() || undefined,
+        quantity,
+        unitPrice: priceToday(showcase) ?? 0,
+        channel: 'reception',
+        method,
+        state: 'pending',
+        createdAt: TODAY,
+    };
+    TICKET_ORDERS.push(order);
+    issue(order);
+    return {id: order.id};
+}
+
+/** The prototype's side of a confirmed ticket screenshot: its purchase's tickets are issued. */
+export function ticketProofConfirmed(covers: string) {
+    const order = covers.startsWith('tickets:') ? orderById(covers.slice('tickets:'.length)) : undefined;
+    if (order) issue(order);
+}
+
+export type DoorResult = {
+    result: 'ok' | 'used' | 'other_block' | 'unknown';
+    ticketId?: string;
+    orderId?: string;
+    left?: number;
+    usedAt?: string;
+    slotId?: string
+};
+
+/** Lets one person in by their ticket's code, for the bloque at the door. */
+export async function redeemTicket(showcase: Showcase, slotId: string, code: string): Promise<DoorResult | {
+    problem: string
+}> {
+    if (LIVE.on) return setup.redeemTicket(slotId, code);
+    const ticket = TICKETS.find(item => item.code === code.trim().toUpperCase() && orderOf(item)?.showcaseId === showcase.id);
+    if (!ticket) return {result: 'unknown'};
+    if (ticket.slotId !== slotId) return {result: 'other_block', ticketId: ticket.id, slotId: ticket.slotId};
+    if (ticket.usedAt) return {result: 'used', ticketId: ticket.id, usedAt: ticket.usedAt};
+    ticket.usedAt = `${TODAY}T${NOW}`;
+    return {
+        result: 'ok',
+        ticketId: ticket.id,
+        orderId: ticket.orderId,
+        left: ticketsOf(ticket.orderId).filter(item => !item.usedAt).length
+    };
+}
+
+/** Lets the rest of a purchase in at once (a family arriving together). */
+export async function redeemOrder(slotId: string, orderId: string): Promise<number | { problem: string }> {
+    if (LIVE.on) return setup.redeemOrder(slotId, orderId);
+    const left = ticketsOf(orderId).filter(item => item.slotId === slotId && !item.usedAt);
+    left.forEach(item => {
+        item.usedAt = `${TODAY}T${NOW}`;
+    });
+    return left.length;
+}
+
+/** The code in what a ticket's QR holds: `LYRA-T:CODE`, or the code alone (typed from the printed sheet). */
+export function ticketCodeFromQr(text: string): string {
+    const found = /(?:LYRA-T:)?([A-HJ-NP-Z2-9]{6})/i.exec(text.trim());
+    return found ? found[1].toUpperCase() : '';
+}

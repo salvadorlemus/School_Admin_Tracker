@@ -178,11 +178,11 @@ export async function uploadProof(plan: Plan, method: string, file: File): Promi
     if (!ref) return 'plan';
     const id = crypto.randomUUID();
     const path = `${plan.school}/proofs/${ref.student}/${id}.jpg`;
-    const covers = plan.kind === 'fee' ? 'fee' : plan.kind === 'visit' || plan.kind === 'trial' ? 'visit' : 'month';
+    const covers = plan.kind === 'tickets' ? 'tickets' : plan.kind === 'fee' ? 'fee' : plan.kind === 'visit' || plan.kind === 'trial' ? 'visit' : 'month';
     const {error} = await supabase.from('payment_proof').insert({
         id, school_id: plan.school, student_id: ref.student, method, covers, amount: plan.amount, file_path: path,
         session_id: ref.sessionId ?? null, enrollment_id: ref.enrollmentId ?? null, package_id: ref.packageId ?? null,
-        month: ref.month ?? null, fee_id: ref.feeId ?? null,
+        month: ref.month ?? null, fee_id: ref.feeId ?? null, ticket_order_id: ref.ticketOrderId ?? null,
     });
     if (error) return error.message;
     const photo = await compress(file).catch(() => file);
@@ -307,8 +307,16 @@ export function codeFromQr(text: string): string {
     return /^[0-9a-fA-F]{6,12}$/.test(text.trim()) ? text.trim() : '';
 }
 
-/** The back camera, read a few times a second until it sees a check-in QR; `onUnavailable` when it can't. */
-function QrCamera({onCode, onUnavailable}: { onCode: (code: string) => void; onUnavailable: () => void }) {
+/**
+ * The back camera, read a few times a second until it sees a QR it knows (a check-in's, or with `read`
+ * another kind, a ticket's); `onUnavailable` when it can't.
+ */
+export function QrCamera({onCode, onUnavailable, read = codeFromQr, aim}: {
+    onCode: (code: string) => void;
+    onUnavailable: () => void;
+    read?: (text: string) => string;
+    aim?: string;
+}) {
     const video = useRef<HTMLVideoElement>(null);
     useEffect(() => {
         if (!QrReaderApi || !navigator.mediaDevices?.getUserMedia) {
@@ -324,7 +332,7 @@ function QrCamera({onCode, onUnavailable}: { onCode: (code: string) => void; onU
             if (stopped || !view) return;
             try {
                 if (view.readyState >= 2) {
-                    const found = (await reader.detect(view)).map(item => codeFromQr(item.rawValue)).find(Boolean);
+                    const found = (await reader.detect(view)).map(item => read(item.rawValue)).find(Boolean);
                     if (found) {
                         onCode(found);
                         return;
@@ -354,7 +362,7 @@ function QrCamera({onCode, onUnavailable}: { onCode: (code: string) => void; onU
         <div className="camera fill" aria-label={t('checkin.camera')} role="img">
             <video ref={video} className="camera-video" muted playsInline/>
             <div className="camera-frame"/>
-            <p>{t('checkin.aim')}</p>
+            <p>{aim ?? t('checkin.aim')}</p>
         </div>
     );
 }

@@ -1,4 +1,5 @@
 import {t} from '../../lib/texts';
+import {TicketsSection} from './Tickets';
 import {dayLong, personName, timeRange} from '../../lib/format';
 import {BOARD_READERS, STAFF_ME} from '../../mock/data';
 import {evaluatorsOf, performancesOf, performerName, showcaseById, showcasesOn, slotDays} from '../../mock/showcases';
@@ -43,6 +44,7 @@ export function ShowcaseView({id, role}: { id: string; role: 's' | 'g' | 't' }) 
                     ))}
                 </>
             )}
+            {role !== 't' && <TicketsSection showcase={showcase} role={role}/>}
             <h2 className="section-title">{t('showcase.programme')}</h2>
             {slotDays(showcase).map(day => (
                 <section key={day.date} className="stack">
