@@ -21,6 +21,7 @@ import {Device} from './ui/Layers';
 import {NewShowcase, Showcases, ShowcaseScreen, SlotForm} from './screens/director/Showcases';
 import {ShowcaseView} from './screens/shared/ShowcaseView';
 import {Vacations} from './screens/director/Vacations';
+import {RateTeacher} from './screens/shared/Reviews';
 import {CodeSheets, DoorHome, DoorScreen} from './screens/director/ShowcaseTickets';
 import {BuyTickets} from './screens/shared/Tickets';
 import {
@@ -111,6 +112,7 @@ const ROUTES: Route[] = [
         [`/${role}/delete-sent`, DeleteSent],
         [`/${role}/showcase/:id`, ({id}) => <ShowcaseView id={id} role={role}/>],
         [`/${role}/showcase/:id/buy`, ({id}) => <BuyTickets id={id} role={role}/>],
+        [`/${role}/showcase/:id/rate/:student/:teacher`, ({id, student, teacher}) => <RateTeacher id={id} student={student} teacher={teacher} role={role}/>],
     ]),
 
     ['/g/profile', Profile],

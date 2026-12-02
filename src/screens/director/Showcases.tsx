@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import {ReviewResults} from '../shared/Reviews';
 import {TicketsPanel} from './ShowcaseTickets';
 import {t} from '../../lib/texts';
 import {dayLong, dayShort, listOf, personName, shortName, timeRange} from '../../lib/format';
@@ -291,7 +292,9 @@ export function ShowcaseScreen({id}: { id: string }) {
                     </div>
                 </section>
             ))}
-            {showcase.slots.length > 0 && <TicketsPanel showcase={showcase}/>}
+            <ReviewResults showcase={showcase} role="d"/>
+            {/* A past función without tickets has nothing left to sell. */}
+            {showcase.slots.length > 0 && !(over && showcase.ticketPrice === undefined) && <TicketsPanel showcase={showcase}/>}
             {/* Its name, in a popup: one field doesn't need a screen. */}
             <Sheet open={rename.open} onClose={rename.close} title={t('showcase.editDetails')}
                    footer={<>
