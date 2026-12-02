@@ -82,7 +82,7 @@ export function Classes() {
         : classById(enrollment.classId ?? '').name;
 
     return (
-        <Screen title={t('classes.title')} titleLine={allSchools.length > 1 && (
+        <Screen title={t('classes.title')} wide titleLine={allSchools.length > 1 && (
             <span className="title-school">{school !== 'all' && <SchoolLogo school={school}/>}<MenuText id="cl-school" label={t('classes.school')} value={school} onChange={setSchool}
                 options={[{value: 'all', label: t('classes.allSchools', {n: allSchools.length})}, ...allSchools.map(id => ({value: id, label: SCHOOLS[id].name}))]}/></span>
         )}>

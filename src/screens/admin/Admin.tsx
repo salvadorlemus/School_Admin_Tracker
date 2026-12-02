@@ -32,7 +32,7 @@ export function Schools() {
     const [query, setQuery] = useState('');
     const shown = SCHOOL_ROWS.filter(row => row.name.toLowerCase().includes(query.trim().toLowerCase()));
     return (
-        <Screen title={t('admin.schools')} subtitle={t('admin.subtitle')}
+        <Screen title={t('admin.schools')} subtitle={t('admin.subtitle')} wide
                 footer={<button type='button' className='btn btn-lg' onClick={() => router.navigate('/a/schools/new')}>
                     <Icon name='plus'/>{t('admin.newSchool')}
                 </button>}>
@@ -49,6 +49,7 @@ export function Schools() {
             {SCHOOL_ROWS.length > 5 && (
                 <SearchField id="sc-search" label={t('admin.searchSchool')} value={query} onChange={setQuery}/>
             )}
+            <div className="card-grid">
             {shown.map(s => (
                 <button key={s.id} type="button" className={s.enabled ? 'card' : 'card card-cancelled'}
                         onClick={() => router.navigate(`/a/schools/${s.id}`)}>
@@ -67,6 +68,7 @@ export function Schools() {
                     })}</span>}
                 </button>
             ))}
+            </div>
         </Screen>
     );
 }
@@ -107,7 +109,7 @@ export function AdminUsage() {
     ];
     const sum = (count: (row: typeof SCHOOL_ROWS[number]) => number) => picked ? count(picked) : SCHOOL_ROWS.reduce((total, item) => total + count(item), 0);
     return (
-        <Screen title={t('admin.usage')} subtitle={t('admin.usagePeriod')}>
+        <Screen title={t('admin.usage')} subtitle={t('admin.usagePeriod')} wide>
             <div className="heading-pick">
                 {t('admin.schoolFilter')}
                 <MenuText id="au-school" label={t('admin.schoolFilter')} value={school}
@@ -250,7 +252,7 @@ export function AdminPayments() {
     const router = useRouter();
     if (LIVE.on) return <LivePayments/>;
     return (
-        <Screen title={t('admin.payments')} subtitle={t('admin.calendarSub')}
+        <Screen title={t('admin.payments')} subtitle={t('admin.calendarSub')} wide
                 footer={<button type="button" className="btn btn-lg" onClick={() => router.navigate('/a/payments/new')}><Icon
                     name="plus"/>{t('admin.recordPayment')}</button>}>
             <h2 className="section-title">{t('admin.overdueList')}</h2>
@@ -299,7 +301,7 @@ function LivePayments() {
     const late = SCHOOL_ROWS.filter(s => s.enabled && s.billing === 'late');
     const soon = SCHOOL_ROWS.filter(s => s.enabled && s.billing === 'soon').sort((a, b) => (a.due?.on ?? '').localeCompare(b.due?.on ?? ''));
     return (
-        <Screen title={t('admin.payments')} subtitle={t('admin.calendarSub')}
+        <Screen title={t('admin.payments')} subtitle={t('admin.calendarSub')} wide
                 footer={<button type="button" className="btn btn-lg" onClick={() => router.navigate('/a/payments/new')}><Icon
                     name="plus"/>{t('admin.recordPayment')}</button>}>
             <h2 className="section-title">{t('admin.overdueList')}</h2>
@@ -362,7 +364,7 @@ export function AdminLog() {
     });
     if (LIVE.on) rows.splice(0, rows.length, ...ADMIN_LOG.map(row => [logText(row), row.at.slice(0, 10), new Date(row.at).toTimeString().slice(0, 5)]));
     return (
-        <Screen title={t('nav.log')} subtitle={t('admin.logSub')}>
+        <Screen title={t('nav.log')} subtitle={t('admin.logSub')} wide>
             {rows.length === 0 && <p className="empty">{t('admin.noLog')}</p>}
             <ul className="list">
                 {rows.map(([text, date, at], index) => <ListRow key={`${index}-${text}`} title={text}

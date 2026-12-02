@@ -38,6 +38,11 @@
     --space-24: 24px;
     /* The web: the reading column's width, and the side menu's. */
     --content-max: 760px;
+    /* The whole app on a desktop never grows past Full HD (1920 x 1080 is what layouts are designed
+       for): a wider window shows the app centred, the desk around it. */
+    --app-max: 1920px;
+    /* A wide screen's column on a desktop window (1200px and up): room for sections side by side. */
+    --content-wide: 1440px;
     --sidebar: 232px;
     --color-desk: #E7E3DA;
     --color-bg: #F6F4EF;
@@ -650,6 +655,8 @@ button.list-row:hover { background: var(--color-surface-2); }
 .list-row-one-line-title .list-row-title,
 .list-row-one-line-title .list-row-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .list-row-one-line-title > .grow > .wrap { flex-wrap: nowrap; }
+/* Its chips share that one line: a long one shrinks and ends in "…" instead of running out of the row. */
+.list-row-one-line-title > .grow > .wrap > .chip { flex: 0 1 auto; }
 .list-row > .grow { min-width: 0; overflow: hidden; }
 
 .chip {
@@ -1082,7 +1089,8 @@ select.input { appearance: auto; }
 .proof-image img { width: 100%; height: 100%; object-fit: cover; }
 
 /* Scroll areas are flex columns: their children keep their own height instead of shrinking to fit. */
-.scroll > *, .sheet-body > * {
+/* (A .columns wrapper is display: contents below 1200px, so its sections' children are the column's items too.) */
+.scroll > *, .sheet-body > *, .scroll > .columns > .column > *, .scroll > .card-grid > * {
     flex-shrink: 0;
 }
 
@@ -1427,6 +1435,12 @@ details.collapse > div { padding: 0 var(--space-16) var(--space-14); display: fl
 /* Scrollbars: phones only show them while scrolling; the laptop preview hides them too, so every scroll area looks the same. */
 .scroll, .list-fill, .sheet-body, .carousel, .day-strip { scrollbar-width: none; }
 .scroll::-webkit-scrollbar, .list-fill::-webkit-scrollbar, .sheet-body::-webkit-scrollbar, .carousel::-webkit-scrollbar, .day-strip::-webkit-scrollbar { display: none; }
+/* With a mouse on the web, a hidden scrollbar reads as content cut off at the window's edge, and a
+   mouse without a wheel can't reach the rest: up and down scroll areas show a thin one. */
+@media (min-width: 600px) and (hover: hover) and (pointer: fine) {
+    html:not(.framed) :is(.scroll, .list-fill, .sheet-body, .list-max-5) { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+    html:not(.framed) :is(.scroll, .list-fill, .sheet-body, .list-max-5)::-webkit-scrollbar { display: block; }
+}
 
 /* The students' calendar: their sessions as dots, classes they could join as rings. */
 .month .dots i[data-kind="join"] { background: transparent; border: 1.5px solid var(--color-accent); box-sizing: border-box; }
@@ -1528,15 +1542,15 @@ details.collapse > div { padding: 0 var(--space-16) var(--space-14); display: fl
 @media (min-width: 600px) {
     /* As on a phone, the page itself never scrolls: each screen's scroll area does. */
     html:not(.framed), html:not(.framed) body { overflow: hidden; }
-    html:not(.framed) .device { position: fixed; inset: 0; height: auto; }
+    html:not(.framed) .device { position: fixed; inset: 0; height: auto; max-width: var(--app-max); margin-inline: auto; box-sizing: border-box; }
 
     /* One reading column, centred: the bars and the content line up with it. */
     html:not(.framed) .topbar,
     html:not(.framed) .scroll,
     html:not(.framed) .footer {
         /* From the window's width (not the column's), so the grid's column never sizes itself from its own padding. */
-        padding-left: max(var(--gutter), calc((100vw - var(--side, 0px) - var(--content-max)) / 2));
-        padding-right: max(var(--gutter), calc((100vw - var(--side, 0px) - var(--content-max)) / 2));
+        padding-left: max(var(--gutter), calc((min(100vw, var(--app-max)) - var(--side, 0px) - var(--content-max)) / 2));
+        padding-right: max(var(--gutter), calc((min(100vw, var(--app-max)) - var(--side, 0px) - var(--content-max)) / 2));
     }
 
     /* Popups open as dialogs in the middle, not from the bottom edge. */
@@ -1554,6 +1568,11 @@ details.collapse > div { padding: 0 var(--space-16) var(--space-14); display: fl
     html:not(.framed) .sheet-grip { display: none; }
     /* The month keeps days short on a wide column, so it fits the window. */
     html:not(.framed) .month button { aspect-ratio: auto; min-height: 64px; }
+}
+
+/* Windows wider than the app (--app-max): a line on each side where the app meets the desk. */
+@media (min-width: 1921px) {
+    html:not(.framed) .device { border-inline: 1px solid var(--color-line); }
 }
 
 /* Wide windows: the bottom bar becomes a side menu, with the app's name at its top. */
@@ -1601,6 +1620,63 @@ details.collapse > div { padding: 0 var(--space-16) var(--space-14); display: fl
     html:not(.framed) .nav button[aria-current="page"] { background: var(--color-accent-soft); }
     html:not(.framed) .nav button:hover:not([aria-current="page"]) { background: var(--color-neutral); }
     html:not(.framed) .nav .badge { top: 6px; left: 26px; }
+}
+
+/* Wide desktop windows: wide screens (a dashboard) take a wider column and place their sections side
+   by side. Below 1200px the column wrappers vanish (display: contents), so the phone layout is untouched. */
+.columns, .columns > .column, .card-grid { display: contents; }
+/* Tiles are at least a phone's carousel card wide: a session card's time and its chips share one line. */
+.tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: var(--space-12); }
+.tile-grid > .carousel-card:hover { border-color: var(--color-line-strong); }
+.tile-grid > .carousel-card:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+@media (min-width: 1200px) {
+    html:not(.framed) .screen-wide { --content-max: var(--content-wide); }
+    html:not(.framed) .columns {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        gap: var(--space-24);
+        align-items: start;
+    }
+    html:not(.framed) .columns > .column { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; }
+    html:not(.framed) .columns-even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    /* A banner with a button reads as one strip: its words on the left, the button on the right. */
+    html:not(.framed) .screen-wide .banner:has(> .btn) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: var(--space-16);
+        align-items: center;
+    }
+    html:not(.framed) .screen-wide .banner:has(> .btn) > :not(.btn) { grid-column: 1; }
+    html:not(.framed) .screen-wide .banner:has(> .btn) > .btn { grid-column: 2; grid-row: 1 / span 2; }
+    /* Tabs keep a tab's size instead of stretching across the whole column. */
+    html:not(.framed) .screen-wide .seg { width: 100%; max-width: 560px; box-sizing: border-box; }
+    /* Cards that stack on a phone sit in a grid (the plan's classes, the admin's schools). */
+    html:not(.framed) .screen-wide .card-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: var(--space-12);
+        align-items: stretch;
+    }
+    /* Lists become a grid of separate rows, as many columns as fit (one in a narrow column). A box
+       showing five rows at a time keeps its own scroll, so it stays a list. */
+    html:not(.framed) .screen-wide .scroll .list:not(.list-max-5) {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+        gap: var(--space-8);
+        background: none;
+        border: 0;
+        border-radius: 0;
+        overflow: visible;
+    }
+    html:not(.framed) .screen-wide .scroll .list:not(.list-max-5) > li {
+        background: var(--color-surface);
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-md);
+        overflow: hidden;
+    }
+    /* The summary's six numbers: two rows of three. */
+    html:not(.framed) .screen-wide .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* The terms PDF, drawn page by page by the reader. */

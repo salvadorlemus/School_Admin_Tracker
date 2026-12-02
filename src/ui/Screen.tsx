@@ -69,7 +69,7 @@ export {STAFF_ME};
  * all the room between the bars, the bottom texts and main action (always visible), and the
  * bottom bar. The scroll area remembers where it was for the back button.
  */
-export function Screen({title, subtitle, titleLine, back, onBack, nav = true, footer, note, children, topActions, fixedList}: {
+export function Screen({title, subtitle, titleLine, back, onBack, nav = true, footer, note, children, topActions, fixedList, wide}: {
     title: string;
     /** A pick that changes the whole screen, kept under the title like the staff's school line (the student's school). */
     titleLine?: ReactNode;
@@ -90,6 +90,8 @@ export function Screen({title, subtitle, titleLine, back, onBack, nav = true, fo
      * the room left, scrolling on its own and ending above the bottom bar (long lists of people).
      */
     fixedList?: boolean;
+    /** On a wide desktop window, the screen takes a wider column: sections side by side, lists and cards in a grid. */
+    wide?: boolean;
 }) {
     const router = useRouter();
     const role = roleOf(router.path);
@@ -131,7 +133,7 @@ export function Screen({title, subtitle, titleLine, back, onBack, nav = true, fo
     const lines = Array.isArray(subtitle) ? subtitle : subtitle ? [subtitle] : [];
 
     return (
-        <div className={nav ? 'screen' : 'screen screen-no-bottom'}>
+        <div className={[nav ? 'screen' : 'screen screen-no-bottom', wide && 'screen-wide'].filter(Boolean).join(' ')}>
             <header className="topbar" data-scrolled={scrolled}>
                 {backTo && (
                     <button type="button" className="icon-btn" aria-label={t('common.back')}

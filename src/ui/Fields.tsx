@@ -5,6 +5,7 @@ import {dayField, initials, time} from '../lib/format';
 import {useRouter} from '../lib/router';
 import {Icon} from './Icon';
 import {Chip} from './Display';
+import {useWide} from './media';
 
 /**
  * Form pieces. Each text field says what it holds (type, inputMode, autoComplete), so the phone
@@ -459,6 +460,8 @@ export function Carousel<T>({label, items, selected, onSelect, render, keyOf, on
     const gliding = useRef(0);
     const dragging = useRef<{ x: number; left: number; moved: boolean } | null>(null);
     const dragged = useRef(false);
+    // A wide desktop window has room for every card: they sit in a grid, with the same tap rules.
+    const wide = useWide();
 
     /** Selects the card nearest the middle, and centres it if the strip stopped halfway between two. */
     const snapToNearest = () => {
@@ -506,6 +509,18 @@ export function Carousel<T>({label, items, selected, onSelect, render, keyOf, on
         box.scrollTo({left: offset - (box.clientWidth - card.offsetWidth) / 2, behavior: first.current ? 'auto' : 'smooth'});
         first.current = false;
     }, [selected]);
+    const cards = items.map((item, index) => (
+        <button key={keyOf(item)} type="button" className="carousel-card" aria-pressed={index === selected}
+                onClick={() => (index === selected && onOpen ? onOpen(index) : onSelect(index))}>
+            {render(item, index === selected)}
+            {onOpen && openLabel && (
+                <span className="carousel-open" data-on={index === selected} aria-hidden={index !== selected}>
+                    {openLabel(item)}<Icon name="chevron" size={16}/>
+                </span>
+            )}
+        </button>
+    ));
+    if (wide) return <div className="tile-grid" role="group" aria-label={label}>{cards}</div>;
     return (
         <>
             <div ref={strip} className="carousel" role="group" aria-label={label}
@@ -539,17 +554,7 @@ export function Carousel<T>({label, items, selected, onSelect, render, keyOf, on
                          dragged.current = false;
                      }
             }}>
-                {items.map((item, index) => (
-                    <button key={keyOf(item)} type="button" className="carousel-card" aria-pressed={index === selected}
-                            onClick={() => (index === selected && onOpen ? onOpen(index) : onSelect(index))}>
-                        {render(item, index === selected)}
-                        {onOpen && openLabel && (
-                            <span className="carousel-open" data-on={index === selected} aria-hidden={index !== selected}>
-                                {openLabel(item)}<Icon name="chevron" size={16}/>
-                            </span>
-                        )}
-                    </button>
-                ))}
+                {cards}
             </div>
             {items.length > 1 && items.length <= 8 && (
                 <div className="carousel-dots" aria-hidden="true">

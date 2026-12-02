@@ -281,7 +281,7 @@ export function TeacherPayouts() {
         .filter(row => row.due > 0)
         .sort((a, b) => ['flagged', 'unpaid', 'paid', 'confirmed'].indexOf(a.state) - ['flagged', 'unpaid', 'paid', 'confirmed'].indexOf(b.state));
     return (
-        <Screen title={t('tpayRec.title')} back="/d/more">
+        <Screen title={t('tpayRec.title')} back="/d/more" wide>
             <div className="heading-pick">{t('pay.periodPick')}
                 <MenuText id="tpr-period" label={t('pay.period')} value={picked.from}
                           onChange={value => router.replace(router.withQuery('period', value === closed[0].from ? null : value))}

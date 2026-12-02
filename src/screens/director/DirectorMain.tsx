@@ -24,6 +24,7 @@ import {useRouter} from '../../lib/router';
 import {classById, CLASSES, isVacationDate, PRICES, schoolOfClass, schoolOfSession, PROOFS, REVIEWED, roomName, SCHOOLS, sessionById, SESSIONS, sessionsOn, studentById,
     teacherName, TEACHERS, TODAY, NOW, STRESS, STUDENTS, type SchoolClass, type Session, teacherSchools, isPass, roomsHere, studentsHere, pricesHere, type Student, STAFF_ME} from '../../mock/data';
 import {Screen} from '../../ui/Screen';
+import {useWide} from '../../ui/media';
 import {Avatar, Carousel, Check, DateField, Empty, ListRow, NumberField, SearchField, Segmented, SelectField, TextField, TimeField, useQueryIndex} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
@@ -88,12 +89,17 @@ export function Dashboard() {
             ? {title: t('todo.cardChanged', {n: 1}), sub: t('todo.cardChangedSub', {name: personName(student.name), when: dayMonth('2026-11-25')}), to: `/d/students/${student.id}?tab=log`}
             : {title: t('todo.newEnrollments', {n: 1}), sub: t('todo.newEnrollmentsSub', {names: personName(student.name)}), to: `/d/students/${student.id}`}) : []),
     ];
+    // A wide desktop window shows every session of the day as a tile, beside the to-dos.
+    const wide = useWide();
     // The first few to-dos on the dashboard; the rest in a popup, so today's sessions stay near the top.
     const allTodos = useSheetRoute('todos');
     const FEW = 6;
     const view = router.query.get('view') === 'summary' ? 'summary' : 'today';
+    const sessionExtra = (session: Session) => <span className="small strong">{session.checkedIn !== undefined
+        ? t('schedule.arrived', {n: session.checkedIn, of: session.expected ?? 0})
+        : t('schedule.expected', {n: session.expected ?? 0})}</span>;
     return (
-        <Screen title={t('dash.title')} subtitle={[SCHOOLS[currentSchool()].name, dayLong(TODAY)]}>
+        <Screen title={t('dash.title')} subtitle={[SCHOOLS[currentSchool()].name, dayLong(TODAY)]} wide>
             {reviewPressure.urgent && (
                 <Banner tone="error">
                     <span className="strong">{t('review.pressureTitle')}</span>
@@ -112,17 +118,28 @@ export function Dashboard() {
                        options={[{value: 'today', label: t('dash.viewToday')}, {value: 'summary', label: t('dash.viewSummary')}]}/>
             {view === 'summary' ? <SummaryView/> : (
             <>
+            <div className="columns">
+            <section className="column">
             <div className="section-head">
                 <h2 className="section-title">{t('dash.today', {n: today.length})}</h2>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => router.navigate('/d/calendar')}>{t('dash.calendar')}</button>
             </div>
-            <Carousel label={t('dash.today', {n: today.length})} items={today} selected={picked} onSelect={setPicked} keyOf={session => session.id}
-                      onOpen={index => router.navigate(`/d/session/${today[index].id}`)} openLabel={() => t('dash.openSession')}
-                      render={session => (
-                          <SessionBody session={session} extra={<span className="small strong">{session.checkedIn !== undefined
-                              ? t('schedule.arrived', {n: session.checkedIn, of: session.expected ?? 0})
-                              : t('schedule.expected', {n: session.expected ?? 0})}</span>}/>
-                      )}/>
+            {wide ? (
+                <div className="tile-grid">
+                    {today.map(session => (
+                        <button key={session.id} type="button" className="carousel-card"
+                                onClick={() => router.navigate(`/d/session/${session.id}`)}>
+                            <SessionBody session={session} extra={sessionExtra(session)}/>
+                        </button>
+                    ))}
+                </div>
+            ) : (
+                <Carousel label={t('dash.today', {n: today.length})} items={today} selected={picked} onSelect={setPicked} keyOf={session => session.id}
+                          onOpen={index => router.navigate(`/d/session/${today[index].id}`)} openLabel={() => t('dash.openSession')}
+                          render={session => <SessionBody session={session} extra={sessionExtra(session)}/>}/>
+            )}
+            </section>
+            <section className="column">
             <h2 className="section-title">{t('dash.todoN', {n: todos.length})}</h2>
             <ul className="list">
                 {todos.slice(0, FEW).map((todo, index) => (
@@ -132,6 +149,8 @@ export function Dashboard() {
                     <ListRow title={t('dash.moreTodos', {n: todos.length - FEW})} onClick={() => allTodos.show()}/>
                 )}
             </ul>
+            </section>
+            </div>
             <Sheet open={allTodos.open} onClose={allTodos.close} title={t('dash.todoN', {n: todos.length})} tall>
                 <p className="hint">{t('dash.todosHow')}</p>
                 <ul className="list">
@@ -246,7 +265,7 @@ export function Calendar() {
     const removeVacation = vacationDates.length > 0 && vacationDates.every(date => isVacationDate(currentSchool(), date));
     const vacationChanges = removeVacation ? vacationDates : vacationDates.filter(date => !isVacationDate(currentSchool(), date));
     return (
-        <Screen title={t('cal.title')} subtitle={SCHOOLS[currentSchool()].name}
+        <Screen title={t('cal.title')} subtitle={SCHOOLS[currentSchool()].name} wide
                 footer={tab === 'plan' ? (
                     <div className="btn-row">
                         <button type="button" className="btn btn-secondary btn-lg" disabled={directorGrowthPaused(currentSchool())}
@@ -317,7 +336,8 @@ function MonthView({vacationMode, vacationDates, onVacationMode, onSelectVacatio
     const open = sheet.item ? sessionById(sheet.item) : null;
 
     return (
-        <>
+        <div className="columns">
+            <section className="column">
             <div className="row">
                 <span className="month-nav">
                     <button type="button" className="icon-btn" aria-label={t('schedule.prevMonth')} disabled={first <= monthRange().min}
@@ -370,6 +390,8 @@ function MonthView({vacationMode, vacationDates, onVacationMode, onSelectVacatio
                 })}
             </div>
             <DotLegend/>
+            </section>
+            <section className="column">
             {!vacationMode && isVacationDate(currentSchool(), day) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
             <h2 className="section-title">{dayLong(day)}</h2>
             {list.length === 0 && <Empty>{t('cal.noSessions')}</Empty>}
@@ -382,6 +404,7 @@ function MonthView({vacationMode, vacationDates, onVacationMode, onSelectVacatio
                                  </span>
                              ) : undefined}/>
             ))}
+            </section>
             <Sheet open={sheet.open} onClose={sheet.close} title={open ? classById(open.classId).name : ''}>
                 {open && (
                     <>
@@ -427,7 +450,7 @@ function MonthView({vacationMode, vacationDates, onVacationMode, onSelectVacatio
                     </>
                 )}
             </Sheet>
-        </>
+        </div>
     );
 }
 
@@ -471,6 +494,7 @@ function PlanView() {
                 return (
                     <section key={weekday} className="stack">
                         <h2 className="section-title">{weekdayLong(weekday)}</h2>
+                        <div className="card-grid">
                         {slots.map(({item, slot}) => {
                             const overCapacity = weekday === 6 && slot.room === 's1' && item.id === 'retrato';
                             return (
@@ -506,15 +530,18 @@ function PlanView() {
                                 </div>
                             );
                         })}
+                        </div>
                     </section>
                 );
             })}
             <h2 className="section-title">{t('plan.freeHours')}</h2>
+            <div className="card-grid">
             {free.map(session => (
                 <SessionCard key={session.id} session={session} showDate
                              onClick={() => router.navigate(`/d/activity/${session.classId}`)}
                              extra={<span className="small">{t('plan.booked', {n: 3, of: 4})}</span>}/>
             ))}
+            </div>
         </>
     );
 }
@@ -878,7 +905,7 @@ export function DirectorPayments() {
     const feeOwed = personName(studentById(SAMPLE_IDS.feeOwed).name);
     const colibri = currentSchool() === 'colibri';
     return (
-        <Screen title={t('dpay.title')} subtitle={SCHOOLS[currentSchool()].name} fixedList={tab === 'due'}>
+        <Screen title={t('dpay.title')} subtitle={SCHOOLS[currentSchool()].name} fixedList={tab === 'due'} wide>
             <Segmented label={t('dpay.title')} value={tab}
                        onChange={value => router.replace(router.withQuery('tab', value === 'review' ? null : value))}
                        options={[{value: 'review', label: t('dpay.review', {n: pending.length})}, {
@@ -1063,7 +1090,7 @@ export function Review({id}: { id: string }) {
 
     return (
         <Screen title={student.name} subtitle={t('review.position', {at: position, of: queue.length})}
-                back="/d/payments" nav={false} note={t('review.autoNext')}
+                back="/d/payments" nav={false} note={t('review.autoNext')} wide
                 footer={
                     <div className="btn-row">
                         <button type="button" className="btn btn-secondary btn-lg"
@@ -1072,6 +1099,9 @@ export function Review({id}: { id: string }) {
                                 onClick={() => done(t('review.confirmed'))}>{t('review.confirm')}</button>
                     </div>
                 }>
+            {/* On a desktop, the details beside the picture, to compare them at a glance. */}
+            <div className="columns columns-even">
+            <section className="column">
             <dl className="dl">
                 <dt>{t('review.covers')}</dt>
                 <dd>{coversText(proof.covers)}</dd>
@@ -1093,7 +1123,11 @@ export function Review({id}: { id: string }) {
             {mismatch && <Banner tone="warning" small>{t('review.mismatch', {sent: money(proof.amount), expected: money(expected ?? 0)})}</Banner>}
             {proof.method === 'cash' && <p className="hint">{t('review.cashHint')}</p>}
             {student.overPlan && <Banner tone="over" small>{t('review.overPlan', {count: student.overPlan})}</Banner>}
+            </section>
+            <section className="column">
             <div className="proof-image proof-image-review">{t('review.imagePlaceholder')}</div>
+            </section>
+            </div>
             <Sheet open={rejectSheet.open} onClose={rejectSheet.close} title={t('review.rejectTitle')}
                    footer={<>
                        {reason.trim().length < 3 && <p className="hint center">{t('review.needReason')}</p>}
