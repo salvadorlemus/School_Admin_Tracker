@@ -60,8 +60,28 @@ export function OwnAccountPanel({student, onChange}: { student: Student; onChang
         );
     }
 
+    // 18 by their card: the directors confirm it (the birth date is the minor's own word).
+    const grown = student.age >= 18;
     return (
         <>
+            {grown && (
+                <Banner>
+                    <span className="strong">{t('own.adultTitle')}</span>
+                    <span className="small">{t('own.adultBody')}</span>
+                    <button type="button" className="btn btn-secondary btn-sm self-start" onClick={async () => {
+                        if (!await confirm({title: t('own.adultConfirm', {name: student.name.split(' ')[0]}), body: t('own.adultConfirmBody'), confirm: t('own.adultYes')})) return;
+                        const refused = await setup.confirmAdult(school, student.id);
+                        if (refused) return setProblem(refused);
+                        if (!LIVE.on) {
+                            student.minor = false;
+                            student.ownAccount = false;
+                            student.leavesAlone = false;
+                        }
+                        toast(t('own.adultDone'));
+                        onChange();
+                    }}>{t('own.adultYes')}</button>
+                </Banner>
+            )}
             <h3 className="label">{t('own.consentTitle')}</h3>
             {problem && <Banner tone="error" role="alert">{problem}</Banner>}
             <article className="card">

@@ -2002,5 +2002,12 @@
   "consentWait.email": "We emailed {guardian} to read {school}’s terms and consent. As soon as they do, you can come in.",
   "consentWait.paper": "{guardian} has to sign the consent form at {school}. As soon as the school records it, you can come in.",
   "consentWait.check": "They did: check",
-  "consentWait.still": "The consent hasn’t arrived yet."
+  "consentWait.still": "The consent hasn’t arrived yet.",
+  "own.adultTitle": "Turned 18, by their card",
+  "own.adultBody": "Check their birth date (an ID) and confirm: they keep the same account, now as an adult, and their guardian stops getting their notices.",
+  "own.adultConfirm": "Confirm {name} is now an adult?",
+  "own.adultConfirmBody": "Their guardian stops getting their emails and confirming for them. It can’t be undone in the app.",
+  "own.adultYes": "Confirm",
+  "own.adultDone": "Now an adult student",
+  "personal.turns18Own": "{name} turns 18 by their card: check their birth date and confirm in their file that they’re an adult."
 }

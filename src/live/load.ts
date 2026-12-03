@@ -485,6 +485,7 @@ export async function loadLive(): Promise<void> {
             tickets_ready: 'personal.ticketsReady',
             reviews_ready: 'personal.reviewsReady',
             performance_results: 'personal.performanceResults',
+            turns_18_own: 'personal.turns18Own',
         };
         const text = keyOf[str(n.kind)];
         if (!text) continue;

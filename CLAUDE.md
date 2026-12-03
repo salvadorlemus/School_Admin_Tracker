@@ -466,8 +466,9 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    that school (a waiting screen), no check-in; new terms email the guardian again. Teachers see
    whether they may leave alone (`membership.leaves_alone`). Payment emails also go to the guardian; a
    deletion the minor asks for is confirmed by the guardian (`#/delete-data-guardian/{token}`). A card
-   whose birth date is under the school's age is refused. On their 18th birthday they simply become
-   an adult student, same account (no re-registration).
+   whose birth date is under the school's age is refused, and once on the card it doesn't change. Their
+   18th birthday (by their own card) tells the directors, who check it and confirm (`confirm_adult`):
+   the same account carries on as an adult's, with no re-registration.
 
 Enforce these where the data lives (database constraints, RLS, triggers that stamp who and when),
 not only in the screens, so a tampered client can't skip them.
