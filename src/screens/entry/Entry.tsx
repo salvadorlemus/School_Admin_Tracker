@@ -448,7 +448,7 @@ export function JoinWithLink({token}: { token: string }) {
     useEffect(() => {
         call({peek: true}).then(data => setPeek(data as unknown as NonNullable<typeof peek>)).catch((reason: Error) => setProblem(reason.message));
     }, [token]);
-    const errorText = (key: string) => t(({expired: 'join.expired', used: 'join.used', cancelled: 'join.cancelled', password_short: 'join.passwordShort',
+    const errorText = (key: string) => t(({busy: 'join.busy', expired: 'join.expired', used: 'join.used', cancelled: 'join.cancelled', password_short: 'join.passwordShort',
         password_existing: 'join.passwordExisting', link: 'join.badLink'} as Record<string, TextKey>)[key] ?? 'join.error');
     return (
         <BareScreen>

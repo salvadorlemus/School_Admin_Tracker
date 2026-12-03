@@ -25,6 +25,7 @@ import {
 } from '../../mock/evaluations';
 import {currentSchool} from '../../state/school';
 import {SCALE} from './Reviews';
+import {ShowcaseCard} from './pieces';
 import {Screen} from '../../ui/Screen';
 import {Empty, ListRow, Segmented, TextArea, TextField} from '../../ui/Fields';
 import {Banner, Chip, Parts} from '../../ui/Display';
@@ -68,11 +69,8 @@ export function ToEvaluateCard() {
         const left = toEvaluate(showcase, STAFF_ME.t).filter(row => !row.evaluated).length;
         if (left === 0) return [];
         return [(
-            <button key={showcase.id} type="button" className="card card-showcase" onClick={() => router.navigate(`/t/showcase/${showcase.id}`)}>
-                <span className="small"><Icon name="star" size={12}/> {t('eval.cardTitle')}</span>
-                <span className="strong">{showcase.name}</span>
-                <span className="small">{t('eval.cardSub', {n: left, when: dayLong(evaluationsClose(showcase))})}</span>
-            </button>
+            <ShowcaseCard key={showcase.id} label={t('eval.cardTitle')} name={showcase.name}
+                          sub={t('eval.cardSub', {n: left, when: dayLong(evaluationsClose(showcase))})} onClick={() => router.navigate(`/t/showcase/${showcase.id}`)}/>
         )];
     })}</>;
 }
@@ -186,11 +184,7 @@ export function ResultsCard({role}: { role: 's' | 'g' }) {
     const showcase = recentResults(BOARD_READERS[role] ?? [])[0];
     if (!showcase) return null;
     return (
-        <button type="button" className="card card-showcase" onClick={() => router.navigate(`/${role}/showcase/${showcase.id}`)}>
-            <span className="small"><Icon name="star" size={12}/> {t('eval.resultsReady')}</span>
-            <span className="strong">{showcase.name}</span>
-            <span className="small">{t('eval.resultsSub')}</span>
-        </button>
+        <ShowcaseCard label={t('eval.resultsReady')} name={showcase.name} sub={t('eval.resultsSub')} onClick={() => router.navigate(`/${role}/showcase/${showcase.id}`)}/>
     );
 }
 

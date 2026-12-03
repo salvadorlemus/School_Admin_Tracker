@@ -70,6 +70,21 @@ Deno.serve(async request => {
     };
     const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {auth: {persistSession: false}});
 
+    // No login here: each link and each caller (a hash of their address, never the address) get 20
+    // calls a minute; a refused or failed count refuses the call. The address is the platform's own
+    // client header when it sends one; otherwise the first X-Forwarded-For entry, which a client can
+    // fake to dodge its own count (the link's count still holds, and links are 48 random hex
+    // characters, beyond guessing), but which never lumps every caller into one shared count.
+    const forwarded = (request.headers.get('x-forwarded-for') ?? '').split(',').map(part => part.trim()).filter(Boolean);
+    const address = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-real-ip') ?? forwarded[0] ?? 'unknown';
+    const link = String(token ?? consent ?? deletion ?? '');
+    for (const key of [`caller:${address}`, ...(link ? [`link:${link}`] : [])]) {
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`accept-invite:${key}`)));
+        const bucket = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+        const {data: allowed, error: rateError} = await admin.rpc('rate_hit', {bucket, max_hits: 20});
+        if (rateError || allowed !== true) return reply({error: 'busy'}, 429);
+    }
+
     // ---- A minor's guardian (no login) confirming the deletion of the minor's data ----
     if (deletion !== undefined) {
         if (typeof deletion !== 'string' || deletion.length > 100) return reply({error: 'link'}, 400);

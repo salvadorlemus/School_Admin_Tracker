@@ -4,7 +4,6 @@ import {dayMonth, dayShort, money, personName, time} from '../../lib/format';
 import {useRouter} from '../../lib/router';
 import {supabase} from '../../lib/supabase';
 import {
-    CLASSES,
     classById,
     ENROLLMENTS,
     GUARDIAN_KIDS,
@@ -473,8 +472,6 @@ export function LiveCheckInResult() {
     );
 }
 
-/** Whether a class belongs to the student's schools (for the classes they can join). */
-export const inMySchools = (classId: string, schools: string[]) => schools.includes(schoolOfClass(CLASSES.find(c => c.id === classId) ?? classById(classId)));
 
 // ---- Joining: a class, a package, free hours or a trial (the database checks places, clashes and prices) ----
 

@@ -26,11 +26,11 @@ const teacher = (id: string, name: string, email: string, phone: string): Teache
     ({id, schools: [HELIOS], name, email, phone, status: 'active', futureSessions: 0, emergency: []});
 
 export const HELIOS_TEACHERS: Teacher[] = [
-    teacher('cristina', 'Cristina Urzúa', 'cristina.urzua@correo.mx', '55 3141 5926'),
-    teacher('miriam', 'Miriam Rodríguez', 'miriam.rodriguez@correo.mx', '55 2718 2818'),
-    teacher('pablo', 'Pablo Olivares', 'pablo.olivares@correo.mx', '55 1618 0339'),
-    teacher('dafne', 'Dafne Alexandra', 'dafne.alexandra@correo.mx', '55 1414 2135'),
-    teacher('mariana-a', 'Mariana Alvarez', 'mariana.alvarez@correo.mx', '55 1732 0508'),
+    teacher('cristina', 'Cristina Urzúa', 'prueba.cristina.urzua@kokoasoft.com', '55 3141 5926'),
+    teacher('miriam', 'Miriam Rodríguez', 'prueba.miriam.rodriguez@kokoasoft.com', '55 2718 2818'),
+    teacher('pablo', 'Pablo Olivares', 'prueba.pablo.olivares@kokoasoft.com', '55 1618 0339'),
+    teacher('dafne', 'Dafne Alexandra', 'prueba.dafne.alexandra@kokoasoft.com', '55 1414 2135'),
+    teacher('mariana-a', 'Mariana Alvarez', 'prueba.mariana.alvarez@kokoasoft.com', '55 1732 0508'),
 ];
 
 type Kind = 'aerial' | 'advanced' | 'kids' | 'mobility' | 'duet';

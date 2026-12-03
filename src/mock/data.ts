@@ -160,26 +160,26 @@ export const STAFF_ME: Record<'t' | 'd', string> = {t: 'mariana-a', d: 'ana'};
 
 export const TEACHERS: Teacher[] = [
     {
-        id: 'mariana', schools: ['colibri', 'ambar'], name: 'Mariana Ruiz', email: 'mariana.ruiz@correo.mx', phone: '55 2345 6789', status: 'active',
+        id: 'mariana', schools: ['colibri', 'ambar'], name: 'Mariana Ruiz', email: 'prueba.mariana.ruiz@kokoasoft.com', phone: '55 2345 6789', status: 'active',
         futureSessions: 24, emergency: [{name: 'Óscar Ruiz', relation: 'husband', phone: '55 3456 7890'}],
     },
     {
-        id: 'diego', name: 'Diego Herrera', email: 'diego.herrera@correo.mx', phone: '55 4567 8901', status: 'active',
+        id: 'diego', name: 'Diego Herrera', email: 'prueba.diego.herrera@kokoasoft.com', phone: '55 4567 8901', status: 'active',
         futureSessions: 12, emergency: [{name: 'Elena Herrera', relation: 'sister', phone: '55 5678 9012'}],
         health: 'Diabetes tipo 1; trae glucómetro y jugo en su mochila. Si se ve confundido o sudoroso, darle el jugo y llamar a su contacto.',
     },
     {
-        id: 'lucia', name: 'Lucía Ortega', email: 'lucia.ortega@correo.mx', phone: '55 6789 0123', status: 'active',
+        id: 'lucia', name: 'Lucía Ortega', email: 'prueba.lucia.ortega@kokoasoft.com', phone: '55 6789 0123', status: 'active',
         futureSessions: 18, emergency: [],
     },
     {
-        id: 'rodrigo', name: 'Rodrigo Salas', email: 'rodrigo.salas@correo.mx', phone: '55 7890 1234', status: 'active',
+        id: 'rodrigo', name: 'Rodrigo Salas', email: 'prueba.rodrigo.salas@kokoasoft.com', phone: '55 7890 1234', status: 'active',
         futureSessions: 3, emergency: [{name: 'Marta Salas', relation: 'mother', phone: '55 8901 2345'}],
     },
     {
         id: 'ana',
         name: 'Ana Torres',
-        email: 'ana.torres@correo.mx',
+        email: 'prueba.ana.torres@kokoasoft.com',
         phone: '55 9012 3456',
         status: 'active',
         director: true,
@@ -189,15 +189,15 @@ export const TEACHERS: Teacher[] = [
         emergency: [{name: 'Pablo Méndez', relation: 'businessPartner', phone: '55 0123 4567'}],
     },
     {
-        id: 'fernanda', name: 'Fernanda Gil', email: 'fernanda.gil@correo.mx', phone: '55 1357 2468', status: 'active',
+        id: 'fernanda', name: 'Fernanda Gil', email: 'prueba.fernanda.gil@kokoasoft.com', phone: '55 1357 2468', status: 'active',
         futureSessions: 7, emergency: [{name: 'Raúl Gil', relation: 'father', phone: '55 2468 1357'}],
     },
     {
-        id: 'tomas', schools: ['ambar'], name: 'Tomás Rivas', email: 'tomas.rivas@correo.mx', phone: '55 4321 8765', status: 'active',
+        id: 'tomas', schools: ['ambar'], name: 'Tomás Rivas', email: 'prueba.tomas.rivas@kokoasoft.com', phone: '55 4321 8765', status: 'active',
         futureSessions: 6, emergency: [],
     },
     {
-        id: 'sergio', name: 'Sergio Luna', email: 'sergio.luna@correo.mx', phone: '', status: 'invited',
+        id: 'sergio', name: 'Sergio Luna', email: 'prueba.sergio.luna@kokoasoft.com', phone: '', status: 'invited',
         futureSessions: 0, emergency: [],
     },
     ...HELIOS_TEACHERS,
@@ -207,7 +207,7 @@ if (STRESS) {
     // Mariana teaches in every school; one more teacher has a very long name.
     TEACHERS[0].schools = ['colibri', 'ambar', ...STRESS_IDS];
     TEACHERS.push({
-        id: 'larga', name: 'María de los Ángeles Guadalupe Hernández-Villaseñor de la Garza', email: 'maria.de.los.angeles.hernandez.villasenor@correo-de-ejemplo-muy-largo.mx',
+        id: 'larga', name: 'María de los Ángeles Guadalupe Hernández-Villaseñor de la Garza', email: 'prueba.maria.de.los.angeles.hernandez.villasenor@kokoasoft.com',
         phone: '55 1111 2222', status: 'active', futureSessions: 8, emergency: [],
     });
 }
@@ -664,7 +664,7 @@ export const STUDENTS: Student[] = [
         minor: true,
         ownAccount: true,
         leavesAlone: true,
-        consent: {method: 'email', guardianName: 'Laura Vega', guardianEmail: 'laura.vega@correo.mx', givenAt: '2026-11-10'},
+        consent: {method: 'email', guardianName: 'Laura Vega', guardianEmail: 'prueba.laura.vega@kokoasoft.com', givenAt: '2026-11-10'},
         plan: 'monthly',
         planLabel: 'Telas aéreas básico',
         paymentDay: 15,
@@ -796,7 +796,7 @@ export const STUDENTS: Student[] = [
 
 /** Daniela's children: two, or seven with stress data. */
 /** Who the student screens are for: the signed-in student (the prototype: Sofía) and the guardian's name. */
-export const ME = {student: 'sofia', name: 'Sofía', guardianName: 'Daniela', fullName: 'Sofía Ramírez Castro', phone: '55 1029 3847', email: 'sofia.ramirez@correo.mx',
+export const ME = {student: 'sofia', name: 'Sofía', guardianName: 'Daniela', fullName: 'Sofía Ramírez Castro', phone: '55 1029 3847', email: 'prueba.sofia.ramirez@kokoasoft.com',
     /** The real data: the latest terms accepted at each school (by them, or for their children). */
     accepted: [] as { school: string; version: number; when: string }[]};
 
@@ -1292,14 +1292,6 @@ export const PRICES: Price[] = [
 
 export const pricesOf = (school: SchoolId) => PRICES.filter(price => (price.school ?? 'colibri') === school);
 export const pricesHere = () => pricesOf(currentSchool());
-
-/** Teacher's attendance count this month, per class: students only, guest teachers apart. */
-export const TEACHER_MONTH = [
-    {classId: 'amb-bocetaje', sessions: 4, students: 26, guests: 0},
-    {classId: 'figura', sessions: 8, students: 71, guests: 2},
-    {classId: 'infantil', sessions: 4, students: 43, guests: 0},
-    {classId: 'oleo', sessions: 3, students: 38, guests: 1},
-];
 
 /** Screenshots the director has checked in this visit (the prototype keeps it in memory only). */
 export const REVIEWED = new Set<string>();

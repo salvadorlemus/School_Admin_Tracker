@@ -68,8 +68,8 @@ export const SCHOOL_ROWS: SchoolRow[] = [
         active: 61,
         lastActivity: '2026-11-26',
         directors: [
-            {name: 'Ana Torres', phone: '55 3456 7890', email: 'ana.torres@correo.mx'},
-            {name: 'Pablo Méndez', phone: '55 6543 2109', email: 'pablo.mendez@correo.mx'},
+            {name: 'Ana Torres', phone: '55 3456 7890', email: 'prueba.ana.torres@kokoasoft.com'},
+            {name: 'Pablo Méndez', phone: '55 6543 2109', email: 'prueba.pablo.mendez@kokoasoft.com'},
         ],
         fee: 1500
     },
@@ -85,7 +85,7 @@ export const SCHOOL_ROWS: SchoolRow[] = [
         storage: 0.6,
         active: 30,
         lastActivity: '2026-11-25',
-        directors: [{name: 'Irene Castañeda', phone: '33 1122 3344', email: 'irene@estudioambar.mx'}],
+        directors: [{name: 'Irene Castañeda', phone: '33 1122 3344', email: 'prueba.irene@kokoasoft.com'}],
         fee: 1000,
         due: {month: '2026-10-01', on: '2026-10-30'}
     },
@@ -102,7 +102,7 @@ export const SCHOOL_ROWS: SchoolRow[] = [
         storage: 0.3,
         active: studentsOf('helios').filter(student => student.status === 'active').length,
         lastActivity: '2026-11-25',
-        directors: [{name: 'Ana Torres', phone: '55 9012 3456', email: 'ana.torres@correo.mx'}],
+        directors: [{name: 'Ana Torres', phone: '55 9012 3456', email: 'prueba.ana.torres@kokoasoft.com'}],
         fee: 1000
     },
     {
@@ -117,7 +117,7 @@ export const SCHOOL_ROWS: SchoolRow[] = [
         storage: 0.4,
         active: 0,
         lastActivity: '2026-10-14',
-        directors: [{name: 'Julián Ortega', phone: '81 5566 7788', email: 'julian@casapirueta.mx'}],
+        directors: [{name: 'Julián Ortega', phone: '81 5566 7788', email: 'prueba.julian@kokoasoft.com'}],
         fee: 1000
     },
 ];
@@ -128,9 +128,9 @@ if (STRESS) {
         id: `stress${index}`, name, enabled: index !== 3, billing: (['ok', 'soon', 'late', 'ok', 'late'] as const)[index],
         students: 12 + index * 9, teachers: 2 + index, classes: 3 + index, checkins: 40 * index, storage: 0.2 + index / 10, active: index === 3 ? 0 : 10 + index * 8, lastActivity: index === 3 ? '2026-09-30' : '2026-11-24',
         directors: index === 0 ? [
-            {name: 'Maximiliano Alejandro Fernández de Córdoba y Villaseñor', phone: '477 123 4567', email: 'maximiliano.fernandez.de.cordoba@academia-internacional-bajio.edu.mx'},
-            {name: 'Lucía Torres', phone: '477 765 4321', email: 'lucia@bajio.mx'},
-            {name: 'Raúl Peña', phone: '477 222 3333', email: 'raul@bajio.mx'},
+            {name: 'Maximiliano Alejandro Fernández de Córdoba y Villaseñor', phone: '477 123 4567', email: 'prueba.maximiliano.fernandez.de.cordoba@kokoasoft.com'},
+            {name: 'Lucía Torres', phone: '477 765 4321', email: 'prueba.lucia@kokoasoft.com'},
+            {name: 'Raúl Peña', phone: '477 222 3333', email: 'prueba.raul@kokoasoft.com'},
         ] : [{name: `Director ${index + 1}`, phone: '55 0000 000' + index, email: `direccion${index}@escuela.mx`}],
         fee: 1000,
     }));

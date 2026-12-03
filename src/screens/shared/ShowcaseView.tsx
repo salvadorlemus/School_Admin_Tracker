@@ -1,5 +1,6 @@
 import {t} from '../../lib/texts';
 import {TicketsSection} from './Tickets';
+import {ShowcaseCard} from './pieces';
 import {RateSection, ReviewResults} from './Reviews';
 import {EvaluateSection, MyResultsSection, RankingSection} from './Evaluations';
 import {dayLong, personName, timeRange} from '../../lib/format';
@@ -7,7 +8,6 @@ import {BOARD_READERS, STAFF_ME, type SchoolId} from '../../mock/data';
 import {evaluatorsOf, performancesOf, performerName, showcaseById, showcasesOn, slotDays} from '../../mock/showcases';
 import {useRouter} from '../../lib/router';
 import {TODAY} from '../../mock/data';
-import {Icon} from '../../ui/Icon';
 import {Screen} from '../../ui/Screen';
 import {Empty} from '../../ui/Fields';
 import {Chip} from '../../ui/Display';
@@ -96,11 +96,8 @@ export function ShowcaseView({id, role}: { id: string; role: 's' | 'g' | 't' }) 
 export function ShowcaseDayCards({date, role, school}: { date: string; role: 's' | 'g' | 't'; school?: SchoolId }) {
     const router = useRouter();
     return <>{showcasesOn(date, school).map(({showcase, slots}) => (
-        <button key={showcase.id} type="button" className="card card-showcase" onClick={() => router.navigate(`/${role}/showcase/${showcase.id}`)}>
-            <span className="small"><Icon name="star" size={12}/> {t('showcase.chip')}</span>
-            <span className="strong">{showcase.name}</span>
-            <span className="small">{`${timeRange(slots[0].start, slots.at(-1)?.end ?? slots[0].end)} · ${t('showcase.slotsCount', {n: slots.length})}`}</span>
-        </button>
+        <ShowcaseCard key={showcase.id} label={t('showcase.chip')} name={showcase.name} sub={`${timeRange(slots[0].start, slots.at(-1)?.end ?? slots[0].end)} · ${t('showcase.slotsCount', {n: slots.length})}`}
+                      onClick={() => router.navigate(`/${role}/showcase/${showcase.id}`)}/>
     ))}</>;
 }
 
@@ -115,10 +112,8 @@ export function NextPerformance({role}: { role: 's' | 'g' }) {
     if (!next) return null;
     const {showcase, slot, performer} = next;
     return (
-        <button type="button" className="card card-showcase" onClick={() => router.navigate(`/${role}/showcase/${showcase.id}`)}>
-            <span className="small"><Icon name="star" size={12}/> {role === 'g' ? t('showcase.nextFor', {name: personName(performerName(performer)).split(' ')[0]}) : t('showcase.nextYours')}</span>
-            <span className="strong">{showcase.name}</span>
-            <span className="small">{[`${dayLong(slot.date)} · ${timeRange(slot.start, slot.end)}`, slot.theme].filter(Boolean).join(' · ')}</span>
-        </button>
+        <ShowcaseCard label={role === 'g' ? t('showcase.nextFor', {name: personName(performerName(performer)).split(' ')[0]}) : t('showcase.nextYours')}
+                      name={showcase.name} sub={[`${dayLong(slot.date)} · ${timeRange(slot.start, slot.end)}`, slot.theme].filter(Boolean).join(' · ')}
+                      onClick={() => router.navigate(`/${role}/showcase/${showcase.id}`)}/>
     );
 }

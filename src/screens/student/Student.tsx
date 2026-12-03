@@ -607,7 +607,7 @@ export function Account() {
     const [school, setSchool] = useState('');
     const [sure, setSure] = useState(false);
     const schools = (guardian ? GUARDIAN_SCHOOLS : SOFIA_SCHOOLS).map(id => ({value: id, label: SCHOOLS[id].name}));
-    const email = LIVE.on ? ME.email : guardian ? 'daniela.vega@correo.mx' : 'sofia.ramirez@correo.mx';
+    const email = LIVE.on ? ME.email : guardian ? 'prueba.daniela.vega@kokoasoft.com' : 'prueba.sofia.ramirez@kokoasoft.com';
     return (
         <Screen title={t('account.title')}
                 footer={<>
@@ -682,7 +682,7 @@ export function Profile() {
                                         const problem = await saveOwnDetails(name, phone, email);
                                         if (problem) return toast(t('live.refused', {reason: problem}));
                                     }
-                                    const was = LIVE.on ? LIVE.email : 'daniela.vega@correo.mx';
+                                    const was = LIVE.on ? LIVE.email : 'prueba.daniela.vega@kokoasoft.com';
                                     toast(email.trim().toLowerCase() !== was.toLowerCase() ? t('form.emailSent', {email: email.trim()}) : t('form.saved'));
                                     router.back('/g/account');
                                 }}>{t('form.saveChanges')}</button>}>
@@ -704,7 +704,7 @@ export function DeleteSent() {
                                 onClick={() => router.navigate('/delete-link')}>{t('proto.openEmailLink')}</button>}>
             <div className="done">
                 <span className="avatar avatar-lg"><Icon name="mail" size={40}/></span>
-                <p className="big">{t('deleteSent.body', {email: LIVE.on ? ME.email : guardian ? 'daniela.vega@correo.mx' : 'sofia.ramirez@correo.mx'})}</p>
+                <p className="big">{t('deleteSent.body', {email: LIVE.on ? ME.email : guardian ? 'prueba.daniela.vega@kokoasoft.com' : 'prueba.sofia.ramirez@kokoasoft.com'})}</p>
             </div>
         </Screen>
     );

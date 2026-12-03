@@ -9,7 +9,7 @@ import {t} from '../../lib/texts';
 import {addDays, dayLong, dayMonth, dayShort, money, monthYear, personName, time, timeRange, weekdayLetter, weekdayLong, weekdayOf, weekdayShort} from '../../lib/format';
 import {classById, classesOf, CLASSES, ENROLLMENTS, isVacationDate, PACKAGES, PRICES, roomName, schoolOfClass, SCHOOLS, SESSIONS, studentById, teacherName, TODAY, TRIALS_TAKEN, type SchoolClass, SOFIA_SCHOOLS, ME, GUARDIAN_SCHOOLS, packageLabel, hasClasses, noClasses} from '../../mock/data';
 import {Screen} from '../../ui/Screen';
-import {Empty, ListRow, MenuText, Segmented, SelectField} from '../../ui/Fields';
+import {Empty, ListRow, MenuText, Segmented, SelectField, SearchField} from '../../ui/Fields';
 import {useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {ShowcaseDayCards} from '../shared/ShowcaseView';
 import {DoneMessage, NoClassesBanner, SchoolChip, SchoolLogo, SessionCard, sessionDot} from '../shared/pieces';
@@ -70,8 +70,11 @@ export function Classes() {
         && !mineAll.some(enrollment => enrollment.classId === item.id) && !packageCovers(student, item.id));
     const schools = [...new Set(offered.map(schoolOfClass))];
     const rank = (item: SchoolClass) => placesLeft(item) === 0 ? 2 : clashOf(student, item) ? 1 : 0;
+    // With many classes, a search too (by class or teacher); once one school is picked, the day row is enough.
+    const [search, setSearch] = useState('');
+    const found = (item: SchoolClass) => !search.trim() || `${item.name} ${teacherName(item.teacher)}`.toLowerCase().includes(search.trim().toLowerCase());
     const catalogue = offered
-        .filter(item => (!day || item.slots.some(slot => slot.weekday === day)) && (school === 'all' || schoolOfClass(item) === school))
+        .filter(item => (!day || item.slots.some(slot => slot.weekday === day)) && (school === 'all' || schoolOfClass(item) === school) && found(item))
         .sort((a, b) => rank(a) - rank(b) || (a.slots[0]?.weekday ?? 0) - (b.slots[0]?.weekday ?? 0) || (a.slots[0]?.start ?? '').localeCompare(b.slots[0]?.start ?? ''));
     const mine = mineAll.filter(enrollment => school === 'all' || (enrollment.classId ? schoolOfClass(classById(enrollment.classId)) : PACKAGES.find(pack => pack.id === enrollment.packageId)?.school ?? 'colibri') === school);
     const many = offered.length > 8;
@@ -123,6 +126,7 @@ export function Classes() {
             {join === 'classes' && (
                 <>
                     {/* One school picked: its classes are few enough for the day row alone. */}
+                    {many && school === 'all' && <SearchField id="cl-search" label={t('classes.search')} value={search} onChange={setSearch}/>}
                     {many && (
                         <div className="day-filter">
                             <span className="small muted">{t('dayFilter.label')}</span>

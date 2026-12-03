@@ -9,6 +9,12 @@ screens still run as the clickable prototype with invented data (`src/mock/`), w
 (`VITE_APP_HOST`, `VITE_ADMIN_HOST`) never shows. The data model and rules below are what the
 database implements.
 
+Kokoasoft's shared guidelines apply here too (this file wins where they differ):
+
+@../Kokoasoft/ClaudeCommonFiles/CODE-GUIDELINES.md
+@../Kokoasoft/ClaudeCommonFiles/UI-UX-GUIDELINES.md
+@../Kokoasoft/ClaudeCommonFiles/PRIVACY-GUIDELINES.md
+
 ## Words used here
 
 The owner's words, and what they mean in this project. Code uses the English column; English screens
@@ -67,6 +73,10 @@ Same as VetClinicTracker (`../VetClinicTracker`), which is the reference for pat
 - Kokoasoft's email addresses (the admin sign-in, privacy, the no-reply sender…) are listed once in
   `docs/kokoasoft-emails.md`: reuse them, in English, and add a row there before using a new one.
 - Never put the secret / service_role key in the app.
+- Rate limits: the public links (invitation, guardian's consent, guardian's deletion confirmation)
+  allow 20 calls a minute per caller in `accept-invite` (`rate_hit`, a hash of the address); the
+  emails a signed-in person makes the app send, 60 an hour (`email_outbox` trigger); usage events, 60
+  a minute per login.
 
 ## Data model (draft)
 

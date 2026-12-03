@@ -39,11 +39,14 @@ const pct = (value: number) => `${Math.round(value * 100)}%`;
 const inSentence = monthInSentence;
 
 /** Up or down against last month, in the colour of whether that's good for the school. */
-function Trend({now, last, higherIsBetter, kind}: {
+/** Up or down against before (last month, or `against`: another función), in its colour. */
+export function Trend({now, last, higherIsBetter, kind, against}: {
     now: number;
     last: number;
     higherIsBetter: boolean;
-    kind: 'points' | 'money' | 'count'
+    kind: 'points' | 'money' | 'count';
+    /** What it's compared with, named; last month when not given. */
+    against?: string;
 }) {
     // Points are compared as shown (whole points), so a difference too small to show reads as level.
     const diff = kind === 'points' ? Math.round(now * 100) - Math.round(last * 100) : now - last;
@@ -52,7 +55,7 @@ function Trend({now, last, higherIsBetter, kind}: {
     const amount = kind === 'points' ? t('ins.points', {n: Math.abs(diff)}) : kind === 'money' ? money(Math.abs(diff)) : String(Math.abs(diff));
     return (
         <span className="trend" data-tone={tone}>
-            {diff > 0 ? '▲' : diff < 0 ? '▼' : '='} {t('ins.vs', {amount, month: inSentence('2026-10-01')})}
+            {diff > 0 ? '▲' : diff < 0 ? '▼' : '='} {against ? t('sum.vs', {amount, name: against}) : t('ins.vs', {amount, month: inSentence('2026-10-01')})}
         </span>
     );
 }

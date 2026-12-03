@@ -302,3 +302,17 @@ export const classWhen = (item: SchoolClass) => {
 };
 
 export const classSlots = (item: SchoolClass) => item.slots.map(slot => `${weekdayShort(slot.weekday)} ${timeRange(slot.start, slot.end)}`).join(' · ');
+
+/**
+ * A card about a función, in its colour: what it's about (with the star), the función's name, and a
+ * line under it; tapping it opens the función (or what the card says).
+ */
+export function ShowcaseCard({label, name, sub, onClick}: { label: ReactNode; name: string; sub: ReactNode; onClick: () => void }) {
+    return (
+        <button type="button" className="card card-showcase" onClick={onClick}>
+            <span className="small"><Icon name="star" size={12}/> {label}</span>
+            <span className="strong">{name}</span>
+            <span className="small">{sub}</span>
+        </button>
+    );
+}

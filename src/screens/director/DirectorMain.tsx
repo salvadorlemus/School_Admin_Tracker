@@ -30,7 +30,7 @@ import {Avatar, Carousel, Check, DateField, Empty, ListRow, NumberField, SearchF
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {resultsToDo} from '../shared/Reviews';
-import {DoneMessage, DotLegend, GrowthPausedBanner, NoClassesBanner, ProofChip, SessionCard, SessionBody, sessionDot} from '../shared/pieces';
+import {DoneMessage, DotLegend, GrowthPausedBanner, NoClassesBanner, ProofChip, SessionCard, SessionBody, sessionDot, ShowcaseCard} from '../shared/pieces';
 import {billingOf, directorGrowthPaused, proofReviewPressure} from '../../mock/admin';
 import {byOldest, isDefaultMethod, schoolMethods, waitingOverADay, type PaymentMethod} from '../../mock/data';
 import {savePaymentMethods} from '../../mock/changes';
@@ -329,11 +329,8 @@ function MonthView() {
             <>
                 <NoClassesBanner school={currentSchool()} date={date}/>
                 {showcasesOn(date).map(({showcase, slots}) => (
-                    <button key={showcase.id} type="button" className="card card-showcase" onClick={() => router.navigate(`/d/showcases/${showcase.id}`)}>
-                        <span className="small"><Icon name="star" size={12}/> {t('showcase.chip')}</span>
-                        <span className="strong">{showcase.name}</span>
-                        <span className="small">{`${timeRange(slots[0].start, slots.at(-1)?.end ?? slots[0].end)} · ${t('showcase.slotsCount', {n: slots.length})}`}</span>
-                    </button>
+                    <ShowcaseCard key={showcase.id} label={t('showcase.chip')} name={showcase.name} sub={`${timeRange(slots[0].start, slots.at(-1)?.end ?? slots[0].end)} · ${t('showcase.slotsCount', {n: slots.length})}`}
+                                  onClick={() => router.navigate(`/d/showcases/${showcase.id}`)}/>
                 ))}
                 {list.length === 0 && showcasesOn(date).length === 0 && !noClasses(currentSchool(), date) && <Empty>{t('cal.noSessions')}</Empty>}
                 {list.map(session => (

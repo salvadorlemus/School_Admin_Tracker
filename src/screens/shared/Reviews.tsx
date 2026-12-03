@@ -17,7 +17,7 @@ import {
     type ReviewResult,
     type Scores
 } from '../../mock/reviews';
-import {DoneMessage} from './pieces';
+import {DoneMessage, ShowcaseCard} from './pieces';
 import {Screen} from '../../ui/Screen';
 import {Empty, ListRow, Segmented} from '../../ui/Fields';
 import {Banner, Chip} from '../../ui/Display';
@@ -42,12 +42,8 @@ export function RatePrompt({role}: { role: 's' | 'g' }) {
     if (!showcase || !dates) return null;
     const n = pending.filter(row => row.showcaseId === showcase.id).length;
     return (
-        <button type="button" className="card card-showcase"
-                onClick={() => router.navigate(`/${role}/showcase/${showcase.id}`)}>
-            <span className="small"><Icon name="star" size={12}/> {t('reviews.prompt')}</span>
-            <span className="strong">{showcase.name}</span>
-            <span className="small">{t('reviews.promptSub', {n, when: dayLong(dates.closes)})}</span>
-        </button>
+        <ShowcaseCard label={t('reviews.prompt')} name={showcase.name} sub={t('reviews.promptSub', {n, when: dayLong(dates.closes)})}
+                      onClick={() => router.navigate(`/${role}/showcase/${showcase.id}`)}/>
     );
 }
 
@@ -148,11 +144,9 @@ export function ResultsReadyCard() {
         const dates = reviewDates(showcase);
         if (!mine || !dates) return [];
         return [(
-            <button key={showcase.id} type="button" className="card card-showcase" onClick={() => router.navigate(`/t/showcase/${showcase.id}`)}>
-                <span className="small"><Icon name="star" size={12}/> {t('reviews.readyTitle')}</span>
-                <span className="strong">{showcase.name}</span>
-                <span className="small">{t(mine.answers === 1 ? 'reviews.answersOne' : 'reviews.answers', {n: mine.answers, avg: overall(mine.scores).toFixed(1)})} · {t('reviews.until', {when: dayLong(dates.gone)})}</span>
-            </button>
+            <ShowcaseCard key={showcase.id} label={t('reviews.readyTitle')} name={showcase.name}
+                          sub={`${t(mine.answers === 1 ? 'reviews.answersOne' : 'reviews.answers', {n: mine.answers, avg: overall(mine.scores).toFixed(1)})} · ${t('reviews.until', {when: dayLong(dates.gone)})}`}
+                          onClick={() => router.navigate(`/t/showcase/${showcase.id}`)}/>
         )];
     })}</>;
 }
