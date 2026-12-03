@@ -72,6 +72,3 @@ export function useStaffCard({name: initialName, phone: initialPhone, email: ini
     };
 }
 
-export function StaffCardFields(props: Parameters<typeof useStaffCard>[0]) {
-    return useStaffCard(props).body;
-}

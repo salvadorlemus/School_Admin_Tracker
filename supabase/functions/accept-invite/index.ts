@@ -70,6 +70,13 @@ Deno.serve(async request => {
     };
     const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {auth: {persistSession: false}});
 
+    // No login here: each caller (a hash of their address, never the address) gets 20 calls a minute.
+    const address = (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown';
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`accept-invite:${address}`)));
+    const bucket = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+    const {data: allowed} = await admin.rpc('rate_hit', {bucket, max_hits: 20});
+    if (allowed === false) return reply({error: 'busy'}, 429);
+
     // ---- A minor's guardian (no login) confirming the deletion of the minor's data ----
     if (deletion !== undefined) {
         if (typeof deletion !== 'string' || deletion.length > 100) return reply({error: 'link'}, 400);

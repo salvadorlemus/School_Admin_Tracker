@@ -35,4 +35,5 @@ Create the mailbox (or an alias forwarding to the owner) only when a product sta
 - No new address per product (`lyra-support@…`): the product goes in the email's subject or display name.
 - Apps never use a personal address (no `@outlook.com` or `@gmail.com` in code, docs or settings).
 - Test logins are `prueba.…@kokoasoft.com` (`prueba.admin@`, `prueba.maestra@`…), never one of the addresses above, and
-  have no mailbox: see `docs/test-accounts.md`. The `prueba.` prefix is reserved for them.
+  have no mailbox: see `docs/test-accounts.md`. The `prueba.` prefix is reserved for them, and for invented
+  people in sample and prototype data.

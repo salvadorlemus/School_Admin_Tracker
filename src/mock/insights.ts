@@ -1,5 +1,5 @@
 import {LIVE} from '../live/state';
-import {attendanceOf, CLASSES, classById, pricesOf, PROOFS, rosterOf, schoolOfClass, type Session, SESSIONS, type Student, STUDENTS, studentsOf, teacherName, TODAY} from './data';
+import {attendanceOf, CLASSES, classById, pricesOf, PROOFS, rosterOf, schoolOfClass, type Session, SESSIONS, type Student, STUDENTS, studentsOf, TODAY} from './data';
 import {monthPayment, payRule, sessionPay} from './pay';
 
 /**
@@ -75,17 +75,6 @@ export const trialTotal = () => ({
 });
 
 export const trialTone = (rate: number) => toneUp(rate, 0.5, 0.3);
-
-/** Per teacher: whose trials convert. */
-export const trialsByTeacher = () => {
-    const map = new Map<string, { trials: number; enrolled: number }>();
-    for (const row of TRIALS) {
-        const teacher = classById(row.classId).teacher;
-        const sum = map.get(teacher) ?? {trials: 0, enrolled: 0};
-        map.set(teacher, {trials: sum.trials + row.trials, enrolled: sum.enrolled + row.enrolled});
-    }
-    return [...map.entries()].map(([teacher, sum]) => ({teacher, name: teacherName(teacher), ...sum}));
-};
 
 // ---- 3. How full the classes are, and the time slots that fill ----
 

@@ -328,9 +328,9 @@ export function Register() {
     const [kids, setKids] = useState<string[]>(LIVE.on ? [''] : REGISTER_SAMPLE.kids);
     const [day, setDay] = useState(grown ? String(grown.paymentDay) : '');
     const [guardianName, setGuardianName] = useState(LIVE.on ? '' : REGISTER_SAMPLE.guardian);
-    const [guardianEmail, setGuardianEmail] = useState(LIVE.on ? '' : 'rosa.paz@correo.mx');
+    const [guardianEmail, setGuardianEmail] = useState(LIVE.on ? '' : 'prueba.rosa.paz@kokoasoft.com');
     const [adultName, setAdultName] = useState(grown ? grown.name : LIVE.on ? '' : REGISTER_SAMPLE.adult);
-    const [adultEmail, setAdultEmail] = useState(LIVE.on ? '' : adult ? 'emilio.sanchez@correo.mx' : 'ivan.cruz@correo.mx');
+    const [adultEmail, setAdultEmail] = useState(LIVE.on ? '' : adult ? 'prueba.emilio.sanchez@kokoasoft.com' : 'prueba.ivan.cruz@kokoasoft.com');
     const [busy, setBusy] = useState(false);
     const [oldEnough, setOldEnough] = useState(false);
     const toast = useToast();

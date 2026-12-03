@@ -55,7 +55,7 @@ export function GuardianConsent({token}: { token: string }) {
         };
     }, [token]);
 
-    const errorText = (key: string) => t(({expired: 'consent.expired', used: 'consent.used', link: 'join.badLink'} as Record<string, TextKey>)[key] ?? 'join.error');
+    const errorText = (key: string) => t(({expired: 'consent.expired', used: 'consent.used', link: 'join.badLink', busy: 'join.busy'} as Record<string, TextKey>)[key] ?? 'join.error');
     const head = (
         <div className="row">
             <span className="brand"><span className="brand-name">{t('app.name')}</span><span className="small muted">{t('app.tagline')}</span></span>

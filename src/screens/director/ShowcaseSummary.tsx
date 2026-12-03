@@ -7,6 +7,7 @@ import {showcaseMoney, slotSales, TICKET_ORDERS} from '../../mock/tickets';
 import {EVALUATIONS, evaluationProgress, evaluationsClose, evaluationsClosed, ranking} from '../../mock/evaluations';
 import {overall, resultsOf, resultsShow, reviewDates} from '../../mock/reviews';
 import {Parts} from '../../ui/Display';
+import {Trend} from './Insights';
 
 type Tone = 'good' | 'watch' | 'bad';
 
@@ -44,22 +45,6 @@ const pct = (value: number) => `${Math.round(value * 100)}%`;
 const occupancyTone = (value: number): Tone => value >= 0.8 ? 'good' : value >= 0.5 ? 'watch' : 'bad';
 /** Students taking part: 30% of the active ones or more is good, 15% worth watching. */
 const shareTone = (value: number): Tone => value >= 0.3 ? 'good' : value >= 0.15 ? 'watch' : 'bad';
-
-/** Up or down against the función before, in its colour. */
-function Trend({now, last, kind, name}: {
-    now: number;
-    last: number;
-    kind: 'count' | 'money' | 'share';
-    name: string
-}) {
-    const diff = kind === 'share' ? Math.round(now * 100) - Math.round(last * 100) : now - last;
-    const tone: Tone = diff === 0 ? 'watch' : diff > 0 ? 'good' : 'bad';
-    const amount = kind === 'money' ? money(Math.abs(diff)) : kind === 'share' ? t('ins.points', {n: Math.abs(diff)}) : String(Math.abs(diff));
-    return <span className="trend" data-tone={tone}>{diff > 0 ? '▲' : diff < 0 ? '▼' : '='} {t('sum.vs', {
-        amount,
-        name
-    })}</span>;
-}
 
 /** One part of the summary: a big number in its colour, said in words too, and what's under it. */
 function Part({title, value, tone, trend, children}: {
@@ -105,9 +90,8 @@ export function ShowcaseSummary({showcase}: { showcase: Showcase }) {
                 {priced && (
                     <Part title={t('sum.audience')} value={now.seats ? pct(now.occupancy) : String(now.sold)}
                           tone={now.seats ? occupancyTone(now.occupancy) : undefined}
-                          trend={before && (now.seats ? <Trend now={now.occupancy} last={before.occupancy} kind="share"
-                                                               name={previous?.name ?? ''}/>
-                              : <Trend now={now.sold} last={before.sold} kind="count" name={previous?.name ?? ''}/>)}>
+                          trend={before && (now.seats ? <Trend now={now.occupancy} last={before.occupancy} higherIsBetter kind="points" against={previous?.name}/>
+                              : <Trend now={now.sold} last={before.sold} higherIsBetter kind="count" against={previous?.name}/>)}>
                         <Parts className="small"
                                items={[t('sum.sold', {n: now.sold}), t('sum.came', {n: now.came}), t('sum.noShow', {n: Math.max(0, now.sold - now.came)})]}/>
                         <ul className="list">
@@ -131,8 +115,7 @@ export function ShowcaseSummary({showcase}: { showcase: Showcase }) {
                 )}
                 {priced && (
                     <Part title={t('tickets.income')} value={money(now.totals.income)}
-                          trend={before && <Trend now={now.totals.income} last={before.totals.income} kind="money"
-                                                  name={previous?.name ?? ''}/>}>
+                          trend={before && <Trend now={now.totals.income} last={before.totals.income} higherIsBetter kind="money" against={previous?.name}/>}>
                         <Parts className="small" items={[
                             t('sum.perTicket', {amount: money(now.totals.tickets ? Math.round(now.totals.income / now.totals.tickets) : 0)}),
                             ...(now.presale ? [t('sum.presale', {n: now.presale})] : []),
@@ -154,7 +137,7 @@ export function ShowcaseSummary({showcase}: { showcase: Showcase }) {
                 )}
                 <Part title={t('sum.participation')} value={pct(now.share)} tone={shareTone(now.share)}
                       trend={before &&
-                          <Trend now={now.share} last={before.share} kind="share" name={previous?.name ?? ''}/>}>
+                          <Trend now={now.share} last={before.share} higherIsBetter kind="points" against={previous?.name}/>}>
                     <Parts className="small"
                            items={[t('sum.performers', {n: now.performers}), t('sum.solos', {n: now.solos}),
                                ...(now.repeated ? [t('sum.repeated', {n: now.repeated})] : [])]}/>

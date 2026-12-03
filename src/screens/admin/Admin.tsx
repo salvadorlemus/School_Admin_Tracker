@@ -228,7 +228,7 @@ export function SchoolCreated() {
     const router = useRouter();
     const toast = useToast();
     const name = router.query.get('name') || NEW_SCHOOL;
-    const email = router.query.get('email') || 'rosa.garza@aereodelsur.mx';
+    const email = router.query.get('email') || 'prueba.rosa.garza@kokoasoft.com';
     return (
         <Screen title={t('admin.newSchool')} back="/a/schools" nav={false}
                 footer={<div className="btn-row">
