@@ -231,7 +231,7 @@ function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
                     <ul className="list">
                         {classes.map(item => (
                             <ListRow key={item.title} title={item.title} sub={item.sub}
-                                     right={endsOn(item.title) ? <Chip>{t('dstu.endsOn', {when: dayMonth(endsOn(item.title) ?? '')})}</Chip> : <button type="button" className="btn btn-ghost-danger btn-sm"
+                                     right={endsOn(item.title) ? <Chip>{t('dstu.endsOn', {when: dayMonth(endsOn(item.title) ?? '')})}</Chip> : <button type="button" className="btn btn-danger-outline btn-sm"
                                                     onClick={async () => {
                                                         if (await confirm({
                                                             title: t('dstu.endTitle', {name: item.title}),
@@ -956,7 +956,7 @@ export function PackageForm({id}: { id: string }) {
             {pack && <p className="small muted">{t('pack.holders', {n: holders.length})}</p>}
             <div className="section-head">
                 <h2 className="section-title">{t('pack.covers', {n: covers.length, of: classes.length})}</h2>
-                <button type="button" className="btn btn-ghost btn-sm" disabled={paused} onClick={() => setCovers(allOn ? [] : classes.map(item => item.id))}>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={paused} onClick={() => setCovers(allOn ? [] : classes.map(item => item.id))}>
                     {t(allOn ? 'pack.none' : 'pack.all')}</button>
             </div>
             <div className="day-filter">
@@ -1026,7 +1026,7 @@ export function Terms() {
                 {!showAll && waiting.length > 2 && <ListRow title={t('dterms.andMore', {n: waiting.length - 2})} onClick={() => setShowAll(true)}/>}
             </ul>
             {showAll && (
-                <button type="button" className="btn btn-ghost btn-sm self-center" aria-controls="terms-waiting"
+                <button type="button" className="btn btn-secondary btn-sm self-center" aria-controls="terms-waiting"
                         onClick={() => setShowAll(false)}>{t('dterms.showLess')}</button>
             )}
             <h2 className="section-title">{t('dterms.versions')}</h2>

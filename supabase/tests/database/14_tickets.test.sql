@@ -2,7 +2,7 @@
 -- screenshot (issued once a director confirms it), sold at reception, one code per person, used once.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(49);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -76,7 +76,7 @@ select lives_ok($$ insert into payment_proof (id, school_id, student_id, method,
             pg_temp.id('A') || '/proofs/' || pg_temp.id('p_student') || '/' || pg_temp.id('proof1') || '.jpg', pg_temp.id('o1')) $$,
     'the student uploads the screenshot for their purchase');
 select is((select expected from payment_proof where id = pg_temp.id('proof1')), 600.00::numeric(10,2), 'checked against the purchase''s total');
-select throws_ok($$ select public.cancel_ticket_order(pg_temp.id('o1')) $$, '22023', null, 'a purchase with a screenshot sent can''t be dropped');
+select throws_ok($$ select public.cancel_ticket_order(pg_temp.id('o1')) $$, '42501', null, 'the buyer never drops a purchase: it waits for its screenshot');
 select pg_temp.act_as(pg_temp.id('u_peer'));
 select is((select count(*)::int from ticket_order), 0, 'another student doesn''t see the purchase');
 
@@ -93,7 +93,10 @@ select is((select count(*)::int from ticket), 4, 'the buyer sees their tickets')
 
 -- Dropping a purchase not paid yet.
 insert into ids select 'o2', public.buy_tickets(pg_temp.id('b2'), pg_temp.id('p_student'), 1);
-select lives_ok($$ select public.cancel_ticket_order(pg_temp.id('o2')) $$, 'an unpaid purchase can be dropped');
+select throws_ok($$ select public.cancel_ticket_order(pg_temp.id('o2')) $$, '42501', null, 'not even an unpaid one');
+select pg_temp.act_as(pg_temp.id('u_dir'));
+select lives_ok($$ select public.cancel_ticket_order(pg_temp.id('o2')) $$, 'a director drops an unpaid purchase');
+select pg_temp.act_as(pg_temp.id('u_student'));
 select is((select state::text from ticket_order where id = pg_temp.id('o2')), 'cancelled', 'it''s cancelled, nothing to refund');
 
 -- ---- At reception ----

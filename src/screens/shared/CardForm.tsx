@@ -92,7 +92,7 @@ export function PeopleEditor({people, setPeople, minor, kids, mode}: {
             {people.filter(person => person.emergency).map(person => card(person, false))}
             {!people.some(person => person.emergency) && <p className="empty">{t('card.noEmergency')}</p>}
             <button type="button" className="btn btn-secondary" onClick={() => sheet.show('new-emergency')}>
-                <Icon name="plus"/>{t('form.addContact')}
+                <Icon name="plus"/>{t('btn.addContact')}
             </button>
             {minor && (
                 <>
@@ -100,7 +100,7 @@ export function PeopleEditor({people, setPeople, minor, kids, mode}: {
                     <p className="hint">{t('form.pickupHint')}</p>
                     {people.filter(person => person.pickup).map(person => card(person, true))}
                     <button type="button" className="btn btn-secondary" onClick={() => sheet.show('new-pickup')}>
-                        <Icon name="plus"/>{t('form.addPickup')}
+                        <Icon name="plus"/>{t('btn.addPickup')}
                     </button>
                 </>
             )}

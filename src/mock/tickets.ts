@@ -98,7 +98,16 @@ export const TICKET_ORDERS: TicketOrder[] = [
         state: 'pending',
         createdAt: '2026-11-26'
     },
+    // Two waiting on their screenshot: Sofía's sent (the director hasn't decided), Valentina's rejected.
+    {id: 'to-sofia-2', school: 'colibri', showcaseId: 'sc-colibri', slotId: 'cs-1', student: 'sofia', quantity: 2, unitPrice: 120, channel: 'app', state: 'pending', createdAt: '2026-11-25'},
+    {id: 'to-valentina', school: 'colibri', showcaseId: 'sc-colibri', slotId: 'cs-1', student: 'valentina', quantity: 1, unitPrice: 120, channel: 'app', state: 'pending', createdAt: '2026-11-24'},
 ];
+
+PROOFS.push(
+    {id: 'pt-sofia-2', student: 'sofia', school: 'colibri', covers: 'tickets:to-sofia-2', method: 'transfer', amount: 240, sent: '2026-11-25', sentAt: '20:14', state: 'uploaded'},
+    {id: 'pt-valentina', student: 'valentina', school: 'colibri', covers: 'tickets:to-valentina', method: 'transfer', amount: 100, sent: '2026-11-24', sentAt: '18:03', state: 'rejected',
+        reason: 'El monto no coincide con el total de la compra.'},
+);
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode = (showcaseId: string): string => {
@@ -179,6 +188,22 @@ export function slotSales(slotId: string): { sold: number; pending: number; used
     };
 }
 
+/** A función's money: confirmed income and tickets, what's still to confirm, and the confirmed by where it was sold. */
+export function showcaseMoney(showcaseId: string) {
+    const orders = TICKET_ORDERS.filter(order => order.showcaseId === showcaseId && order.state !== 'cancelled');
+    const confirmed = orders.filter(order => order.state === 'confirmed');
+    const pending = orders.filter(order => order.state === 'pending');
+    const sum = (list: TicketOrder[]) => list.reduce((total, order) => total + orderTotal(order), 0);
+    const count = (list: TicketOrder[]) => list.reduce((total, order) => total + order.quantity, 0);
+    return {
+        income: sum(confirmed), tickets: count(confirmed), pendingMoney: sum(pending), pendingTickets: count(pending),
+        byChannel: (['app', 'reception', 'door'] as const).map(channel => {
+            const here = confirmed.filter(order => order.channel === channel);
+            return {channel, tickets: count(here), income: sum(here)};
+        }),
+    };
+}
+
 /** A bloque that still sells: its función has a price and the bloque isn't over. */
 export const selling = (showcase: Showcase, slot: ShowcaseSlot) => showcase.ticketPrice !== undefined && (slot.date > TODAY || (slot.date === TODAY && slot.end > NOW));
 
@@ -237,13 +262,6 @@ export async function buyTickets(showcase: Showcase, slotId: string, student: st
         createdAt: TODAY
     });
     return {id};
-}
-
-export async function cancelOrder(order: TicketOrder): Promise<string | null> {
-    const problem = await setup.cancelTicketOrder(order.id);
-    if (problem || LIVE.on) return problem;
-    order.state = 'cancelled';
-    return null;
 }
 
 function issue(order: TicketOrder) {

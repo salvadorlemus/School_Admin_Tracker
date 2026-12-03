@@ -97,7 +97,7 @@ export function SignIn() {
                 {error && <Banner tone="error" small role="alert">{error}</Banner>}
                 {note && !error && <Banner small role="status">{note}</Banner>}
                 <button type="submit" className="btn btn-lg" disabled={busy}>{t(busy ? 'signIn.busy' : 'signIn.submit')}</button>
-                <button type="button" className="btn btn-ghost" onClick={async event => {
+                <button type="button" className="link-btn self-center" onClick={async event => {
                     const typed = String(new FormData(event.currentTarget.form ?? undefined).get('email') ?? '').trim();
                     if (!/^\S+@\S+\.\S+$/.test(typed)) return setError(t('signIn.forgotNeedEmail'));
                     const problem = await sendPasswordLink(typed);
@@ -115,7 +115,7 @@ export function SignIn() {
                     <p className="hint">{t('proto.note')}</p>
                 </>
             )}
-            <button type="button" className="btn btn-ghost btn-sm self-center" onClick={() => router.navigate('/legal')}>{t('legal.link')}</button>
+            <button type="button" className="link-btn self-center" onClick={() => router.navigate('/legal')}>{t('legal.link')}</button>
             <p className="version">{t('app.version', {version: __APP_VERSION__})}</p>
         </BareScreen>
     );

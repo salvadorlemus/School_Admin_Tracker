@@ -1,4 +1,4 @@
-import {attendanceOf, BOARD, classById, NOW, SESSIONS, studentById, TODAY, type SchoolId} from './data';
+import {attendanceOf, BOARD, classById, NOW, SESSIONS, setShowcaseDays, studentById, TODAY, type SchoolId} from './data';
 import {addDays} from '../lib/format';
 import {currentSchool} from '../state/school';
 import {setup} from '../live/actions';
@@ -93,6 +93,9 @@ export const SHOWCASES: Showcase[] = [
     },
 ];
 
+// A función's days have no classes: every calendar shows that day's sessions as cancelled.
+setShowcaseDays((school, date) => SHOWCASES.some(showcase => showcase.school === school && showcase.slots.some(item => item.date === date)));
+
 /** A performer's name (staff read every student; a student only reads their own solos). */
 export const performerName = (performer: Performer) => studentById(performer.student).name;
 
@@ -124,7 +127,7 @@ export function slotDays(showcase: Showcase): { date: string; slots: ShowcaseSlo
 }
 
 /** The school's presentations with slots on a day, each with that day's slots (the calendar's). */
-export const showcasesOn = (date: string) => showcasesHere().map(showcase => ({showcase, slots: slotsOf(showcase).filter(item => item.date === date)}))
+export const showcasesOn = (date: string, school?: SchoolId) => (school ? SHOWCASES.filter(item => item.school === school) : showcasesHere()).map(showcase => ({showcase, slots: slotsOf(showcase).filter(item => item.date === date)}))
     .filter(item => item.slots.length > 0);
 
 export const lastDay = (showcase: Showcase) => slotsOf(showcase).at(-1)?.date ?? '';

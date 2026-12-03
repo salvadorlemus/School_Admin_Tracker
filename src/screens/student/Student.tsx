@@ -1,6 +1,6 @@
 import {supabase} from '../../lib/supabase';
 import {orderProof, orderSlot, ordersOf, orderTotal, ticketsLabel} from '../../mock/tickets';
-import {BOARD_READERS} from '../../mock/data';
+import {BOARD_READERS, hasClasses} from '../../mock/data';
 import {NextPerformance} from '../shared/ShowcaseView';
 import {RatePrompt} from '../shared/Reviews';
 import {saveCardEdit, saveOwnDetails} from '../../live/cards';
@@ -126,7 +126,7 @@ function GuardianHomeBody() {
     const first = kid.name.split(' ')[0];
     // Something to do about this child's payments: a fee owed, or a rejected screenshot.
     const due = plansFor(true).find(plan => plan.key.startsWith(kid.id) && (plan.owed || plan.state === 'rejected'));
-    const upcoming = SESSIONS.filter(session => classesOf(kid.id).includes(session.classId) && session.date > TODAY).slice(0, 4);
+    const upcoming = SESSIONS.filter(session => classesOf(kid.id).includes(session.classId) && session.date > TODAY && hasClasses(session)).slice(0, 4);
     const [next, setNext] = useQueryIndex('next', upcoming.length);
     const classSheet = useSheetRoute('class');
     const loading = useBriefLoading('guardian-kid', kid.id);
@@ -609,7 +609,7 @@ export function Account() {
     return (
         <Screen title={t('account.title')}
                 footer={<>
-                    <button type="button" className="btn btn-ghost-danger" onClick={() => sheet.show()}>
+                    <button type="button" className="btn btn-danger-outline" onClick={() => sheet.show()}>
                         <Icon name="trash"/>{t('account.wantDelete')}
                     </button>
                     <SignOutButton/>

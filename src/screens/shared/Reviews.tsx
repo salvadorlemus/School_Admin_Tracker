@@ -1,9 +1,10 @@
 import {useState} from 'react';
 import {t} from '../../lib/texts';
-import {dayLong, personName} from '../../lib/format';
+import {dayLong, dayMonth as dayMonthOf, personName} from '../../lib/format';
 import {useEntryState, useRouter} from '../../lib/router';
 import {BOARD_READERS, STAFF_ME, studentById, teacherName} from '../../mock/data';
-import {showcaseById, type Showcase} from '../../mock/showcases';
+import {showcaseById, showcasesHere, type Showcase} from '../../mock/showcases';
+import {SEEN} from '../../mock/changes';
 import {
     overall,
     rateTeacher,
@@ -133,6 +134,34 @@ export function RateTeacher({id, student, teacher, role}: {
     );
 }
 
+/**
+ * On a teacher's My schedule, while their results show: a card saying they're ready, opening the
+ * función (the results live there, and the función's day has passed off the calendar's view).
+ */
+export function ResultsReadyCard() {
+    const router = useRouter();
+    return <>{showcasesHere().filter(resultsShow).flatMap(showcase => {
+        const mine = resultsOf(showcase.id).find(row => row.teacher === STAFF_ME.t);
+        const dates = reviewDates(showcase);
+        if (!mine || !dates) return [];
+        return [(
+            <button key={showcase.id} type="button" className="card card-showcase" onClick={() => router.navigate(`/t/showcase/${showcase.id}`)}>
+                <span className="small"><Icon name="star" size={12}/> {t('reviews.readyTitle')}</span>
+                <span className="strong">{showcase.name}</span>
+                <span className="small">{t(mine.answers === 1 ? 'reviews.answersOne' : 'reviews.answers', {n: mine.answers, avg: overall(mine.scores).toFixed(1)})} · {t('reviews.until', {when: dayLong(dates.gone)})}</span>
+            </button>
+        )];
+    })}</>;
+}
+
+/** The directors' to-do while a función's results show and they haven't opened them. */
+export const resultsToDo = () => showcasesHere().filter(showcase => resultsShow(showcase) && resultsOf(showcase.id).length > 0 && !SEEN.has(`reviews:${showcase.id}`))
+    .map(showcase => ({
+        title: t('todo.reviewsReady'),
+        sub: t('todo.reviewsReadySub', {name: showcase.name, when: dayMonthOf(reviewDates(showcase)?.gone ?? '')}),
+        to: `/d/showcases/${showcase.id}`,
+    }));
+
 /** One teacher's results: how many answered, the overall average, and each criterion's. */
 function ResultCard({result, title}: { result: ReviewResult; title?: string }) {
     return (
@@ -170,6 +199,8 @@ export function ReviewResults({showcase, role}: { showcase: Showcase; role: 't' 
         );
     }
     if (!resultsShow(showcase)) return null;
+    // Opened: the director's to-do about them clears.
+    if (role === 'd') SEEN.add(`reviews:${showcase.id}`);
     const results = resultsOf(showcase.id).filter(row => role === 'd' || row.teacher === STAFF_ME.t)
         .sort((a, b) => teacherShort(a.teacher).localeCompare(teacherShort(b.teacher)));
     return (

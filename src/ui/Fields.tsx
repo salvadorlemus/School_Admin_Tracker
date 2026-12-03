@@ -402,8 +402,10 @@ function fewChips(chips: ReactNode): ReactNode {
     return <>{items.slice(0, 2)}<Chip tone="outline" aria-label={t('chip.moreN', {n: items.length - 2})}>+{items.length - 2}</Chip></>;
 }
 
-export function ListRow({title, sub, left, right, chips, onClick, fixed, oneLineTitle, current}: {
+export function ListRow({title, sub, left, right, chips, onClick, fixed, oneLineTitle, current, corner}: {
     title: ReactNode;
+    /** At the top right, beside the title: the school's chip, as on every card. */
+    corner?: ReactNode;
     sub?: ReactNode;
     left?: ReactNode;
     right?: ReactNode;
@@ -418,7 +420,12 @@ export function ListRow({title, sub, left, right, chips, onClick, fixed, oneLine
         <>
             {left}
             <span className="grow">
-                <span className="list-row-title">{title}</span>
+                {corner ? (
+                    <span className="list-row-head">
+                        <span className="list-row-title">{title}</span>
+                        {corner}
+                    </span>
+                ) : <span className="list-row-title">{title}</span>}
                 {sub && <span className="list-row-sub">{sub}</span>}
                 {chips && <span className="wrap">{fixed ? fewChips(chips) : chips}</span>}
             </span>

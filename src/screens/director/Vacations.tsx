@@ -96,7 +96,7 @@ export function Vacations() {
             {/* A whole week: the one of the last day picked (this week, before any). */}
             <div className="row wrap">
                 <button type="button" className="btn btn-secondary btn-sm" onClick={week}>{t('vacation.selectWeek')}</button>
-                {picked.length > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicked([])}>{t('vacation.clear')}</button>}
+                {picked.length > 0 && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPicked([])}>{t('vacation.clear')}</button>}
                 {picked.length > 0 && <span className="small muted">{t('vacation.selected', {n: picked.length})}</span>}
             </div>
         </Screen>

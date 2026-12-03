@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 import {t} from '../../lib/texts';
-import {dayShort, initials, timeRange, weekdayShort} from '../../lib/format';
-import {classById, FAMILY, isVacationDate, type ProofState, roomName, SCHOOL_LOGOS, type SchoolClass, type SchoolId, SCHOOLS, type Session, sessionById, type Student, type Teacher, teacherName, schoolOfSession} from '../../mock/data';
+import {dayLong, dayShort, initials, timeRange, weekdayShort} from '../../lib/format';
+import {classById, FAMILY, noClasses, vacationSpan, type ProofState, roomName, SCHOOL_LOGOS, type SchoolClass, type SchoolId, SCHOOLS, type Session, sessionById, type Student, type Teacher, teacherName, schoolOfSession} from '../../mock/data';
 import {teacherOf} from '../../mock/changes';
 import {directorGrowthPaused} from '../../mock/admin';
 import {currentSchool} from '../../state/school';
@@ -12,8 +12,9 @@ import {Banner, Chip} from '../../ui/Display';
 
 /** Pieces several roles' screens share: a session card, a student card, state chips, the finished screen. */
 
+/** The school's chip: one fixed width (ten letters; a longer name ends in "…"), always at a card's top right. */
 export function SchoolChip({school}: { school: SchoolId }) {
-    return <Chip tone="outline">{SCHOOLS[school].short}</Chip>;
+    return <Chip tone="outline" className="chip-school" title={SCHOOLS[school].name}>{SCHOOLS[school].short}</Chip>;
 }
 
 export function ProofChip({state}: { state: ProofState }) {
@@ -65,7 +66,9 @@ export function SessionBody({session, showDate, school, extra, hideClass}: {
 }) {
     const item = classById(session.classId);
     const cancelled = session.status === 'cancelled';
-    const vacation = isVacationDate(schoolOfSession(session), session.date);
+    const off = noClasses(schoolOfSession(session), session.date);
+    const vacation = off === 'vacation';
+    const showcaseDay = off === 'showcase';
     const when = `${showDate ? `${dayShort(session.date)} · ` : ''}${timeRange(session.start, session.end)}`;
     const replacement = session.replacementId ? sessionById(session.replacementId) : null;
     return (
@@ -76,11 +79,12 @@ export function SessionBody({session, showDate, school, extra, hideClass}: {
                     {school && <SchoolChip school={school}/>}
                 </span>
             </div>
-            {!hideClass && <span className={cancelled || vacation ? 'big strike' : 'big'}>{item.name}</span>}
-            {(cancelled || vacation || session.substitute || session.replaces) && (
+            {!hideClass && <span className={cancelled || off ? 'big strike' : 'big'}>{item.name}</span>}
+            {(cancelled || off || session.substitute || session.replaces) && (
                 <span className="wrap session-status-chips">
                     {cancelled && <Chip tone="cancelled">{t('chip.cancelled')}</Chip>}
                     {vacation && <Chip tone="vacation">{t('chip.vacation')}</Chip>}
+                    {showcaseDay && <Chip tone="vacation">{t('chip.showcaseDay')}</Chip>}
                     {session.substitute && <Chip tone="substitute">{t('chip.substitute')}</Chip>}
                     {session.replaces && <Chip>{t('chip.replacement')}</Chip>}
                 </span>
@@ -100,6 +104,32 @@ export function SessionBody({session, showDate, school, extra, hideClass}: {
     );
 }
 
+/** A session's dot on a month: a day without classes (vacation, función), cancelled, substitute, or given. */
+export const sessionDot = (session: Session) => {
+    const off = noClasses(schoolOfSession(session), session.date);
+    return off === 'vacation' ? 'vacation' : off || session.status === 'cancelled' ? 'cancelled' : session.substitute ? 'substitute' : 'class';
+};
+
+/**
+ * On a day without classes, in place of its sessions: why (vacation or a función), and for a
+ * vacation a card with its dates (a función's own card is the screen's, in its colour).
+ */
+export function NoClassesBanner({school, date}: { school: SchoolId; date: string }) {
+    const off = noClasses(school, date);
+    if (!off) return null;
+    if (off === 'showcase') return <Banner tone="vacation">{t('showcase.noClasses')}</Banner>;
+    const span = vacationSpan(school, date);
+    return (
+        <>
+            <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>
+            <article className="card card-vacation">
+                <span className="small"><Icon name="calendar" size={12}/> {t('vacation.cardTitle')}</span>
+                <span className="strong">{span.from === span.to ? dayLong(span.from) : t('vacation.span', {from: dayShort(span.from), to: dayShort(span.to)})}</span>
+            </article>
+        </>
+    );
+}
+
 /** A session as a card; a substitute or a cancellation shows in its colour. */
 export function SessionCard({session, showDate, school, onClick, extra, hideClass}: {
     session: Session;
@@ -109,7 +139,7 @@ export function SessionCard({session, showDate, school, onClick, extra, hideClas
     extra?: ReactNode;
     hideClass?: boolean;
 }) {
-    const css = isVacationDate(schoolOfSession(session), session.date) ? 'card card-vacation'
+    const css = noClasses(schoolOfSession(session), session.date) ? 'card card-vacation'
         : session.status === 'cancelled' ? 'card card-cancelled' : session.substitute ? 'card card-substitute' : 'card';
     const body = <SessionBody session={session} showDate={showDate} school={school} extra={extra} hideClass={hideClass}/>;
     return onClick

@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {ReviewResults} from '../shared/Reviews';
-import {TicketsPanel} from './ShowcaseTickets';
+import {TicketPrices, TicketsTab} from './ShowcaseTickets';
+import {selling} from '../../mock/tickets';
 import {t} from '../../lib/texts';
 import {dayLong, dayShort, listOf, personName, shortName, timeRange} from '../../lib/format';
 import {useEntryState, useRouter} from '../../lib/router';
@@ -48,7 +49,8 @@ import {
     SelectField,
     TextArea,
     TextField,
-    TimeField
+    TimeField,
+    Segmented,
 } from '../../ui/Fields';
 import {Banner, Chip} from '../../ui/Display';
 import {Icon} from '../../ui/Icon';
@@ -236,9 +238,20 @@ export function ShowcaseScreen({id}: { id: string }) {
     const over = isOver(showcase);
     const started = showcaseStarted(showcase);
     const post = pinnedPost(showcase);
+    // Two tabs: the función itself (its post, blocks, price, ratings) and its tickets (what came in,
+    // each block's sales, selling, the door), which is what the days around it are about.
+    const tickets = router.query.get('tab') === 'tickets' && showcase.slots.length > 0;
+    const sellsNow = showcase.slots.some(slot => selling(showcase, slot));
     return (
         <Screen title={showcase.name} subtitle={showcaseWhen(showcase)} back="/d/showcases" nav={false} wide
-                footer={<>
+                footer={tickets ? (showcase.ticketPrice !== undefined && (
+                    <>
+                        {sellsNow && <button type="button" className="btn btn-lg" onClick={() => router.navigate(`${router.path}?${new URLSearchParams({tab: 'tickets', sheet: 'sell'})}`)}>
+                            <Icon name="plus"/>{t('btn.sell')}</button>}
+                        <button type="button" className={sellsNow ? 'btn btn-secondary' : 'btn btn-lg'} onClick={() => router.navigate(`/d/showcases/${id}/door`)}>
+                            <Icon name="scan"/>{t('tickets.scan')}</button>
+                    </>
+                )) : <>
                     {!over && (
                         <button type="button" className="btn btn-lg"
                                 onClick={() => router.navigate(`/d/showcases/${id}/slots/new`)}>
@@ -263,13 +276,19 @@ export function ShowcaseScreen({id}: { id: string }) {
                 </>}>
             {problem && <Banner tone="error" role="alert"><span
                 className="strong">{t('showcase.saveFailed')}</span><span>{problem}</span></Banner>}
+            {showcase.slots.length > 0 && (
+                <Segmented label={t('showcase.view')} value={tickets ? 'tickets' : 'show'}
+                           onChange={value => router.replace(router.withQuery('tab', value === 'tickets' ? 'tickets' : null))}
+                           options={[{value: 'show', label: t('showcase.tabShow')}, {value: 'tickets', label: t('tickets.title')}]}/>
+            )}
+            {tickets ? <TicketsTab showcase={showcase}/> : <>
             {!over && post && (
                 <Banner tone="important">
                     <span
                         className="strong">{t('showcase.pinnedUntil', {when: dayLong(post.vars?.until || lastDay(showcase))})}</span>
                     {post.body && <span className="small">{post.body}</span>}
                     <button type="button" className="btn btn-secondary btn-sm self-start"
-                            onClick={() => more.show()}>{t('showcase.addInfo')}</button>
+                            onClick={() => more.show()}>{t('btn.editPost')}</button>
                 </Banner>
             )}
             {!over && !post && <Banner>{t('showcase.pinNeedsSlots')}</Banner>}
@@ -292,9 +311,10 @@ export function ShowcaseScreen({id}: { id: string }) {
                     </div>
                 </section>
             ))}
+            {/* A past función without tickets has nothing left to price. */}
+            {showcase.slots.length > 0 && !(over && showcase.ticketPrice === undefined) && <TicketPrices showcase={showcase}/>}
             <ReviewResults showcase={showcase} role="d"/>
-            {/* A past función without tickets has nothing left to sell. */}
-            {showcase.slots.length > 0 && !(over && showcase.ticketPrice === undefined) && <TicketsPanel showcase={showcase}/>}
+            </>}
             {/* Its name, in a popup: one field doesn't need a screen. */}
             <Sheet open={rename.open} onClose={rename.close} title={t('showcase.editDetails')}
                    footer={<>

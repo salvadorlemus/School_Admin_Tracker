@@ -22,14 +22,15 @@ import {
     weekdayShort
 } from '../../lib/format';
 import {useRouter} from '../../lib/router';
-import {classById, CLASSES, isVacationDate, PRICES, schoolOfClass, schoolOfSession, PROOFS, REVIEWED, roomName, SCHOOLS, sessionById, SESSIONS, sessionsOn, studentById,
+import {classById, CLASSES, hasClasses, noClasses, isVacationDate, PRICES, schoolOfClass, schoolOfSession, PROOFS, REVIEWED, roomName, SCHOOLS, sessionById, SESSIONS, sessionsOn, studentById,
     teacherName, TEACHERS, TODAY, NOW, STRESS, STUDENTS, type SchoolClass, type Session, teacherSchools, isPass, roomsHere, studentsHere, pricesHere, type Student, STAFF_ME} from '../../mock/data';
 import {Screen} from '../../ui/Screen';
 import {useWide} from '../../ui/media';
 import {Avatar, Carousel, Check, DateField, Empty, ListRow, NumberField, SearchField, Segmented, SelectField, TextField, TimeField, useQueryIndex} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
-import {DoneMessage, DotLegend, GrowthPausedBanner, ProofChip, SessionCard, SessionBody} from '../shared/pieces';
+import {resultsToDo} from '../shared/Reviews';
+import {DoneMessage, DotLegend, GrowthPausedBanner, NoClassesBanner, ProofChip, SessionCard, SessionBody, sessionDot} from '../shared/pieces';
 import {billingOf, directorGrowthPaused, proofReviewPressure} from '../../mock/admin';
 import {byOldest, isDefaultMethod, schoolMethods, waitingOverADay, type PaymentMethod} from '../../mock/data';
 import {savePaymentMethods} from '../../mock/changes';
@@ -38,7 +39,7 @@ import {SummaryView} from './Insights';
 import {paymentState, payRule, periodsOf, teacherPay} from '../../mock/pay';
 import {coversText, methodText, planText} from '../shared/labels';
 import {cancelSession, changeTeacher, createClass, decideProof, FEES_DONE, GROWN, SEEN, termsState, editClass, endClass, giveToSubstitute, moveSession, teacherOf, type ClassFields} from '../../mock/changes';
-import {Banner, Chip, Progress} from '../../ui/Display';
+import {Banner, Chip, Progress, Parts} from '../../ui/Display';
 import {NEW_SCHOOL, SAMPLE_IDS} from '../../mock/samples';
 
 /** Director screens, part 1: dashboard, calendar (month and weekly plan), payments. Ana Torres, Colibrí. */
@@ -52,7 +53,7 @@ export function Dashboard() {
             ? t('billing.dueSoon', {when: platformBilling.due ? dayMonth(platformBilling.due.on) : ''})
             : '';
     const reviewPressure = proofReviewPressure(currentSchool());
-    const today = sessionsOn(TODAY);
+    const today = sessionsOn(TODAY).filter(hasClasses);
     // Selected at first: the session going on now, or the next one to start.
     const now = today.findIndex(session => session.end > NOW);
     const [picked, setPicked] = useQueryIndex('pick', today.length, Math.max(now, 0));
@@ -85,6 +86,7 @@ export function Dashboard() {
         ...[...GROWN].map(id => ({title: t('todo.deleteMinor', {name: personName(studentById(id).name)}), sub: t('todo.deleteMinorSub'), to: `/d/students/${id}/delete`})),
         ...(!colibri || GROWN.has('emilio') ? [] : [{title: t('todo.turns18', {n: 1}), sub: t('todo.turns18Sub', {name: personName(studentById(SAMPLE_IDS.turns18).name), when: dayMonth('2026-11-29')}), to: '/d/students/emilio'}]),
         ...(newOnes.length ? [{title: t('todo.newEnrollments', {n: newOnes.length}), sub: t('todo.newEnrollmentsSub', {names: newOnes.map(s => `${personName(s.name)} (${s.newEnrollment?.what})`).join(' · ')}), to: '/d/students?new=1'}] : []),
+        ...resultsToDo(),
         ...(termsState().waiting.length ? [{title: t('todo.terms', {n: termsState().version}), sub: t('todo.termsSub', {done: termsState().accepted, of: termsState().students}), to: '/d/terms', chip: <Chip tone="terms">{termsState().waiting.length}</Chip>}] : []),
         ...(STRESS && colibri ? STUDENTS.filter(student => student.id.startsWith('st')).filter(student => !SEEN.has(`${Number(student.id.slice(2)) % 2 ? 'card' : 'new'}:${student.id}`)).map(student => Number(student.id.slice(2)) % 2
             ? {title: t('todo.cardChanged', {n: 1}), sub: t('todo.cardChangedSub', {name: personName(student.name), when: dayMonth('2026-11-25')}), to: `/d/students/${student.id}?tab=log`}
@@ -119,11 +121,30 @@ export function Dashboard() {
                        options={[{value: 'today', label: t('dash.viewToday')}, {value: 'summary', label: t('dash.viewSummary')}]}/>
             {view === 'summary' ? <SummaryView/> : (
             <>
+            {/* A función day: checking and selling tickets one tap away, not under More. */}
+            {showcasesOn(TODAY).map(({showcase, slots}) => (
+                <article key={showcase.id} className="card card-showcase">
+                    <button type="button" className="card-link" onClick={() => router.navigate(`/d/showcases/${showcase.id}?tab=tickets`)}>
+                        <span className="small"><Icon name="star" size={12}/> {t('dash.showcaseToday')}</span>
+                        <span className="strong">{showcase.name}</span>
+                        <span className="small">{`${timeRange(slots[0].start, slots.at(-1)?.end ?? slots[0].end)} · ${t('showcase.slotsCount', {n: slots.length})}`}</span>
+                    </button>
+                    {showcase.ticketPrice !== undefined && (
+                        <div className="btn-row">
+                            <button type="button" className="btn" onClick={() => router.navigate(`/d/showcases/${showcase.id}/door`)}>
+                                <Icon name="scan"/>{t('tickets.scan')}</button>
+                            <button type="button" className="btn btn-secondary"
+                                    onClick={() => router.navigate(`/d/showcases/${showcase.id}?${new URLSearchParams({tab: 'tickets', sheet: 'sell'})}`)}>
+                                <Icon name="plus"/>{t('btn.sell')}</button>
+                        </div>
+                    )}
+                </article>
+            ))}
             <div className="columns">
             <section className="column">
             <div className="section-head">
                 <h2 className="section-title">{t('dash.today', {n: today.length})}</h2>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => router.navigate('/d/calendar')}>{t('dash.calendar')}</button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => router.navigate('/d/calendar')}>{t('dash.calendar')}</button>
             </div>
             {wide ? (
                 <div className="tile-grid">
@@ -293,14 +314,40 @@ function MonthView() {
     const onlyMine = router.query.get('mine') === '1';
     // A director who teaches: their own sessions, or ones they cover.
     const isMine = (session: Session) => teacherOf(session) === STAFF_ME.d || session.substitute === STAFF_ME.d;
-    const on = (date: string) => sessionsOn(date).filter(session => !onlyMine || isMine(session));
+    // A day without classes (vacation, función) lists none: the day says why, with the función's card.
+    const on = (date: string) => sessionsOn(date).filter(session => hasClasses(session) && (!onlyMine || isMine(session)));
     const sheet = useSheetRoute('session');
     const first = `${day.slice(0, 7)}-01`;
     const lead = weekdayOf(first) - 1;
     const cells = Array.from({length: 42}, (_, i) => addDays(first, i - lead)).filter((date, i) => i < 35 || date.startsWith(first.slice(0, 7)));
     const goMonth = (iso: string) => router.replace(router.withQuery('day', iso === TODAY.slice(0, 7) + '-01' ? TODAY : iso));
-    const list = on(day);
     const open = sheet.item ? sessionById(sheet.item) : null;
+    // A day: why there are no classes (if so), its función's card, and its sessions.
+    const dayBody = (date: string) => {
+        const list = on(date);
+        return (
+            <>
+                <NoClassesBanner school={currentSchool()} date={date}/>
+                {showcasesOn(date).map(({showcase, slots}) => (
+                    <button key={showcase.id} type="button" className="card card-showcase" onClick={() => router.navigate(`/d/showcases/${showcase.id}`)}>
+                        <span className="small"><Icon name="star" size={12}/> {t('showcase.chip')}</span>
+                        <span className="strong">{showcase.name}</span>
+                        <span className="small">{`${timeRange(slots[0].start, slots.at(-1)?.end ?? slots[0].end)} · ${t('showcase.slotsCount', {n: slots.length})}`}</span>
+                    </button>
+                ))}
+                {list.length === 0 && showcasesOn(date).length === 0 && !noClasses(currentSchool(), date) && <Empty>{t('cal.noSessions')}</Empty>}
+                {list.map(session => (
+                    <SessionCard key={session.id} session={session} onClick={() => sheet.show(session.id)}
+                                 extra={(isPast(session) && session.status !== 'cancelled') || isMine(session) ? (
+                                     <span className="wrap">
+                                         {isMine(session) && <Chip tone="outline">{t('cal.yours')}</Chip>}
+                                         {isPast(session) && session.status !== 'cancelled' && <Chip>{t('cal.past')}</Chip>}
+                                     </span>
+                                 ) : undefined}/>
+                ))}
+            </>
+        );
+    };
 
     return (
         <div className="columns">
@@ -336,7 +383,7 @@ function MonthView() {
                                 {vacation && <i data-kind="vacation"/>}
                                 {showcasesOn(date).length > 0 && <i data-kind="showcase"/>}
                                 {sessions.slice(0, 4).map(session => (
-                                    <i key={session.id} data-kind={session.status === 'cancelled' ? 'cancelled' : session.substitute ? 'substitute' : 'class'}/>
+                                    <i key={session.id} data-kind={sessionDot(session)}/>
                                 ))}
                             </span>
                         </button>
@@ -346,30 +393,13 @@ function MonthView() {
             <DotLegend showcase/>
             </section>
             <section className="column">
-            {isVacationDate(currentSchool(), day) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
             <h2 className="section-title">{dayLong(day)}</h2>
-            {showcasesOn(day).map(({showcase, slots}) => (
-                <button key={showcase.id} type="button" className="card card-showcase" onClick={() => router.navigate(`/d/showcases/${showcase.id}`)}>
-                    <span className="small"><Icon name="star" size={12}/> {t('showcase.chip')}</span>
-                    <span className="strong">{showcase.name}</span>
-                    <span className="small">{`${timeRange(slots[0].start, slots.at(-1)?.end ?? slots[0].end)} · ${t('showcase.slotsCount', {n: slots.length})}`}</span>
-                </button>
-            ))}
-            {list.length === 0 && showcasesOn(day).length === 0 && <Empty>{t('cal.noSessions')}</Empty>}
-            {list.map(session => (
-                <SessionCard key={session.id} session={session} onClick={() => sheet.show(session.id)}
-                             extra={(isPast(session) && session.status !== 'cancelled') || isMine(session) ? (
-                                 <span className="wrap">
-                                     {isMine(session) && <Chip tone="outline">{t('cal.yours')}</Chip>}
-                                     {isPast(session) && session.status !== 'cancelled' && <Chip>{t('cal.past')}</Chip>}
-                                 </span>
-                             ) : undefined}/>
-            ))}
+            {dayBody(day)}
             </section>
             <Sheet open={sheet.open} onClose={sheet.close} title={open ? classById(open.classId).name : ''}>
                 {open && (
                     <>
-                        {isVacationDate(currentSchool(), open.date) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
+                        <NoClassesBanner school={currentSchool()} date={open.date}/>
                         <p className="muted">{dayLong(open.date)} · {timeRange(open.start, open.end)} · {roomName(open.room)}</p>
                         <p>{open.substitute ? t('session.givenBy', {name: teacherName(open.substitute)}) : teacherName(teacherOf(open))}</p>
                         {open.status === 'cancelled' ? (
@@ -483,7 +513,7 @@ function PlanView() {
                                         {item.monthly && <Chip>{t('classes.monthly', {amount: money(item.monthly.price)})}</Chip>}
                                         {item.perVisit && <Chip>{t('classes.perVisit')}</Chip>}
                                     </span>
-                                    <button type="button" className="btn btn-ghost btn-sm self-start"
+                                    <button type="button" className="btn btn-secondary btn-sm self-start"
                                             disabled={directorGrowthPaused(currentSchool())}
                                             onClick={() => router.navigate(`/d/activity/new?from=${item.id}`)}>
                                         <Icon name="copy" size={18}/>{t('plan.duplicate')}
@@ -580,7 +610,7 @@ export function ActivityForm({id}: { id: string }) {
                         else router.back('/d/calendar?tab=plan');
                     }}>{editing ? t('form.saveChanges') : t(kind === 'free' ? 'activity.createFree' : 'activity.create')}</button>
                     {editing && kind === 'weekly' && (
-                        <button type="button" className="btn btn-ghost-danger" onClick={() => router.navigate(`/d/activity/${id}/end`)}>{t('cal.endClass')}</button>
+                        <button type="button" className="btn btn-danger-outline" onClick={() => router.navigate(`/d/activity/${id}/end`)}>{t('btn.endClass')}</button>
                     )}
                 </>}>
             {paused && <GrowthPausedBanner/>}
@@ -880,7 +910,7 @@ export function DirectorPayments() {
                         {pending.map(proof => (
                             <ListRow key={proof.id} left={<Avatar name={studentById(proof.student).name}/>}
                                      title={personName(studentById(proof.student).name)}
-                                     sub={`${coversText(proof.covers)} · ${dayMonth(proof.sent)} ${time(proof.sentAt)}`}
+                                     sub={<Parts items={[coversText(proof.covers), `${dayMonth(proof.sent)} ${time(proof.sentAt)}`]}/>}
                                      chips={waitingOverADay(proof)
                                          ? <Chip tone="warning">{t('review.waitingOver24h')}</Chip>
                                          : undefined}

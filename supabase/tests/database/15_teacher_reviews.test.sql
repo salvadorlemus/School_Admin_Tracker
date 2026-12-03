@@ -3,7 +3,7 @@
 -- teacher and the directors, and are deleted a week later.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(23);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -123,6 +123,13 @@ select pg_temp.act_as(pg_temp.id('u_dir'));
 select is((select count(*)::int from public.teacher_review_results(pg_temp.id('show'))), 1, 'the directors see every teacher''s');
 select pg_temp.act_as(pg_temp.id('u_good'));
 select throws_ok($$ select public.teacher_review_results(pg_temp.id('show')) $$, '42501', null, 'a student doesn''t see results');
+select pg_temp.act_as(null);
+select private.notify_review_results();
+select is((select array_agg(person_id order by person_id) from notification where kind = 'reviews_ready'),
+    (select array_agg(p order by p) from unnest(array[pg_temp.id('p_t'), pg_temp.id('p_dir')]) p),
+    'the rated teacher and the directors are told the results are ready');
+select private.notify_review_results();
+select is((select count(*)::int from notification where kind = 'reviews_ready'), 2, 'once');
 
 -- ---- Deleted a week after the results show ----
 select pg_temp.act_as(null);

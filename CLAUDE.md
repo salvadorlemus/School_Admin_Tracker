@@ -403,7 +403,10 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    itself: one important post, at the top of the board, showing its days as they are now, until its
    last bloque's day is over (it follows the slots when they change); a director can add text to it,
    which posts it again and replaces the earlier post. A student deleted from the school (rule 20)
-   leaves its line-ups. Still to come: evaluating performances (per student, by criteria the
+   leaves its line-ups. A función's days have no classes: every calendar and list leaves that day's
+   sessions out and says "No classes: it's a show day" above the función's card; a vacation day the
+   same, "No classes: they were cancelled for the vacation", with a card giving the vacation's dates
+   (display only: the sessions themselves don't change). Still to come: evaluating performances (per student, by criteria the
    school sets, anonymous to the school; open feedback the director can read and hide).
 
 26. **Tickets**: one price per función, and optionally a presale price up to a day the director
@@ -413,7 +416,7 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    never processed: a student (or guardian, under a child) buys in the app, after a confirmation that
    says exactly what is paid and that there are no refunds, and the purchase waits for its payment
    screenshot (`payment_proof` covering `tickets`, the usual review); confirming it issues the tickets
-   and tells the buyer (emailed). An unpaid purchase can be dropped; nothing is refunded. A director
+   and tells the buyer (emailed). The buyer never drops a purchase: once a screenshot is sent it waits for the director, and only a rejected one is sent again; a director can drop one with nothing paid. Nothing is refunded. A director
    records sales at reception, paid there, issued at once. Seats only warn ("almost full", "full:
    standing"). At the door each code is used once (scanned or typed): it answers go in, already used
    (and when), another bloque, or unknown, and lets the rest of a purchase in at once. The director
@@ -433,7 +436,10 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    (`rate_teacher`). Nobody at the school reads who answered: the table is read only by whoever
    answered, and `teacher_review_results` gives averages and the number of answers, once rating
    closes, to the teacher (their own) and the directors (every teacher's), with no minimum. A daily
-   `pg_cron` job deletes the ratings a week after the results show.
+   `pg_cron` job deletes the ratings a week after the results show, and another tells each rated
+   teacher and the directors, in the app, once, that the results are ready (`reviews_ready`). A
+   teacher's My schedule shows a card while theirs show, and the directors' Today a to-do (cleared
+   once they open the función).
 
 Enforce these where the data lives (database constraints, RLS, triggers that stamp who and when),
 not only in the screens, so a tampered client can't skip them.
@@ -513,9 +519,8 @@ its school; no school menu. Bottom bar: Home, Classes, Payments, Account.
 
 **Teacher**. One school at a time; the school line under each main tab's title switches it when they teach in several.
 - **My schedule**: the month, with the days that have classes marked (función days too, in their
-  colour, the day's función as a card opening its programme); tapping a day opens its
-  sessions in a popup (tapping today scrolls to today's sessions, listed below the month instead);
-  substitutes in their colour.
+  colour, the day's función as a card opening its programme); tapping a day lists its sessions
+  beside the month (today's at first), as on the director's calendar; substitutes in their colour.
 - **Session** (one screen for the teacher and the school's directors): **Show QR** (full screen,
   changing every 30 seconds, open from 10 minutes before the start to 30 after); who's expected and
   who has checked in, guest teachers counted apart, each student with their health-conditions,
@@ -551,7 +556,8 @@ keeps to the sessions they give, each opening its Session.
   teacher, and a row in More): the school's setup in the order each step needs the one before:
   terms (needed to register students), rooms, teachers, prices, the week in Plan, students. Each
   opens its screen and shows whether it's done, with progress and the next step on the main button.
-- **Dashboard**, two tabs. **Today**: today's sessions in every room; to-dos (the first six, then a
+- **Dashboard**, two tabs. **Today**: on a función's day, its card first with **Scan** and **Sell**
+  (tickets one tap away); today's sessions in every room; to-dos (the first six, then a
   last row opening the rest): screenshots to check, registration fees
   owed, students over their plan, new class enrollments (opening Students filtered to them, each
   marked with the class and date, with a way back to everyone), card changes, minors turning 18,
@@ -574,7 +580,8 @@ keeps to the sessions they give, each opening its Session.
 - **Calendar**, two tabs. **Month**: every session by day, with previous and next month and a legend drawn
   with the calendar's own dots (vacation days, and función days in their own colour, with the day's
   función as a card opening it); **Mine** (my classes) shares the month's line; vacations and
-  funciones are set from More, being occasional. Tap a session to open its Session (QR and attendance: add, remove or
+  funciones are set from More, being occasional. Tapping a day lists its sessions beside the month
+  (today's at first). Tap a session to open its Session (QR and attendance: add, remove or
   correct, with the change history), then two groups of changes. **Only this session**: move it
   (another day, time or room: stored as a cancellation with its linked replacement), give it to a
   substitute (or, when it has one, back to its teacher), or cancel it (no make-up; its screen offers moving instead). **From this session on**
@@ -665,9 +672,11 @@ keeps to the sessions they give, each opening its Session.
   programme, each bloque with its theme, and their part in it (a student or guardian sees the
   bloques, no other names, theirs marked, with when they perform; a teacher sees each line-up with
   their own students counted).
-  A función's screen also has its **Tickets** (rule 26): the price and presale (a popup, confirmed
-  before saving), each bloque's sales against its seats, **Sell at reception** (a popup: bloque, how
-  many, how they paid, a name; confirmed with the total), **Door** (`/d/showcases/:id/door`: the
+  A función's screen has two tabs: **Función** (its post, bloques, the ticket price and presale in a
+  popup confirmed before saving, and the teacher ratings) and **Tickets** (rule 26: confirmed income
+  and what's still to confirm, by where it sold; each bloque's sales against its seats; code sheets;
+  who's at the door), whose footer is **Sell** (a popup: bloque, how
+  many, how they paid, a name; confirmed with the total) and **Scan**, the **Door** (`/d/showcases/:id/door`: the
   bloque being let in, scan or type a code, the answer in large type, its count) and **Code sheets**
   (`/d/showcases/:id/codes`, printable, one page per bloque), and **Who's at the door** (invite by
   name and email, after a confirmation; remove access). The door signs in to `/x/door`: the función's
@@ -676,8 +685,9 @@ keeps to the sessions they give, each opening its Session.
   then Upload in its place) and their purchases (rule 27's rating, while open, shows above them:
   each teacher they can rate, opening `/{role}/showcase/:id/rate/:student/:teacher`, five rows of 1–5,
   sent after asking, then done; Home shows a card while some are left; a teacher's función and
-  the director's show the results once it closes): to pay (send the screenshot, or cancel), in review,
-  or their tickets, each with its QR and code; a purchase to pay is also on Payments.
+  the director's show the results once it closes): to pay (**Send screenshot**), sent (waiting for the
+  directors' approval, no button), rejected (the reason and **Send another screenshot**), never a
+  cancel; or their tickets, each with its QR and code; a purchase to pay is also on Payments.
 - **Vacations** (from More's special events, beside Funciones): the month to pick the days the school
   closes (or **Whole week**), the days already marked, and a footer button that says how many days
   it marks or removes; confirming says the classes affected show as cancelled for vacation to
@@ -804,15 +814,18 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
   menu row. A finished step
   (registration, enrolling) centres its message and shows a short confetti burst, and takes the
   form's place in the history, so back never reopens a form that was already sent. A popup's main
-  action is pinned at its bottom too. Popups fade and rise in, and fade and sink out (the exit starts in the same frame, so nothing flickers). Scroll areas show no scrollbar, as on a phone; on the web with a mouse, up-and-down scroll areas show a thin one, so content past the window's edge never looks cut off. Main buttons are 48px tall (the check-in button two short lines), so a pinned action leaves the content its room. Deactivating, deleting and signing out are pinned at the
-  bottom of their screen, drawn apart from a main action (outline or plain), sign out last. Button
+  action is pinned at its bottom too. Popups fade and rise in, and fade and sink out (the exit starts in the same frame, so nothing flickers). Scroll areas show no scrollbar, as on a phone; on the web with a mouse, up-and-down scroll areas show a thin one, so content past the window's edge never looks cut off. Button labels are as short as the screen allows, one word where it's clear (Enviar, Guardar, Crear; the screen or popup title says what), keeping a noun only where two buttons would be confused or something is deleted. Main buttons are 48px tall (the check-in button two short lines), so a pinned action leaves the content its room. Deactivating, deleting and signing out are pinned at the
+  bottom of their screen, drawn apart from a main action (outlined), sign out last. Buttons come in two styles only, filled and outlined, never bare text (a link that leaves for another page, like the terms, stays a link). Button
   colours say what happens: the accent goes ahead; red deletes or ends something ("I want my data
   deleted", ending an enrollment, deleting); a neutral outline is reversible (deactivate, archive,
   leave a class, sign out). An off button keeps its kind, only faded (a neutral outline, a pale red). Each screen's own "add" is a labelled footer button; the top bar's only add
   icon is the director's **Register a student** (on the main tabs), which no screen repeats in its
   footer. A card that opens something shows a chevron at its right, like a list row (CSS on
   `button.card`). A session card already shows its times: no separate time column beside it; inside its class's popup it leaves out the class name (the title says it). A screen that would scroll for a line or two is tightened to fit a phone with its browser bars (390 × 664). The school line under the title (staff in several schools) replaces a subtitle naming the school. Lists of
-  names joined in a sentence use the language's own "and". A person named in a chip shows as first
+  names joined in a sentence use the language's own "and". A school's chip sits at a card's (or row's) top right, beside its title, never among the chips
+  below (`ListRow`'s `corner`), always one width (ten letters; a longer name ends in "…"): the title
+  beside it gives way first. Facts joined by " · " use `Parts`, so a line never starts with a lone
+  number. A person named in a chip shows as first
   name and surname initial ("Mariana R."), so chips stay short; in lists and cards, people show as
   first name and first surname ("Sofía Ramírez" for "Sofía Ramírez Castro"), the full name only in
   their own file. A school name too long for that line ends in "…"; the list of schools shows it in full.

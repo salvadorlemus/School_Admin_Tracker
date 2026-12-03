@@ -390,7 +390,6 @@ export const setup = {
     inviteDoor: (showcase: string, email: string, name: string) =>
         sendNow(() => supabase.rpc('invite_door', {showcase, email: email.trim(), full_name: name.trim()})),
     endDoor: (membership: string) => sendNow(() => supabase.rpc('end_door', {membership})),
-    cancelTicketOrder: (order: string) => sendNow(() => supabase.rpc('cancel_ticket_order', {order_id: order})),
     sellTickets: async (slot: string, quantity: number, method: string, buyerName: string): Promise<{ id?: string; problem?: string }> => {
         if (!LIVE.on) return {};
         let id: string | undefined;

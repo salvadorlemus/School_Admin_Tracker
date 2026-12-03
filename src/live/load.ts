@@ -473,6 +473,7 @@ export async function loadLive(): Promise<void> {
             teacher_payday: 'personal.teacherPayday',
             showcase_performer: 'personal.showcasePerformer',
             tickets_ready: 'personal.ticketsReady',
+            reviews_ready: 'personal.reviewsReady',
         };
         const text = keyOf[str(n.kind)];
         if (!text) continue;
@@ -488,7 +489,8 @@ export async function loadLive(): Promise<void> {
                 when: slotAt ? `${slotAt.date} ${slotAt.time}` : str(vars.payday ?? ''),
                 line: '',
                 n: '1',
-                month: str(vars.month ?? '')
+                month: str(vars.month ?? ''),
+                showcase: str(vars.showcase ?? ''),
             },
         });
     }

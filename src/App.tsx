@@ -251,7 +251,7 @@ export default function App() {
             {problem && (
                 <div className="live-problem" role="alert">
                     <span>{t('live.refused', {reason: problem})}</span>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setProblem('')}>{t('common.close')}</button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setProblem('')}>{t('common.close')}</button>
                 </div>
             )}
         </Device>
