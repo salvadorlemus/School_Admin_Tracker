@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 import {ReviewResults} from '../shared/Reviews';
+import {DirectorEvaluations} from '../shared/Evaluations';
 import {TicketPrices, TicketsTab} from './ShowcaseTickets';
 import {selling} from '../../mock/tickets';
 import {t} from '../../lib/texts';
@@ -102,6 +103,10 @@ export function Showcases() {
                     <Icon name="plus"/>{t('showcase.add')}
                 </button>}>
             {list.length === 0 && <Empty>{t('showcase.none')}</Empty>}
+            <ul className="list">
+                <ListRow left={<Icon name="star"/>} title={t('eval.criteriaTitle')} sub={t('eval.criteriaSub')}
+                         onClick={() => router.navigate('/d/showcases/criteria')}/>
+            </ul>
             {ahead.length > 0 && <h2 className="section-title">{t('showcase.ahead')}</h2>}
             {ahead.length > 0 && <ul className="list">{ahead.map(row)}</ul>}
             {past.length > 0 && <h2 className="section-title">{t('showcase.past')}</h2>}
@@ -313,6 +318,7 @@ export function ShowcaseScreen({id}: { id: string }) {
             ))}
             {/* A past función without tickets has nothing left to price. */}
             {showcase.slots.length > 0 && !(over && showcase.ticketPrice === undefined) && <TicketPrices showcase={showcase}/>}
+            <DirectorEvaluations showcase={showcase}/>
             <ReviewResults showcase={showcase} role="d"/>
             </>}
             {/* Its name, in a popup: one field doesn't need a screen. */}

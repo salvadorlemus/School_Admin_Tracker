@@ -121,6 +121,27 @@ ${vars.terms_path ? '<p>Adjuntamos los términos y condiciones de la escuela; lo
                 }),
             };
         }
+        case 'guardian_consent': {
+            const url = `${appUrl}/#/consent/${encodeURIComponent(String(vars.token))}`;
+            return {
+                subject: `Tu consentimiento para ${vars.student_name} · ${vars.school_name}`,
+                html: page(`Tu consentimiento para ${vars.student_name}`, `<p>Hola, ${esc(vars.guardian_name)}. <strong>${school}</strong> registró a ${esc(vars.student_name)} con su propia cuenta en Lyra, la app de la escuela.</p>
+<p>Por ser menor de edad, necesitamos tu consentimiento: abre el enlace, lee los términos de la escuela hasta el final (los adjuntamos también) y acepta. Ahí mismo dices si puede salir solo de la escuela. No necesitas crear una cuenta. El enlace vence en 7 días.</p>`, {
+                    label: 'Leer y dar mi consentimiento',
+                    url
+                }),
+            };
+        }
+        case 'deletion_link_guardian': {
+            const url = `${appUrl}/#/delete-data-guardian/${encodeURIComponent(String(vars.token))}`;
+            return {
+                subject: `Confirma el borrado de los datos de ${vars.student_name} · ${vars.school_name}`,
+                html: page(`Confirma el borrado de los datos de ${vars.student_name}`, `<p>${esc(vars.student_name)} pidió borrar sus datos de ${school}. Por ser menor de edad, lo confirmas tú: abre el enlace para ver qué se borra y confirmarlo. Vence en 24 horas.</p>`, {
+                    label: 'Revisar y confirmar',
+                    url
+                }),
+            };
+        }
         default:
             return null;
     }

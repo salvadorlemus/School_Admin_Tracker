@@ -440,6 +440,7 @@ export function LiveCheckInResult() {
         code: 'checkin.expired',
         too_early: 'checkin.earlyLive',
         too_late: 'checkin.lateLive',
+        no_classes: 'checkin.noClasses',
         error: 'join.error',
         not_enrolled: 'checkin.notEnrolled',
         terms_pending: 'checkin.termsLive',

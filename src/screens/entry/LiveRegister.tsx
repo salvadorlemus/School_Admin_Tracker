@@ -6,13 +6,14 @@ import {useRouter} from '../../lib/router';
 import {supabase} from '../../lib/supabase';
 import {GUARDIAN_KIDS, ME, SCHOOLS} from '../../mock/data';
 import {LIVE} from '../../live/state';
-import {homePath, PENDING, refreshSession} from '../../live/session';
+import {homePath, PENDING, refreshSession, signOut} from '../../live/session';
 import {BareScreen} from '../../ui/Screen';
 import {Icon} from '../../ui/Icon';
 import {useToast} from '../../ui/Layers';
 import {PeopleEditor, useCardForm, type CardValues, type Person} from '../shared/CardForm';
 import {Progress} from '../../ui/Display';
 import {listOf} from '../../lib/format';
+import {drawPdf} from '../../lib/pdf';
 
 /**
  * Registration on the real data (rule 14): an invited adult student fills in their card, then reads
@@ -30,6 +31,8 @@ interface Pending {
     cardsDone: string[];
     /** Only the school's new terms, for someone registered already. */
     renewal?: boolean;
+    /** Done on their side: a minor with their own account waiting for their guardian's consent. */
+    waiting?: { guardian: string; method: 'email' | 'paper' };
 }
 
 /** What's still to register: the first invited membership (a student's or a guardian's). */
@@ -37,15 +40,34 @@ async function pending(): Promise<Pending | null> {
     const {data} = await supabase.from('membership').select('school_id, role, status, person_id').eq('person_id', LIVE.person).eq('status', 'invited');
     const rows = (data ?? []) as { school_id: string; role: string }[];
     const own = rows.find(m => m.role === 'student');
-    if (own) return withProgress({school: own.school_id, students: [{id: LIVE.person, name: ME.name}], guardian: false, familyDone: true, cardsDone: []});
+    if (own) {
+        const todo = await withProgress({school: own.school_id, students: [{id: LIVE.person, name: ME.name}], guardian: false, familyDone: true, cardsDone: []});
+        // Their card and the terms are done: what's left is their guardian's consent.
+        const waiting = PENDING.consent?.school === own.school_id ? PENDING.consent : null;
+        return waiting && todo.cardsDone.includes(LIVE.person) && await acceptedLatest(own.school_id) ? {...todo, waiting} : todo;
+    }
     const guardian = rows.find(m => m.role === 'guardian');
     // Registered already, with a school's new terms to accept: straight to the reader.
-    if (!guardian) return PENDING.terms ? {...PENDING.terms, guardian: false, familyDone: true, cardsDone: PENDING.terms.students.map(s => s.id), renewal: true} : null;
+    if (!guardian) {
+        if (PENDING.terms) return {...PENDING.terms, guardian: false, familyDone: true, cardsDone: PENDING.terms.students.map(s => s.id), renewal: true};
+        // Accepted, and their guardian's consent for the new terms still to come.
+        return PENDING.consent ? {school: PENDING.consent.school, students: [{id: LIVE.person, name: ME.name}], guardian: false, familyDone: true,
+            cardsDone: [LIVE.person], renewal: true, waiting: PENDING.consent} : null;
+    }
     const {data: links} = await supabase.from('guardian_link').select('student_id').eq('school_id', guardian.school_id).eq('guardian_id', LIVE.person);
     const ids = ((links ?? []) as { student_id: string }[]).map(l => l.student_id);
     const {data: people} = ids.length ? await supabase.from('person').select('id, full_name').in('id', ids) : {data: []};
     return withProgress({school: guardian.school_id, guardian: true, familyDone: false, cardsDone: [],
         students: ((people ?? []) as { id: string; full_name: string }[]).map(p => ({id: p.id, name: p.full_name}))});
+}
+
+/** Whether the person accepted their school's latest terms themselves. */
+async function acceptedLatest(school: string): Promise<boolean> {
+    const {data: terms} = await supabase.from('terms').select('id').eq('school_id', school).order('version', {ascending: false}).limit(1).maybeSingle();
+    const latest = (terms as { id: string } | null)?.id;
+    if (!latest) return true;
+    const {count} = await supabase.from('terms_acceptance').select('id', {count: 'exact', head: true}).eq('terms_id', latest).eq('student_id', LIVE.person);
+    return Boolean(count);
 }
 
 /** What's already saved from an earlier visit. */
@@ -167,6 +189,7 @@ export function LiveRegister() {
         return null;
     }
     const school = SCHOOLS[todo.school]?.name ?? '';
+    if (todo.waiting) return <WaitingConsentScreen school={school} waiting={todo.waiting}/>;
     const total = todo.guardian ? todo.students.length + 2 : 2;
     const at = step.kind === 'family' ? 1 : step.kind === 'card' ? (todo.guardian ? step.index + 2 : 1) : total;
 
@@ -216,7 +239,9 @@ export function LiveRegister() {
                           if (error) return fail(error.message);
                           await refreshSession();
                           setBusy(false);
-                          // New terms accepted: on to the app (or the next school's new terms).
+                          // New terms accepted: on to the app (or the next school's new terms); a minor with their
+                          // own account waits here for their guardian's consent first.
+                          if (PENDING.consent) return setTodo(await pending());
                           router.replace(todo.renewal ? homePath() : '/register/done');
                       }}/>;
 }
@@ -282,29 +307,11 @@ export function TermsStep({school, schoolName, step, names, onAccept}: {
                 setMissing(true);
                 return;
             }
-            // The PDF reader is large: it loads only when the terms open.
-            const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
-            pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-            const pdf = await pdfjs.getDocument({data: new Uint8Array(await file.arrayBuffer())}).promise;
             const holder = box.current;
             if (stopped || !holder) return;
-            setPages(pdf.numPages);
-            holder.replaceChildren();
-            for (let n = 1; n <= pdf.numPages; n++) {
-                if (stopped) return;
-                const page = await pdf.getPage(n);
-                const width = holder.clientWidth - 24;
-                const viewport = page.getViewport({scale: 1});
-                const scaled = page.getViewport({scale: (width / viewport.width) * window.devicePixelRatio});
-                const canvas = document.createElement('canvas');
-                canvas.className = 'pdf-canvas';
-                canvas.width = scaled.width;
-                canvas.height = scaled.height;
-                canvas.style.width = `${width}px`;
-                holder.appendChild(canvas);
-                const context = canvas.getContext('2d');
-                if (context) await page.render({canvasContext: context, viewport: scaled}).promise;
-            }
+            // Once drawn, the progress counts its pages (and the last one turns Accept on).
+            const count = await drawPdf(new Uint8Array(await file.arrayBuffer()), holder, () => stopped);
+            if (count) setPages(count);
         })();
         return () => {
             stopped = true;
@@ -359,6 +366,34 @@ export function LiveRegisterDone() {
                 <span className="avatar avatar-lg avatar-ok"><Icon name="check" size={40}/></span>
                 <p className="huge">{t('register.doneTitle')}</p>
                 <p className="muted">{t(guardian ? 'register.doneBodyGuardian' : 'register.doneBody')}</p>
+            </div>
+        </BareScreen>
+    );
+}
+
+/**
+ * A minor with their own account, done on their side: their guardian's consent is still to come (by
+ * the emailed link, or the paper form at the school). They can check again once it's given.
+ */
+function WaitingConsentScreen({school, waiting}: { school: string; waiting: { guardian: string; method: 'email' | 'paper' } }) {
+    const router = useRouter();
+    const toast = useToast();
+    const [busy, setBusy] = useState(false);
+    return (
+        <BareScreen footer={<>
+            <button type="button" className="btn btn-lg" disabled={busy} onClick={async () => {
+                setBusy(true);
+                await refreshSession();
+                setBusy(false);
+                if (PENDING.consent) return toast(t('consentWait.still'));
+                router.replace('/register/done');
+            }}>{t('consentWait.check')}</button>
+            <button type="button" className="btn btn-secondary" onClick={() => void signOut()}><Icon name="logout"/>{t('account.signOut')}</button>
+        </>}>
+            <div className="done">
+                <span className="avatar avatar-lg"><Icon name="clock" size={40}/></span>
+                <p className="huge">{t('consentWait.title')}</p>
+                <p className="muted">{t(waiting.method === 'email' ? 'consentWait.email' : 'consentWait.paper', {guardian: waiting.guardian, school})}</p>
             </div>
         </BareScreen>
     );

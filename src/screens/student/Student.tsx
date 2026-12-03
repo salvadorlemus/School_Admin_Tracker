@@ -3,6 +3,7 @@ import {orderProof, orderSlot, ordersOf, orderTotal, ticketsLabel} from '../../m
 import {BOARD_READERS, hasClasses} from '../../mock/data';
 import {NextPerformance} from '../shared/ShowcaseView';
 import {RatePrompt} from '../shared/Reviews';
+import {ResultsCard} from '../shared/Evaluations';
 import {saveCardEdit, saveOwnDetails} from '../../live/cards';
 import {LIVE} from '../../live/state';
 import {LiveCheckIn, LiveCheckInResult, LiveGuardianHome, LiveStudentHome, livePlans, uploadProof, todayLine} from './LiveStudent';
@@ -64,6 +65,7 @@ export function Home() {
                 }>
             <NextPerformance role={guardian ? 'g' : 's'}/>
             <RatePrompt role={guardian ? 'g' : 's'}/>
+            <ResultsCard role={guardian ? 'g' : 's'}/>
             {LIVE.on ? (guardian ? <LiveGuardianHome/> : <LiveStudentHome/>) : guardian ? <GuardianHomeBody/> : <StudentHomeBody/>}
             {guardian && (
                 <Sheet open={who.open} onClose={who.close} title={t('checkin.whoTitle')}

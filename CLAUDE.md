@@ -187,6 +187,8 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
   gets their notifications. A minor student has no login.
 - **Door** (`door`): an outside person a director invites to keep one función's door: checks and
   sells its tickets until the función is over, and sees nothing else of the school (rule 26).
+- **Minor with their own account** (rule 29): signs in and acts like a student; their guardian only
+  consents (by email or on paper) and gets their payment emails.
 - **Guardian**: registered with one or more minor students; is obliged to do every step for them
   (filling in the card, accepting the terms, checking in with their own phone, uploading
   screenshots), and receives their notifications and emails.
@@ -406,8 +408,8 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    leaves its line-ups. A función's days have no classes: every calendar and list leaves that day's
    sessions out and says "No classes: it's a show day" above the función's card; a vacation day the
    same, "No classes: they were cancelled for the vacation", with a card giving the vacation's dates
-   (display only: the sessions themselves don't change). Still to come: evaluating performances (per student, by criteria the
-   school sets, anonymous to the school; open feedback the director can read and hide).
+   (the sessions themselves don't change), and those days are inoperable: the database refuses
+   check-in (`no_classes`), attendance and bookings on them (`private.no_classes`).
 
 26. **Tickets**: one price per función, and optionally a presale price up to a day the director
    sets (included; the school's date decides). Each ticket is one person in one bloque, with its own
@@ -431,7 +433,7 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
 27. **Students rate their teachers** (`teacher_review`): for the week after a función (from the day
    after its last bloque), a student (the guardian, for each child) rates each teacher they came to at
    least 80% of their classes with in one of the three calendar months before it (enrolled classes:
-   that teacher's sessions of them; a package: its sessions a week over the month), once, from 1 to 5
+   that teacher's sessions of them; a package: its sessions a week over the month), once, from 1 to 10
    on attendance, punctuality, explaining the exercises, attention in class and listening to doubts
    (`rate_teacher`). Nobody at the school reads who answered: the table is read only by whoever
    answered, and `teacher_review_results` gives averages and the number of answers, once rating
@@ -440,6 +442,32 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    teacher and the directors, in the app, once, that the results are ready (`reviews_ready`). A
    teacher's My schedule shows a card while theirs show, and the directors' Today a to-do (cleared
    once they open the función).
+28. **Evaluating performances**: each school sets its evaluation criteria (`evaluation_criterion`:
+   five defaults the app names in each language, `key`, plus its own typed ones, `name`; removing one
+   archives it, past evaluations keep it). A solo's evaluators (rule 25) score every current criterion
+   from 1 to 10, and may write feedback for the student, from when its bloque starts until a week
+   after, changing it until then (`evaluate_performance`). Nobody at the school sees who scored what:
+   scores are read by the evaluator and the directors only; once the función's last bloque has
+   closed, everyone at the school sees the ranking (`performance_ranking`: per student, the average
+   of all their solos, ties sharing a place), and each student (or guardian) their own averages per
+   criterion and the feedback (`my_performance_results`, without who wrote it), unless a director hid
+   it (`hide_feedback`). The performers (or guardians) get an in-app notice when results are ready.
+29. **Minors with their own account** (`membership.own_account`): from the age each school sets
+   (`school.own_account_age`, 14 unless changed), a director registers a minor with their own login
+   (`invite_own_account`: the minor's email and their guardian's name, and the guardian's email or
+   none for paper), or gives one registered with a guardian their own account (`give_own_account`;
+   the guardian keeps theirs). They use the app like an adult student (their own card and emergency
+   contacts, check-in, payments, notices). Their guardian consents without an account
+   (`guardian_consent`): by an emailed link (`#/consent/{token}`, through `accept-invite` with the
+   secret key: the school's terms read to the last page, whether the minor may leave alone, Accept;
+   7 days, once) or on paper (a director records it with a photo of the signed form,
+   `{school}/consents/{student}/{id}.jpg`); a guardian of theirs accepting the terms in the app counts
+   too. Until the consent for the latest terms is in, `terms_ok` is false: no registration, no app at
+   that school (a waiting screen), no check-in; new terms email the guardian again. Teachers see
+   whether they may leave alone (`membership.leaves_alone`). Payment emails also go to the guardian; a
+   deletion the minor asks for is confirmed by the guardian (`#/delete-data-guardian/{token}`). A card
+   whose birth date is under the school's age is refused. On their 18th birthday they simply become
+   an adult student, same account (no re-registration).
 
 Enforce these where the data lives (database constraints, RLS, triggers that stamp who and when),
 not only in the screens, so a tampered client can't skip them.
@@ -609,7 +637,9 @@ keeps to the sessions they give, each opening its Session.
   them under "Used by", each opening its Plan form from its next session there (to change its room),
   and offers no archive until they move.
 - **Students**: the list (search and status tabs stay at the top, the list scrolls in its own box);
-  register (an adult, or a guardian with one or more children; payment day), end an
+  register (an adult, a guardian with one or more children, or a minor with their own account and
+  their guardian's name and email; payment day), the file's **Guardian's consent** (state, **Send by
+  email**, **Record on paper**) or, for a minor with a guardian, **Give them their own account**; end an
   enrollment (it shows until when: the end of the month paid), deactivate (off until their
   enrollments are ended; an inactive student shows the 3-month countdown and **Reactivate**),
   delete; a minor turning 18 is registered as an adult from their file (name, email and payment
@@ -671,7 +701,13 @@ keeps to the sessions they give, each opening its Session.
   shows the ticket price too: its
   programme, each bloque with its theme, and their part in it (a student or guardian sees the
   bloques, no other names, theirs marked, with when they perform; a teacher sees each line-up with
-  their own students counted).
+  their own students counted). Rule 28 on it: a teacher's **Evaluate solos** (their solos while open,
+  each opening `/t/showcase/:id/evaluate/:performer`: a row of 1–10 per criterion and a comment), a
+  card on My schedule while some are left; once closed, **Places** for everyone and a student's
+  **Your evaluation** (per solo, with the comments), a Home card for a month; the director's función
+  tab shows how far evaluations are, then the places and every comment with who wrote it, **Hide** /
+  **Show** after asking. **Evaluation criteria** (`/d/showcases/criteria`, from Funciones): the
+  school's list, move up, remove, add, saved after asking.
   A función's screen has two tabs: **Función** (its post, bloques, the ticket price and presale in a
   popup confirmed before saving, and the teacher ratings) and **Tickets** (rule 26: confirmed income
   and what's still to confirm, by where it sold; each bloque's sales against its seats; code sheets;

@@ -89,7 +89,22 @@ export const SHOWCASES: Showcase[] = [
     },
     {
         id: 'sc-helios-medio', school: 'helios', name: 'Muestra de noviembre',
-        slots: [slot('hm-1', '2026-11-14', '18:00', '19:30', SALA, 60, 'Abierta: cada quien su color', [['h-andrea', 'Telas'], ['h-lucia', 'Aro']])],
+        slots: [slot('hm-1', '2026-11-14', '18:00', '19:30', SALA, 60, 'Abierta: cada quien su color',
+            [['h-andrea', 'Telas', ['mariana-a', 'cristina']], ['h-lucia', 'Aro', ['mariana-a']], ['h-valeria', 'Aro', ['cristina']],
+                ['h-paola', 'Aro', ['dafne']], ['h-diana', 'Telas', ['mariana-a', 'dafne']]])],
+    },
+    // Evaluating performances: Helios's advanced students two days ago (its teachers are evaluating
+    // them), and Colibrí's in October (closed: the ranking and each student's results show).
+    {
+        id: 'sc-helios-avanzados', school: 'helios', name: 'Muestra de avanzados',
+        slots: [slot('ha-1', '2026-11-24', '19:00', '20:30', SALA, 60, 'Avanzados: dúos y solos',
+            [['h-fernanda', 'Trapecio', ['mariana-a']], ['h-carolina', 'Telas', ['mariana-a', 'cristina']], ['h-natalia', 'Trapecio', ['mariana-a']]])],
+    },
+    {
+        id: 'sc-colibri-octubre', school: 'colibri', name: 'Muestra de octubre',
+        slots: [slot('cx-1', '2026-10-31', '17:00', '18:30', 'Sala aérea 1', 80, 'Día de muertos: blanco y naranja',
+            [['sofia', 'Telas', ['mariana', 'ana']], ['valentina', 'Telas', ['lucia']], ['mateo', 'Aro', ['lucia']], ['regina', 'Trapecio', ['ana']],
+                ['andres', 'Aro', ['mariana']]])],
     },
 ];
 

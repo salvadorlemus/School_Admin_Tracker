@@ -24,6 +24,9 @@ import {Banner, Chip} from '../../ui/Display';
 import {Icon} from '../../ui/Icon';
 import {useConfirm} from '../../ui/Layers';
 
+/** Every rating is from 1 to 10. */
+export const SCALE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
 /** Teachers in lists and cards: first name and first surname. */
 const teacherShort = (id: string) => personName(teacherName(id));
 
@@ -125,7 +128,7 @@ export function RateTeacher({id, student, teacher, role}: {
                     <span className="strong">{t(`reviews.c.${key}`)}</span>
                     <span className="small">{t(`reviews.h.${key}`)}</span>
                     <Segmented label={t(`reviews.c.${key}`)} value={String(scores[key] ?? '')}
-                               options={[1, 2, 3, 4, 5].map(n => ({value: String(n), label: String(n)}))}
+                               options={SCALE.map(n => ({value: String(n), label: String(n)}))}
                                onChange={value => setScores({...scores, [key]: Number(value)})}/>
                 </section>
             ))}

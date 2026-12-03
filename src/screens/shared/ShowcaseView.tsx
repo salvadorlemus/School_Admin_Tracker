@@ -1,6 +1,7 @@
 import {t} from '../../lib/texts';
 import {TicketsSection} from './Tickets';
 import {RateSection, ReviewResults} from './Reviews';
+import {EvaluateSection, MyResultsSection, RankingSection} from './Evaluations';
 import {dayLong, personName, timeRange} from '../../lib/format';
 import {BOARD_READERS, STAFF_ME, type SchoolId} from '../../mock/data';
 import {evaluatorsOf, performancesOf, performerName, showcaseById, showcasesOn, slotDays} from '../../mock/showcases';
@@ -46,6 +47,9 @@ export function ShowcaseView({id, role}: { id: string; role: 's' | 'g' | 't' }) 
                 </>
             )}
             {role !== 't' && <RateSection showcase={showcase} role={role}/>}
+            {role !== 't' && <MyResultsSection showcase={showcase} students={readers}/>}
+            {role === 't' && <EvaluateSection showcase={showcase}/>}
+            <RankingSection showcase={showcase} mine={readers}/>
             {role === 't' && <ReviewResults showcase={showcase} role="t"/>}
             {role !== 't' && <TicketsSection showcase={showcase} role={role}/>}
             <h2 className="section-title">{t('showcase.programme')}</h2>

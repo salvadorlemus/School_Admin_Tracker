@@ -45,4 +45,4 @@ export const isPrototypePath = (path: string) =>
 
 /** Paths anyone may open signed out on the real site: the sign-in, invitation and password links, and the links that need a sign-in first. */
 export const isPublicPath = (path: string) =>
-    path === '/' || path === '/legal' || path === '/password/new' || path === '/checkin' || path.startsWith('/invite/') || path.startsWith('/delete-data/');
+    path === '/' || path === '/legal' || path === '/password/new' || path === '/checkin' || path.startsWith('/invite/') || path.startsWith('/consent/') || path.startsWith('/delete-data-guardian/') || path.startsWith('/delete-data/');

@@ -181,7 +181,8 @@ export function StudentCardView({student, compact, photo, onPhoto}: {
                     <div className="grow">
                         <span className="big">{student.name}</span>
                         <span
-                            className="muted small">{t('card.age', {age: student.age})}{student.minor ? ` · ${t('card.minor')}` : ''}</span>
+                            className="muted small">{t('card.age', {age: student.age})}{student.minor ? ` · ${t(student.ownAccount ? 'own.chip' : 'card.minor')}` : ''}</span>
+                        {student.ownAccount && <span className="small strong">{t(student.leavesAlone ? 'own.leavesAlone' : 'own.picked')}</span>}
                         {student.guardian &&
                             <span className="muted small">{t('card.guardian', {name: student.guardian})}</span>}
                         {photo && <span className="hint">{t('form.photoHint')}</span>}
