@@ -4,7 +4,7 @@
 -- turning 18 into an adult with the same account.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(28);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -66,6 +66,8 @@ select throws_ok($$ insert into student_card (school_id, student_id, full_name, 
 insert into student_card (school_id, student_id, full_name, birth_date, declared_at)
 values (pg_temp.id('A'), pg_temp.id('p_teen'), 'Adolescente', pg_temp.today() - interval '15 years', now());
 insert into terms_acceptance (school_id, terms_id, student_id) select pg_temp.id('A'), id, pg_temp.id('p_teen') from terms where school_id = pg_temp.id('A');
+select throws_ok($$ update student_card set birth_date = pg_temp.today() - interval '30 years' where student_id = pg_temp.id('p_teen') $$,
+    '42501', null, 'once on their card, only the school changes their birth date (it decides when they turn 18)');
 select pg_temp.act_as(null);
 select ok(not private.terms_ok(pg_temp.id('A'), pg_temp.id('p_teen')), 'their own acceptance isn''t enough without the guardian''s consent');
 select is((select status::text from membership where person_id = pg_temp.id('p_teen')), 'invited', 'so their registration isn''t complete');
@@ -95,6 +97,18 @@ select pg_temp.act_as(null);
 insert into deletion_request (school_id, student_id, token_hash) select pg_temp.id('A'), person_id, extensions.digest('adult-token', 'sha256')
 from membership where school_id = pg_temp.id('A') and person_id = (select id from person where full_name = 'Adulto');
 select throws_ok($$ select public.guardian_confirm_deletion('adult-token') $$, 'P0001', null, 'any other deletion link needs the person signed in');
+
+-- A minor whose consent comes on paper (no guardian email) can't get a deletion link themselves.
+select pg_temp.act_as(pg_temp.id('u_dir'));
+select public.invite_own_account(pg_temp.id('A'), 'paper@mn.mx', 'Papel', 15::smallint, 'Papá');
+select pg_temp.act_as(null);
+insert into ids select 'p_paper', id from person where full_name = 'Papel';
+insert into ids values ('u_paper', pg_temp.login('paper@mn.mx'));
+update person set user_id = pg_temp.id('u_paper') where id = pg_temp.id('p_paper');
+select pg_temp.act_as(pg_temp.id('u_paper'));
+select throws_ok($$ select public.request_data_deletion(pg_temp.id('A'), pg_temp.id('p_paper')) $$, 'P0001', null,
+    'with no guardian email, the minor is told to ask the school');
+select pg_temp.act_as(null);
 
 -- ---- New terms ask the guardian again; or the school records a paper consent ----
 select pg_temp.act_as(pg_temp.id('u_dir'));
