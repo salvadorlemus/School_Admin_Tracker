@@ -441,6 +441,7 @@ export const setup = {
     hideFeedback: (evaluation: string, hidden: boolean) => sendNow(() => supabase.rpc('hide_feedback', {evaluation, hidden})),
     saveEvaluationCriteria: (school: string, criteria: { id?: string; name?: string }[]) =>
         sendNow(() => supabase.rpc('save_evaluation_criteria', {requested_school: school, criteria})),
+    confirmAdult: (school: string, student: string) => sendNow(() => supabase.rpc('confirm_adult', {school, student})),
     setOwnAccountAge: (school: string, age: number) => sendNow(() => supabase.rpc('set_own_account_age', {school, age})),
     resendConsent: (school: string, student: string, name: string, email: string) =>
         sendNow(() => supabase.rpc('resend_consent', {school, student, guardian_name: name.trim(), guardian_email: email.trim()})),

@@ -2002,5 +2002,12 @@
   "consentWait.email": "Le enviamos un correo a {guardian} para que lea los términos de {school} y dé su consentimiento. En cuanto lo haga, puedes entrar.",
   "consentWait.paper": "{guardian} debe firmar el formato de consentimiento en {school}. En cuanto la escuela lo registre, puedes entrar.",
   "consentWait.check": "Ya lo dio: revisar",
-  "consentWait.still": "Todavía no llega el consentimiento."
+  "consentWait.still": "Todavía no llega el consentimiento.",
+  "own.adultTitle": "Cumplió 18 años, según su tarjeta",
+  "own.adultBody": "Revisa su fecha de nacimiento (una identificación) y confirma: sigue con la misma cuenta, ya como adulto, y su tutor deja de recibir sus avisos.",
+  "own.adultConfirm": "¿Confirmar que {name} ya es mayor de edad?",
+  "own.adultConfirmBody": "Su tutor deja de recibir sus correos y de confirmar por él o ella. No se puede deshacer desde la app.",
+  "own.adultYes": "Confirmar",
+  "own.adultDone": "Ahora es alumno adulto",
+  "personal.turns18Own": "{name} cumple 18 años según su tarjeta: revisa su fecha de nacimiento y confirma en su expediente que ya es adulto."
 }

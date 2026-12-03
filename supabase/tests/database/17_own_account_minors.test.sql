@@ -4,7 +4,7 @@
 -- turning 18 into an adult with the same account.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(31);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -145,8 +145,16 @@ set local session_replication_role = replica;
 update student_card set birth_date = pg_temp.today() - interval '18 years' where student_id = pg_temp.id('p_teen');
 set local session_replication_role = origin;
 select private.notify_turning_18();
+select is((select (minor, own_account) from membership where person_id = pg_temp.id('p_teen')), (true, true),
+    'their 18th birthday by their own card doesn''t make them an adult on its own');
+select is((select count(*)::int from notification where kind = 'turns_18_own'), 1, 'the directors are told');
+select pg_temp.act_as(pg_temp.id('u_teen'));
+select throws_ok($$ select public.confirm_adult(pg_temp.id('A'), pg_temp.id('p_teen')) $$, '42501', null, 'the minor can''t confirm it');
+select pg_temp.act_as(pg_temp.id('u_dir'));
+select public.confirm_adult(pg_temp.id('A'), pg_temp.id('p_teen'));
+select pg_temp.act_as(null);
 select is((select (minor, own_account) from membership where person_id = pg_temp.id('p_teen')), (false, false),
-    'on their 18th birthday they''re an adult student, with the same account');
+    'a director confirms it: an adult student, with the same account');
 
 select * from finish();
 rollback;

@@ -1,9 +1,9 @@
 -- Two holes in minors with their own account (rule 29), found after it shipped:
 --
--- 1. Their birth date decided when they turn 18, and they could change it on their card: a minor
---    could make themselves an adult (and leave their guardian out). Now an own-account minor's birth
---    date, once on the card, only changes by a director, and the 18th birthday counts only on the day
---    itself (a made-up older date never matches).
+-- 1. Their birth date, which they type on their card, made them an adult on its own: a minor could
+--    make themselves one (and leave their guardian out). Now the 18th birthday only tells the
+--    directors, who confirm the change to adult (`confirm_adult`); and once on the card, an
+--    own-account minor's birth date doesn't change.
 -- 2. With no guardian email on file (consent on paper), a deletion the minor asked for sent the
 --    confirmation link to the minor. Now they're told to ask the school, whose directors delete it.
 
@@ -25,14 +25,12 @@ create or replace function private.notify_turning_18() returns integer
 declare
     made integer;
 begin
-    -- With their own account: on the day itself, the same login carries on as an adult; the directors are told.
+    -- With their own account: the directors are told, and confirm it (the birth date is the minor's own word).
     with grown as (
-        update public.membership m set minor = false, own_account = false, leaves_alone = false
-        from public.student_card k
-        where k.school_id = m.school_id and k.student_id = m.person_id and m.role = 'student' and m.own_account and m.status = 'active'
-          and k.birth_date is not null and (k.birth_date + interval '18 years')::date = private.school_today(k.school_id)
-        returning m.school_id, m.person_id)
-    select count(*) into made from grown, lateral private.notify_directors(grown.school_id, 'turned_adult', jsonb_build_object('student_id', grown.person_id));
+        select k.school_id, k.student_id from public.student_card k
+        join public.membership m on m.school_id = k.school_id and m.person_id = k.student_id and m.role = 'student' and m.own_account and m.status = 'active'
+        where k.birth_date is not null and (k.birth_date + interval '18 years')::date = private.school_today(k.school_id))
+    select count(*) into made from grown, lateral private.notify_directors(grown.school_id, 'turns_18_own', jsonb_build_object('student_id', grown.student_id));
     -- Registered by their guardian: the directors are invited to register them again as adults (rule 22).
     with grown as (
         select k.school_id, k.student_id from public.student_card k
@@ -40,6 +38,20 @@ begin
         where k.birth_date is not null and (k.birth_date + interval '18 years')::date = private.school_today(k.school_id))
     select made + count(*) into made from grown, lateral private.notify_directors(grown.school_id, 'turns_18', jsonb_build_object('student_id', grown.student_id));
     return made;
+end $$;
+
+/** A director confirms a minor with their own account is now an adult: the same account carries on, their guardian leaves. */
+create or replace function public.confirm_adult(school uuid, student uuid) returns void
+    language plpgsql security definer set search_path = '' as $$
+begin
+    if not private.is_director(confirm_adult.school) then
+        raise exception 'Only a director confirms it' using errcode = '42501';
+    end if;
+    update public.membership set minor = false, own_account = false, leaves_alone = false
+    where school_id = confirm_adult.school and person_id = confirm_adult.student and role = 'student' and own_account;
+    if not found then
+        raise exception 'Only for a minor with their own account' using errcode = '22023';
+    end if;
 end $$;
 
 create or replace function public.request_data_deletion(school uuid, student uuid) returns void
@@ -74,3 +86,5 @@ begin
 end $$;
 
 revoke execute on function private.own_account_birth_locked() from public, anon, authenticated;
+revoke execute on function public.confirm_adult(uuid, uuid) from public, anon;
+grant execute on function public.confirm_adult(uuid, uuid) to authenticated;
