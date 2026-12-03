@@ -66,7 +66,7 @@ insert into showcase_performer (id, slot_id, school_id, student_id, piece) value
 insert into ids values ('solo1', '00000000-0000-0000-0000-000000000701'), ('solo2', '00000000-0000-0000-0000-000000000702');
 
 -- ---- Criteria ----
-select is((select count(*)::int from evaluation_criterion where school_id = pg_temp.id('A') and archived_at is null), 5, 'a school starts with the five default criteria');
+select is((select count(*)::int from evaluation_criterion where school_id = pg_temp.id('A') and archived_at is null), 11, 'a school starts with the eleven default criteria');
 select pg_temp.act_as(pg_temp.id('u_t'));
 select throws_ok($$ select public.save_evaluation_criteria(pg_temp.id('A'), '[{"name": "Vestuario"}]') $$, '42501', null, 'only a director sets them');
 select pg_temp.act_as(pg_temp.id('u_dir'));

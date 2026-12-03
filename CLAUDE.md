@@ -3,7 +3,7 @@
 **Lyra** (`lyra.kokoasoft.com`) is an app for art schools, starting with aerial dance studios (silks,
 hoop, trapeze, pole): register students and teachers, define classes and their schedules, link
 students to the classes they take, and track attendance and payments. Several schools share one app;
-each sees only its own people and records. **Status (v1.16.0)**: every role's screens run on the live
+each sees only its own people and records. **Status (v1.17.0)**: every role's screens run on the live
 Supabase database (`src/live/`), with Helios as the first school; on any other address the same
 screens still run as the clickable prototype with invented data (`src/mock/`), which the real site
 (`VITE_APP_HOST`, `VITE_ADMIN_HOST`) never shows. The data model and rules below are what the
@@ -460,7 +460,9 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    teacher's My schedule shows a card while theirs show, and the directors' Today a to-do (cleared
    once they open the función).
 28. **Evaluating performances**: each school sets its evaluation criteria (`evaluation_criterion`:
-   five defaults the app names in each language, `key`, plus its own typed ones, `name`; removing one
+   eleven defaults the app names in each language, `key` (technique, artistic expression,
+   musicality, clean movements, stage presence, strength and control, flexibility, posture and
+   alignment, safety on the apparatus, remembering the sequence, costume and character), plus its own typed ones, `name`; removing one
    archives it, past evaluations keep it). A solo's evaluators (rule 25) score every current criterion
    from 1 to 10, and may write feedback for the student, from when its bloque starts until a week
    after, changing it until then (`evaluate_performance`). Nobody at the school sees who scored what:
