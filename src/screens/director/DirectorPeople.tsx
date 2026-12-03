@@ -1,4 +1,5 @@
 import {OwnAccountAgeRow, OwnAccountPanel} from './OwnAccount';
+import {exportSchool} from '../../live/exportData';
 import {invitePerson, resendInvite, setup, inviteOwnAccount} from '../../live/actions';
 import {live} from '../../live/actions';
 import {LIVE} from '../../live/state';
@@ -1067,22 +1068,29 @@ export function Export() {
     const toast = useToast();
     const confirm = useConfirm();
     const [health, setHealth] = useState(false);
+    const [people, setPeople] = useState(true);
+    const [classes, setClasses] = useState(true);
+    const [pay, setPay] = useState(true);
+    const [busy, setBusy] = useState(false);
     return (
         <Screen note={t('export.logged')} title={t('more.export')} back="/d/more"
-                footer={<button type="button" className="btn btn-lg" onClick={async () => {
+                footer={<button type="button" className="btn btn-lg" disabled={busy || !(people || classes || pay)} onClick={async () => {
                     if (health && !(await confirm({
                         title: t('export.healthTitle'),
                         body: t('export.healthBody'),
                         confirm: t('export.healthConfirm'),
                         danger: true
                     }))) return;
-                    toast(t('export.started'));
-                }}><Icon name="download"/>{t('export.button')}</button>}>
+                    setBusy(true);
+                    const refused = await exportSchool(currentSchool(), {people, classes, payments: pay, health: health && people});
+                    setBusy(false);
+                    toast(refused ? t('live.refused', {reason: refused}) : t('export.done'));
+                }}><Icon name="download"/>{t(busy ? 'export.started' : 'export.button')}</button>}>
             <p>{t('export.body', {school: SCHOOLS[currentSchool()].name})}</p>
             <div className="card">
-                <Check id="ex-people" label={t('export.people')} defaultChecked/>
-                <Check id="ex-classes" label={t('export.classes')} defaultChecked/>
-                <Check id="ex-pay" label={t('export.pay')} defaultChecked/>
+                <Check id="ex-people" label={t('export.people')} checked={people} onChange={setPeople}/>
+                <Check id="ex-classes" label={t('export.classes')} checked={classes} onChange={setClasses}/>
+                <Check id="ex-pay" label={t('export.pay')} checked={pay} onChange={setPay}/>
             </div>
             <div className="card">
                 <Check id="ex-health" label={<strong>{t('export.health')}</strong>} hint={t('export.healthHint')}

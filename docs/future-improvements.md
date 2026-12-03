@@ -41,3 +41,17 @@ translation.
 - Whether to translate health conditions at all (and then the terms' wording, rule 13).
 - Which translator, and its data processing agreement.
 - Whether a writer can correct a translation, or only the original.
+
+## Nice to have
+
+Small things that work well enough today; worth doing when there's a moment.
+
+- **The caller's address in the public links' rate limit.** The links that work without signing in
+  (invitation, guardian's consent, guardian's deletion confirmation) allow 20 tries a minute per
+  link and per visitor (`accept-invite`). Per visitor, the function reads the first address in
+  `X-Forwarded-For`, which a visitor can fake to dodge their own count; the last one can't be faked
+  but may be Supabase's own proxy (the same for everyone). Log once which address headers Supabase
+  sends, switch to the one the platform sets, and remove the log. Today a link's own limit (and 48
+  random characters) already keeps it safe; only flooding with made-up addresses gets through.
+- **Database refusals in plain words.** A change the database refuses shows its message as written
+  in the database (in English). The owner chose to leave them as they are for now (2026-12-03).

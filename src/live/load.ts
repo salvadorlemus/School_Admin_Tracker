@@ -433,6 +433,7 @@ export async function loadLive(): Promise<void> {
 
     // ---- Tickets: purchases and their tickets, as far as this person may see them (directors all, a buyer theirs) ----
     replace<TicketOrder>(TICKET_ORDERS, ticketOrders.map(o => ({
+        lateTicketId: o.late_ticket_id ? str(o.late_ticket_id) : undefined,
         id: str(o.id), school: str(o.school_id), showcaseId: str(o.showcase_id), slotId: str(o.slot_id),
         student: o.student_id ? str(o.student_id) : undefined, buyerName: o.buyer_name ? str(o.buyer_name) : undefined,
         quantity: num(o.quantity), unitPrice: num(o.unit_price), channel: str(o.channel) as TicketOrder['channel'],
@@ -452,6 +453,7 @@ export async function loadLive(): Promise<void> {
             ticketPrice: item.ticket_price == null ? undefined : num(item.ticket_price),
             presalePrice: item.presale_price == null ? undefined : num(item.presale_price),
             presaleUntil: item.presale_until ? str(item.presale_until) : undefined,
+            lateFee: item.late_fee == null ? undefined : num(item.late_fee),
             slots: showcaseSlots.filter(row => row.showcase_id === item.id).map(row => {
                 const start = local(str(row.starts_at), zoneOf.get(school) ?? zone);
                 const end = local(str(row.ends_at), zoneOf.get(school) ?? zone);
@@ -587,7 +589,8 @@ export async function loadLive(): Promise<void> {
         Promise.all(SHOWCASES.filter(sc => resultsShow(sc) && staffAt.has(sc.school)).map(sc => supabase.rpc('teacher_review_results', {showcase: sc.id})
             .then(({data}) => ((data ?? []) as Row[]).map((row): ReviewResult => ({
                 showcaseId: sc.id, teacher: str(row.teacher_id), answers: num(row.answers),
-                scores: {attendance: num(row.attendance), punctuality: num(row.punctuality), explanations: num(row.explanations), attention: num(row.attention), listening: num(row.listening)},
+                scores: {attendance: num(row.attendance), punctuality: num(row.punctuality), explanations: num(row.explanations), attention: num(row.attention), listening: num(row.listening),
+                    respect: num(row.respect), safety: num(row.safety), corrections: num(row.corrections), progress: num(row.progress), atmosphere: num(row.atmosphere)},
             }))))),
     ]);
     replace<Reviewable>(REVIEWABLE, canRate.flat());

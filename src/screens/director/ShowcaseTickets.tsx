@@ -8,6 +8,8 @@ import {LIVE} from '../../live/state';
 import {signOut} from '../../live/session';
 import {
     DOOR_PEOPLE,
+    lateEntry,
+    setLateFee,
     endDoor,
     inviteDoor,
     orderOf,
@@ -59,6 +61,7 @@ export function TicketPrices({showcase}: { showcase: Showcase }) {
     const [presale, setPresale] = useEntryState('presale', showcase.presalePrice !== undefined);
     const [presalePrice, setPresalePrice] = useEntryState('presalePrice', showcase.presalePrice ? String(showcase.presalePrice) : '');
     const [presaleUntil, setPresaleUntil] = useEntryState('presaleUntil', showcase.presaleUntil ?? '');
+    const [late, setLate] = useEntryState('lateFee', showcase.lateFee !== undefined ? String(showcase.lateFee) : '');
     const [problem, setProblem] = useEntryState('ticketProblem', '');
     const pricesReady = Number(price) > 0 && (!presale || (Number(presalePrice) > 0 && presaleUntil !== '' && presaleUntil <= lastDay(showcase)));
     return (
@@ -89,6 +92,8 @@ export function TicketPrices({showcase}: { showcase: Showcase }) {
                            until: presaleUntil
                        } : undefined);
                        if (refused) return setProblem(refused);
+                       const lateRefused = await setLateFee(showcase, late === '' ? undefined : Number(late));
+                       if (lateRefused) return setProblem(lateRefused);
                        toast(t('form.saved'));
                        prices.close();
                    }}>{t('form.saveChanges')}</button>}>
@@ -103,6 +108,8 @@ export function TicketPrices({showcase}: { showcase: Showcase }) {
                                    min={TODAY} max={lastDay(showcase)} onChange={setPresaleUntil}/>
                     </div>
                 )}
+                <MoneyField id="tk-late" label={t('tickets.lateFee')} hint={t('tickets.lateFeeHint')} value={late}
+                            onChange={event => setLate(event.target.value.replace(/\D/g, ''))}/>
                 <p className="hint">{t('tickets.pricesHint')}</p>
             </Sheet>
         </>
@@ -233,6 +240,7 @@ export function DoorScreen({id, door}: { id: string; door?: boolean }) {
     const sellSheet = useSheetRoute('doorSell');
     const [sellN, setSellN] = useEntryState('doorSellN', '1');
     const [sellMethod, setSellMethod] = useEntryState('doorSellMethod', '');
+    const [lateMethod, setLateMethod] = useEntryState('doorLateMethod', '');
     const showcase = showcaseById(id);
     const slots = showcase ? slotsOf(showcase) : [];
     // The bloque on now (counting a late one as going on until 2 hours after its end), or the next one.
@@ -291,6 +299,23 @@ export function DoorScreen({id, door}: { id: string; door?: boolean }) {
                     {answer.result === 'used' && answer.usedAt &&
                         <span>{t('tickets.usedAt', {time: time(answer.usedAt.slice(11, 16))})}</span>}
                     {other && <span>{t('tickets.isFor', {block: slotLabel(other)})}</span>}
+                    {answer.result === 'other_block' && answer.late && answer.ticketId && (
+                        <div className="stack-sm">
+                            <span className="strong">{t('tickets.lateMay', {fee: money(answer.fee ?? 0)})}</span>
+                            <div className="row align-end">
+                                <div className="grow">
+                                    <SelectField id="late-method" label={t('tickets.method')} placeholder={t('common.pick')} value={lateMethod}
+                                                 options={methodsFor(showcase.school, 'tickets').map(key => ({value: key, label: methodText(showcase.school, key)}))} onChange={setLateMethod}/>
+                                </div>
+                                <button type="button" className="btn" disabled={!lateMethod} onClick={async () => {
+                                    const refused = await lateEntry(showcase, slot.id, answer.ticketId ?? '', lateMethod);
+                                    if (refused) return setProblem(refused);
+                                    setAnswer({...answer, result: 'ok', left: 0, late: false});
+                                    toast(t('tickets.lateDone', {fee: money(answer.fee ?? 0)}));
+                                }}>{t('tickets.lateCharge')}</button>
+                            </div>
+                        </div>
+                    )}
                     {answer.result === 'ok' && (answer.left ?? 0) > 0 && answer.orderId && (
                         <button type="button" className="btn btn-secondary" onClick={async () => {
                             const done = await redeemOrder(slot.id, answer.orderId ?? '');

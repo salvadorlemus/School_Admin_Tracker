@@ -425,8 +425,11 @@ export const setup = {
             left: outcome.left === undefined ? undefined : Number(outcome.left),
             usedAt: outcome.used_at ? (({date, time}) => `${date}T${time}`)(localParts(String(outcome.used_at), zoneOf(currentSchool()))) : undefined,
             slotId: outcome.slot_id ? String(outcome.slot_id) : undefined,
+            late: outcome.late === true, fee: outcome.fee === null || outcome.fee === undefined ? undefined : Number(outcome.fee),
         };
     },
+    lateEntry: (slot: string, ticket: string, method: string) => sendNow(() => supabase.rpc('late_entry', {slot, ticket_id: ticket, method})),
+    setLateFee: (showcase: string, fee: number | undefined) => sendNow(() => supabase.rpc('set_late_fee', {showcase_id: showcase, fee: fee ?? null})),
     redeemOrder: async (slot: string, order: string): Promise<number | { problem: string }> => {
         let n = 0;
         const problem = await sendNow(async () => {
@@ -465,7 +468,7 @@ export const setup = {
         return null;
     },
     rateTeacher: (showcase: string, student: string, teacher: string, scores: Record<string, number>) =>
-        sendNow(() => supabase.rpc('rate_teacher', {showcase, student, teacher, ...scores})),
+        sendNow(() => supabase.rpc('rate_teacher', {showcase, student, teacher, scores})),
     moveShowcasePerformer: (performer: string, toSlot: string, piece?: string, evaluators?: string[]) =>
         sendNow(() => supabase.rpc('move_showcase_performer', {performer, to_slot: toSlot, piece: piece ?? null, evaluator_ids: evaluators ?? null})),
     removeShowcaseStudent: (showcase: string, student: string) => sendNow(() => supabase.rpc('remove_showcase_student', {showcase_id: showcase, student})),

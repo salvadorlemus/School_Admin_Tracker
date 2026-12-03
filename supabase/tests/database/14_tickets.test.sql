@@ -2,7 +2,7 @@
 -- screenshot (issued once a director confirms it), sold at reception, one code per person, used once.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(51);
+select plan(59);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -165,6 +165,26 @@ select pg_temp.act_as(null);
 update showcase_slot set starts_at = now() - interval '5 hours', ends_at = now() - interval '3 hours' where id = pg_temp.id('b2');
 select pg_temp.act_as(pg_temp.id('u_dir'));
 select throws_ok($$ select public.sell_tickets(pg_temp.id('b2'), 1, 'cash') $$, '22023', null, 'one that ended 3 hours ago doesn''t');
+
+-- ---- Coming in late to another block, for a fee (block 2 is over now) ----
+insert into ids select 'late_tk', id from ticket where order_id = pg_temp.id('o3') and number = 2;
+select is((select (public.redeem_ticket(pg_temp.id('b1'), (select code from ticket where id = pg_temp.id('late_tk'))) ->> 'late')::boolean), false,
+    'with no late-entry fee set, a past block''s ticket can''t come in late');
+select pg_temp.act_as(pg_temp.id('u_teacher'));
+select throws_ok($$ select public.set_late_fee(pg_temp.id('show'), 50) $$, '42501', null, 'only a director sets the late-entry fee');
+select pg_temp.act_as(pg_temp.id('u_dir'));
+select public.set_late_fee(pg_temp.id('show'), 50);
+select is((select public.redeem_ticket(pg_temp.id('b1'), (select code from ticket where id = pg_temp.id('late_tk'))) - 'ticket_id' - 'slot_id'),
+    '{"result": "other_block", "late": true, "fee": 50.00}'::jsonb, 'then the door is told it may come in, and for how much');
+select lives_ok($$ select public.late_entry(pg_temp.id('b1'), pg_temp.id('late_tk'), 'cash') $$, 'the door lets them in, recording the fee');
+select is((select (unit_price, channel::text, state::text) from ticket_order where late_ticket_id = pg_temp.id('late_tk')), (50.00::numeric(10,2), 'door'::text, 'confirmed'::text),
+    'as a confirmed door sale of the fee');
+select throws_ok($$ select public.late_entry(pg_temp.id('b1'), pg_temp.id('late_tk'), 'cash') $$, '22023', null, 'the ticket is used: once');
+
+-- ---- Exports are logged ----
+select lives_ok($$ select public.log_export(pg_temp.id('A'), true) $$, 'a director''s export is logged');
+select pg_temp.act_as(pg_temp.id('u_teacher'));
+select throws_ok($$ select public.log_export(pg_temp.id('A'), false) $$, '42501', null, 'only a director exports');
 
 select * from finish();
 rollback;
