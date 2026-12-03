@@ -6,13 +6,13 @@ import {lastDay, showcaseById, slotsOf, type Showcase} from './showcases';
 
 /**
  * Students rate their teachers, once per función (rule 27): in the week after it (from the day after
- * its last bloque), on five things from 1 to 10. Only teachers they came to 80% of their classes with in a month
+ * its last bloque), on ten things from 1 to 10. Only teachers they came to 80% of their classes with in a month
  * (the database works that out from attendance; the prototype's are listed). Nobody at the school reads
  * who answered: the teacher and the directors see each teacher's averages once rating closes, for a
  * week, and then they're deleted.
  */
 
-export const REVIEW_CRITERIA = ['attendance', 'punctuality', 'explanations', 'attention', 'listening'] as const;
+export const REVIEW_CRITERIA = ['attendance', 'punctuality', 'explanations', 'attention', 'listening', 'respect', 'safety', 'corrections', 'progress', 'atmosphere'] as const;
 export type Criterion = typeof REVIEW_CRITERIA[number];
 export type Scores = Record<Criterion, number>;
 
@@ -60,25 +60,25 @@ export const REVIEW_RESULTS: ReviewResult[] = [
         showcaseId: 'sc-helios-medio',
         teacher: 'mariana-a',
         answers: 9,
-        scores: {attendance: 9.8, punctuality: 8.4, explanations: 9.2, attention: 8.8, listening: 9.6}
+        scores: {attendance: 9.8, punctuality: 8.4, explanations: 9.2, attention: 8.8, listening: 9.6, respect: 9.5, safety: 9.7, corrections: 8.8, progress: 9.3, atmosphere: 9.4}
     },
     {
         showcaseId: 'sc-helios-medio',
         teacher: 'cristina',
         answers: 14,
-        scores: {attendance: 9.4, punctuality: 9.6, explanations: 8.2, attention: 7.2, listening: 8}
+        scores: {attendance: 9.4, punctuality: 9.6, explanations: 8.2, attention: 7.2, listening: 8, respect: 8.8, safety: 9, corrections: 8.1, progress: 8.6, atmosphere: 8.7}
     },
     {
         showcaseId: 'sc-helios-medio',
         teacher: 'dafne',
         answers: 6,
-        scores: {attendance: 7.8, punctuality: 6.2, explanations: 9, attention: 9.4, listening: 9.2}
+        scores: {attendance: 7.8, punctuality: 6.2, explanations: 9, attention: 9.4, listening: 9.2, respect: 8.6, safety: 8.8, corrections: 7.9, progress: 8.4, atmosphere: 8.5}
     },
     {
         showcaseId: 'sc-helios-medio',
         teacher: 'pablo',
         answers: 2,
-        scores: {attendance: 10, punctuality: 10, explanations: 9, attention: 10, listening: 9}
+        scores: {attendance: 10, punctuality: 10, explanations: 9, attention: 10, listening: 9, respect: 9.9, safety: 10, corrections: 9.2, progress: 9.7, atmosphere: 9.8}
     },
 ];
 

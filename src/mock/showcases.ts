@@ -48,6 +48,8 @@ export interface Showcase {
     /** A presale price, up to its last day. */
     presalePrice?: number;
     presaleUntil?: string;
+    /** The fee for coming in to a later bloque once one's own is over (none: nobody comes in late). */
+    lateFee?: number;
 }
 
 const slot = (id: string, date: string, start: string, end: string, place: string, seats: number | undefined, theme: string,
@@ -61,7 +63,7 @@ const SALA = 'Sala Helios';
 
 export const SHOWCASES: Showcase[] = [
     {
-        id: 'sc-helios', school: 'helios', name: 'Función de fin de año', ticketPrice: 250, presalePrice: 200, presaleUntil: '2026-12-05',
+        id: 'sc-helios', school: 'helios', name: 'Función de fin de año', ticketPrice: 250, presalePrice: 200, presaleUntil: '2026-12-05', lateFee: 80,
         slots: [
             slot('hs-1', '2026-12-11', '16:00', '17:15', FORO, 120, 'Agua: vestuario azul, música del mar', [['h-andrea', 'Telas'], ['h-valeria', 'Aro'], ['h-ximena', 'Telas']]),
             slot('hs-2', '2026-12-11', '17:30', '18:45', FORO, 120, 'Aire: telas blancas y vuelo', [['h-fernanda', 'Trapecio'], ['h-itzel', 'Telas'], ['h-carla', 'Aro', ['dafne']]]),

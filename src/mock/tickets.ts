@@ -25,6 +25,8 @@ export interface TicketOrder {
     method?: string;
     state: 'pending' | 'confirmed' | 'cancelled';
     createdAt: string;
+    /** A late-entry fee (someone whose bloque was over came in to this one): no ticket of its own. */
+    lateTicketId?: string;
 }
 
 export interface Ticket {
@@ -204,7 +206,7 @@ export function priceToday(showcase: Showcase): number | undefined {
 export function slotSales(slotId: string): { sold: number; pending: number; used: number } {
     return {
         sold: TICKETS.filter(ticket => ticket.slotId === slotId).length,
-        pending: TICKET_ORDERS.filter(order => order.slotId === slotId && order.state === 'pending').reduce((n, order) => n + order.quantity, 0),
+        pending: TICKET_ORDERS.filter(order => order.slotId === slotId && order.state === 'pending' && !order.lateTicketId).reduce((n, order) => n + order.quantity, 0),
         used: TICKETS.filter(ticket => ticket.slotId === slotId && ticket.usedAt).length,
     };
 }
@@ -215,7 +217,7 @@ export function showcaseMoney(showcaseId: string) {
     const confirmed = orders.filter(order => order.state === 'confirmed');
     const pending = orders.filter(order => order.state === 'pending');
     const sum = (list: TicketOrder[]) => list.reduce((total, order) => total + orderTotal(order), 0);
-    const count = (list: TicketOrder[]) => list.reduce((total, order) => total + order.quantity, 0);
+    const count = (list: TicketOrder[]) => list.filter(order => !order.lateTicketId).reduce((total, order) => total + order.quantity, 0);
     return {
         income: sum(confirmed), tickets: count(confirmed), pendingMoney: sum(pending), pendingTickets: count(pending),
         byChannel: (['app', 'reception', 'door'] as const).map(channel => {
@@ -343,7 +345,10 @@ export type DoorResult = {
     orderId?: string;
     left?: number;
     usedAt?: string;
-    slotId?: string
+    slotId?: string;
+    /** A ticket of another bloque that's already over: it may come in to this one, paying `fee`. */
+    late?: boolean;
+    fee?: number;
 };
 
 /** Lets one person in by their ticket's code, for the bloque at the door. */
@@ -353,7 +358,11 @@ export async function redeemTicket(showcase: Showcase, slotId: string, code: str
     if (LIVE.on) return setup.redeemTicket(slotId, code);
     const ticket = TICKETS.find(item => item.code === code.trim().toUpperCase() && orderOf(item)?.showcaseId === showcase.id);
     if (!ticket) return {result: 'unknown'};
-    if (ticket.slotId !== slotId) return {result: 'other_block', ticketId: ticket.id, slotId: ticket.slotId};
+    if (ticket.slotId !== slotId) {
+        const own = showcase.slots.find(item => item.id === ticket.slotId);
+        const over = Boolean(own && (own.date < TODAY || (own.date === TODAY && own.end <= NOW)));
+        return {result: 'other_block', ticketId: ticket.id, slotId: ticket.slotId, late: over && !ticket.usedAt && showcase.lateFee !== undefined, fee: showcase.lateFee};
+    }
     if (ticket.usedAt) return {result: 'used', ticketId: ticket.id, usedAt: ticket.usedAt};
     ticket.usedAt = `${TODAY}T${NOW}`;
     return {
@@ -362,6 +371,26 @@ export async function redeemTicket(showcase: Showcase, slotId: string, code: str
         orderId: ticket.orderId,
         left: ticketsOf(ticket.orderId).filter(item => !item.usedAt).length
     };
+}
+
+/** Lets in, to this bloque, someone whose own bloque is over: the late fee is a door sale, their ticket used. */
+export async function lateEntry(showcase: Showcase, slotId: string, ticketId: string, method: string): Promise<string | null> {
+    const problem = await setup.lateEntry(slotId, ticketId, method);
+    if (problem || LIVE.on) return problem;
+    const ticket = TICKETS.find(item => item.id === ticketId);
+    if (!ticket) return null;
+    TICKET_ORDERS.push({id: `to-late-${Date.now().toString(36)}`, school: showcase.school, showcaseId: showcase.id, slotId, quantity: 1, unitPrice: showcase.lateFee ?? 0,
+        channel: 'door', method, state: 'confirmed', createdAt: TODAY, lateTicketId: ticketId});
+    ticket.usedAt = `${TODAY}T${NOW}`;
+    return null;
+}
+
+/** The fee for coming in to a later bloque once one's own is over (none: nobody comes in late). */
+export async function setLateFee(showcase: Showcase, fee: number | undefined): Promise<string | null> {
+    const problem = await setup.setLateFee(showcase.id, fee);
+    if (problem || LIVE.on) return problem;
+    showcase.lateFee = fee;
+    return null;
 }
 
 /** Lets the rest of a purchase in at once (a family arriving together). */

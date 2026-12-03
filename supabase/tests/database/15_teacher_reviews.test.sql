@@ -26,6 +26,10 @@ end $$;
 create temp table ids (name text primary key, id uuid);
 grant select on ids to authenticated;
 create function pg_temp.id(key text) returns uuid language sql as $$ select id from ids where name = key $$;
+-- Ten scores: the first five as given, the five added later all the same as the first.
+create function pg_temp.sc(a int, b int, c int, d int, e int) returns jsonb language sql as $$
+    select jsonb_build_object('attendance', a, 'punctuality', b, 'explanations', c, 'attention', d, 'listening', e,
+                              'respect', a, 'safety', a, 'corrections', a, 'progress', a, 'atmosphere', a) $$;
 create function pg_temp.today() returns date language sql as $$ select (now() at time zone 'America/Mexico_City')::date $$;
 
 insert into school (id, name) values ('00000000-0000-0000-0000-0000000005c1', 'Reviews A');
@@ -89,12 +93,12 @@ select pg_temp.act_as(pg_temp.id('u_good'));
 select is((select array_agg(teacher_id) from public.reviewable(pg_temp.id('show'), pg_temp.id('p_good'))), array[pg_temp.id('p_t')],
     'a student who came to 80% of a teacher''s classes in a month may rate them');
 select throws_ok($$ select public.reviewable(pg_temp.id('show'), pg_temp.id('p_poor')) $$, '42501', null, 'only for themselves');
-select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_u'), 5, 5, 5, 5, 5) $$,
+select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_u'), pg_temp.sc(5, 5, 5, 5, 5)) $$,
     '22023', null, 'not a teacher they didn''t take classes with');
-select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_t'), 11, 5, 5, 5, 5) $$,
-    '23514', null, 'scores go from 1 to 10');
-select lives_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_t'), 5, 4, 5, 3, 4) $$, 'they rate the teacher');
-select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_t'), 1, 1, 1, 1, 1) $$,
+select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_t'), pg_temp.sc(11, 5, 5, 5, 5)) $$,
+    '22023', null, 'scores go from 1 to 10');
+select lives_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_t'), pg_temp.sc(5, 4, 5, 3, 4)) $$, 'they rate the teacher');
+select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_t'), pg_temp.sc(1, 1, 1, 1, 1)) $$,
     '23505', null, 'once per función');
 select is((select reviewed from public.reviewable(pg_temp.id('show'), pg_temp.id('p_good'))), true, 'and see it''s done');
 select pg_temp.act_as(pg_temp.id('u_pk'));
@@ -102,7 +106,7 @@ select is((select array_agg(teacher_id) from public.reviewable(pg_temp.id('show'
     'a package holder rates the teachers of the package''s classes, not one they came to once outside it');
 select pg_temp.act_as(pg_temp.id('u_poor'));
 select is((select count(*)::int from public.reviewable(pg_temp.id('show'), pg_temp.id('p_poor'))), 0, 'a student under 80% has nobody to rate');
-select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_poor'), pg_temp.id('p_t'), 5, 5, 5, 5, 5) $$,
+select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_poor'), pg_temp.id('p_t'), pg_temp.sc(5, 5, 5, 5, 5)) $$,
     '22023', null, 'and can''t rate');
 select is((select count(*)::int from teacher_review), 0, 'nor read anyone else''s ratings');
 

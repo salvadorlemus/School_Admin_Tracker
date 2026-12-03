@@ -3,7 +3,7 @@
 **Lyra** (`lyra.kokoasoft.com`) is an app for art schools, starting with aerial dance studios (silks,
 hoop, trapeze, pole): register students and teachers, define classes and their schedules, link
 students to the classes they take, and track attendance and payments. Several schools share one app;
-each sees only its own people and records. **Status (v1.4.0)**: every role's screens run on the live
+each sees only its own people and records. **Status (v1.16.0)**: every role's screens run on the live
 Supabase database (`src/live/`), with Helios as the first school; on any other address the same
 screens still run as the clickable prototype with invented data (`src/mock/`), which the real site
 (`VITE_APP_HOST`, `VITE_ADMIN_HOST`) never shows. The data model and rules below are what the
@@ -433,7 +433,11 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    standing"). Blocks often start late, so tickets sell (at reception, in the app, at the door) until
    2 hours after a block's scheduled end, and the door screen counts it as the block on until then;
    checking a ticket has no time limit (people come in whenever they arrive). At the door each code is used once (scanned or typed): it answers go in, already used
-   (and when), another bloque, or unknown, and lets the rest of a purchase in at once. The director
+   (and when), another bloque, or unknown, and lets the rest of a purchase in at once. Someone whose
+   bloque is already over can come in to a later one paying the función's late-entry fee
+   (`showcase.late_fee`, set with the prices; none: nobody comes in late): the door's answer says so,
+   and charging it records a door sale with no ticket (`late_entry`, `ticket_order.late_ticket_id`) and
+   marks their ticket used; ticket counts leave those fees out, the money counts them. The director
    prints one code sheet per bloque, sorted by code, to tick by hand if the signal drops. A purchase
    and its tickets are the buyer's and the directors' to read. Ticket money never counts toward
    teacher pay. **The door**: a director invites an outside person by email for one función
@@ -446,8 +450,9 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    after its last bloque), a student (the guardian, for each child) rates each teacher they came to at
    least 80% of their classes with in one of the three calendar months before it (enrolled classes:
    that teacher's sessions of them; a package: its sessions a week over the month), once, from 1 to 10
-   on attendance, punctuality, explaining the exercises, attention in class and listening to doubts
-   (`rate_teacher`). Nobody at the school reads who answered: the table is read only by whoever
+   on ten things: attendance, punctuality, explaining the exercises, attention in class, listening to
+   doubts, respect, their safety, clear corrections, their progress and the class's atmosphere
+   (`rate_teacher`, the scores as one object). Nobody at the school reads who answered: the table is read only by whoever
    answered, and `teacher_review_results` gives averages and the number of answers, once rating
    closes, to the teacher (their own) and the directors (every teacher's), with no minimum. A daily
    `pg_cron` job deletes the ratings a week after the results show, and another tells each rated
@@ -727,7 +732,7 @@ keeps to the sessions they give, each opening its Session.
   performed (of the active ones, solos, more than once), the solo evaluations (the average, how many
   were done, comments hidden, the top three; or when they close) and, only while they exist, the
   teacher ratings; each against the school's función before, in the Summary cards' colours, saying
-  where they change. A función's screen also has two tabs: **Función** (its post, bloques, the ticket price and presale in a
+  where they change. A función's screen also has two tabs: **Función** (its post, bloques, the ticket price, presale and late-entry fee in a
   popup confirmed before saving, and the teacher ratings) and **Tickets** (rule 26: confirmed income
   and what's still to confirm, by where it sold; each bloque's sales against its seats; code sheets;
   who's at the door), whose footer is **Sell** (a popup: bloque, how
@@ -791,6 +796,10 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
 - **Export**: each school's director can download the school's own data, since the admin can't see
   it. It holds only that school's memberships and records, never a person's other schools. Health
   data and photos are included only after a separate confirmation. Each export is logged.
+  Built as one JSON file the director's browser makes from what the database lets them read
+  (`src/live/exportData.ts`): the parts picked (people and cards, classes and attendance, payments),
+  screenshot and receipt images never, health notes and card and family photos (embedded) only when
+  asked; `log_export` records who, when and whether it had health data before the file is made.
 
 ## Copy
 
@@ -891,12 +900,12 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
 - **The live app** (`src/live/`): signing in with a real login loads what that person may see
   from Supabase into the same shapes the prototype uses (`load.ts`), so the screens read it unchanged;
   the screens' changes are sent to the database (`actions.ts`) and everything reloads after each one,
-  so a refused change comes back as it was (shown at the bottom). Wired so far: the director's and
-  the teacher's screens (reading), confirming and rejecting screenshots, sessions (cancel, move,
-  substitute, change teacher, end a class), prices, deactivating students, attendance by hand, posts,
-  fees marked paid, teacher payments and their answers; the invitation link (`#/invite/{token}`). The
-  student's and guardian's screens, registration (card and terms), check-in, uploads and the admin
-  panel still show the prototype's data. Helios's data is `supabase/seed.sql`; on a Helios that already has its setup,
+  so a refused change comes back as it was (shown at the bottom; the database's own message, as it
+  is, by the owner's choice). Every role is wired: the director's and teacher's screens and changes,
+  the student's and guardian's (classes, enrolling, check-in, uploads, card, tickets, ratings), the
+  registration (card and terms, and an own-account minor waiting for consent), the invitation link
+  (`#/invite/{token}`), the guardian's consent (`#/consent/{token}`), the door, the admin panel, and
+  the export. The links without a login go through the `accept-invite` Edge Function. Helios's data is `supabase/seed.sql`; on a Helios that already has its setup,
   `supabase/scripts/helios_sample.sql` adds the students and two months of history (`docs/test-accounts.md`).
 - **The prototype** runs in this app with invented data from `src/mock/` (an aerial dance studio,
   Estudio Aéreo Colibrí, and its sister schools, plus Helios in `src/mock/helios.ts`: a real
