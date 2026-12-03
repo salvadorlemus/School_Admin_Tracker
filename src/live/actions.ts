@@ -184,6 +184,16 @@ export async function invitePerson(invite: Invite): Promise<string | null> {
     return error ? error.message : null;
 }
 
+/** Registers a minor with their own account: their invitation, and their guardian's consent link (or paper, with no guardian email). */
+export async function inviteOwnAccount(school: string, minor: { email: string; fullName: string; paymentDay: 15 | 30 }, guardian: { name: string; email: string }): Promise<string | null> {
+    const {error} = await supabase.rpc('invite_own_account', {
+        school, email: minor.email.trim(), full_name: minor.fullName.trim(), payment_day: minor.paymentDay,
+        guardian_name: guardian.name.trim(), guardian_email: guardian.email.trim() || null,
+    });
+    if (!error) await loadLive().catch(() => undefined);
+    return error ? error.message : null;
+}
+
 /** Sends someone's invitation again (a new link; the old one stops working), found by their role and name at the school. */
 export async function resendInvite(school: string, role: Invite['role'], fullName: string): Promise<string | null> {
     const {data: people} = await supabase.from('person').select('id').eq('full_name', fullName.trim());
@@ -425,6 +435,33 @@ export const setup = {
             return answer;
         });
         return problem ? {problem} : n;
+    },
+    evaluatePerformance: (performer: string, scores: Record<string, number>, feedback: string) =>
+        sendNow(() => supabase.rpc('evaluate_performance', {performer, scores, feedback: feedback.trim() || null})),
+    hideFeedback: (evaluation: string, hidden: boolean) => sendNow(() => supabase.rpc('hide_feedback', {evaluation, hidden})),
+    saveEvaluationCriteria: (school: string, criteria: { id?: string; name?: string }[]) =>
+        sendNow(() => supabase.rpc('save_evaluation_criteria', {requested_school: school, criteria})),
+    setOwnAccountAge: (school: string, age: number) => sendNow(() => supabase.rpc('set_own_account_age', {school, age})),
+    resendConsent: (school: string, student: string, name: string, email: string) =>
+        sendNow(() => supabase.rpc('resend_consent', {school, student, guardian_name: name.trim(), guardian_email: email.trim()})),
+    giveOwnAccount: async (school: string, student: string, email: string): Promise<string | null> => {
+        if (!LIVE.on) return null;
+        const {data} = await supabase.from('membership').select('id').eq('school_id', school).eq('person_id', student).eq('role', 'student').maybeSingle();
+        const membership = (data as { id: string } | null)?.id;
+        if (!membership) return 'not found';
+        return sendNow(() => supabase.rpc('give_own_account', {membership, email: email.trim()}));
+    },
+    /** A paper consent, with the signed form's photo uploaded to the path the database gives. */
+    recordPaperConsent: async (school: string, student: string, name: string, leavesAlone: boolean, photo: Blob | null): Promise<string | null> => {
+        if (!LIVE.on) return null;
+        const {data, error} = await supabase.rpc('record_paper_consent', {school, student, guardian_name: name.trim(), leaves_alone: leavesAlone, with_photo: Boolean(photo)});
+        if (error) return error.message;
+        if (photo && data) {
+            const {error: uploadError} = await supabase.storage.from('lyra').upload(String(data), photo, {contentType: 'image/jpeg'});
+            if (uploadError) return uploadError.message;
+        }
+        await loadLive().catch(() => undefined);
+        return null;
     },
     rateTeacher: (showcase: string, student: string, teacher: string, scores: Record<string, number>) =>
         sendNow(() => supabase.rpc('rate_teacher', {showcase, student, teacher, ...scores})),

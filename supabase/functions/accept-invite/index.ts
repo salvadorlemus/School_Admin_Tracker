@@ -3,6 +3,12 @@
 //                              scanner opening the link doesn't use it up);
 //   {token, password}        → creates their login (or checks the one they have) and spends the link.
 // The answer looks the same whether the person was new or already had a login.
+//
+// And the guardian's consent page (rule 29), for a minor with their own account, with no login:
+//   {consent, peek: true}               → the school, the minor, the guardian, and a 1-hour link to
+//                                          read the school's terms (nothing is spent);
+//   {consent, accept: true, leavesAlone} → gives the consent for the school's latest terms.
+//   {deletion}                            → confirms a deletion the minor asked for (their guardian's link).
 
 import {createClient} from 'npm:@supabase/supabase-js@2.119.2';
 
@@ -38,19 +44,57 @@ interface Peek {
     has_login: boolean;
 }
 
+interface ConsentPeek {
+    ok: boolean;
+    used: boolean;
+    expired: boolean;
+    school: string;
+    student: string;
+    guardian: string;
+    terms_path: string | null;
+}
+
 Deno.serve(async request => {
     const headers = cors(request);
     if (request.method === 'OPTIONS') return new Response(null, {headers});
     const reply = (body: unknown, status = 200) => Response.json(body, {status, headers});
 
-    const {token, password, peek} = await request.json().catch(() => ({})) as {
+    const {token, password, peek, consent, accept, leavesAlone, deletion} = await request.json().catch(() => ({})) as {
         token?: string;
         password?: string;
-        peek?: boolean
+        peek?: boolean;
+        consent?: string;
+        accept?: boolean;
+        leavesAlone?: boolean;
+        deletion?: string;
     };
-    if (!token || typeof token !== 'string' || token.length > 100) return reply({error: 'link'}, 400);
-
     const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {auth: {persistSession: false}});
+
+    // ---- A minor's guardian (no login) confirming the deletion of the minor's data ----
+    if (deletion !== undefined) {
+        if (typeof deletion !== 'string' || deletion.length > 100) return reply({error: 'link'}, 400);
+        const {error: deleteError} = await admin.rpc('guardian_confirm_deletion', {token: deletion});
+        return deleteError ? reply({error: 'link'}, 409) : reply({ok: true});
+    }
+
+    // ---- The guardian's consent ----
+    if (consent !== undefined) {
+        if (typeof consent !== 'string' || consent.length > 100) return reply({error: 'link'}, 400);
+        const {data: found, error: peekError} = await admin.rpc('consent_peek', {token: consent});
+        const link = found as ConsentPeek | null;
+        if (peekError || !link) return reply({error: 'link'}, 404);
+        if (!link.ok) return reply({error: link.used ? 'used' : 'expired'}, 410);
+        if (peek) {
+            // Only the school's own terms file (the database gives its path).
+            const {data: signed} = link.terms_path ? await admin.storage.from('lyra').createSignedUrl(link.terms_path, 3600) : {data: null};
+            return reply({school: link.school, student: link.student, guardian: link.guardian, terms_url: signed?.signedUrl ?? null});
+        }
+        if (!accept) return reply({error: 'link'}, 400);
+        const {error: giveError} = await admin.rpc('consent_give', {token: consent, leaves_alone: leavesAlone === true});
+        return giveError ? reply({error: 'link'}, 409) : reply({ok: true});
+    }
+
+    if (!token || typeof token !== 'string' || token.length > 100) return reply({error: 'link'}, 400);
     const {data, error} = await admin.rpc('invitation_peek', {token});
     const invitation = data as Peek | null;
     if (error || !invitation) return reply({error: 'link'}, 404);

@@ -1798,3 +1798,11 @@ button.list-row[aria-current="true"] { background: var(--color-accent-soft); }
    An outlined red one, off, stays outlined and pale. */
 .btn-danger-outline:hover { background: var(--color-rejected-soft); }
 .btn-danger-outline:disabled, .btn-danger-outline[aria-disabled="true"] { background: transparent; color: var(--color-rejected-text); border-color: var(--color-rejected-soft); opacity: 0.7; }
+
+/* A place in a ranking, before the student's name. */
+.rank { flex: none; width: 2ch; font-weight: 700; color: var(--color-muted); text-align: right; }
+/* A comment quoted on a card. */
+.quote { border-left: 3px solid var(--color-line-strong); padding-left: var(--space-8); margin: 0; }
+
+/* An arrow pointing up (the back arrow, turned): moves an item up its list. */
+.icon-up svg { transform: rotate(90deg); }

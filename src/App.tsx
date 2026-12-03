@@ -22,6 +22,8 @@ import {NewShowcase, Showcases, ShowcaseScreen, SlotForm} from './screens/direct
 import {ShowcaseView} from './screens/shared/ShowcaseView';
 import {Vacations} from './screens/director/Vacations';
 import {RateTeacher} from './screens/shared/Reviews';
+import {CriteriaScreen, EvaluatePerformance} from './screens/shared/Evaluations';
+import {GuardianConsent} from './screens/entry/Consent';
 import {CodeSheets, DoorHome, DoorScreen} from './screens/director/ShowcaseTickets';
 import {BuyTickets} from './screens/shared/Tickets';
 import {
@@ -130,6 +132,7 @@ const ROUTES: Route[] = [
     ['/t/student/:id', ({id}) => <StudentCard id={id}/>],
     ['/t/payments', TeacherPayments],
     ['/t/showcase/:id', ({id}) => <ShowcaseView id={id} role="t"/>],
+    ['/t/showcase/:id/evaluate/:performer', ({id, performer}) => <EvaluatePerformance id={id} performerId={performer}/>],
     // A director who teaches: the teacher's students and attendance, from Más.
     ['/d/my-students', Students],
     ['/d/my-payments', TeacherPayments],
@@ -169,6 +172,7 @@ const ROUTES: Route[] = [
     ['/d/vacations', Vacations],
     ['/d/showcases', Showcases],
     ['/d/showcases/new', NewShowcase],
+    ['/d/showcases/criteria', CriteriaScreen],
     ['/d/showcases/:id', ({id}) => <ShowcaseScreen id={id}/>],
     ['/d/showcases/:id/slots/new', ({id}) => <SlotForm showcaseId={id}/>],
     ['/d/showcases/:id/door', ({id}) => <DoorScreen id={id}/>],
@@ -192,8 +196,10 @@ const ROUTES: Route[] = [
     ['/legal', Legal],
     ['/password/new', NewPassword],
     ['/delete-data/:token', ({token}) => <LiveDeleteData token={token}/>],
+    ['/delete-data-guardian/:token', ({token}) => <LiveDeleteData token={token} guardian/>],
     ['/checkin', CheckInLink],
     ['/invite/:token', ({token}) => <JoinWithLink token={token}/>],
+    ['/consent/:token', ({token}) => <GuardianConsent token={token}/>],
 ];
 setRoutePatterns(ROUTES.map(([pattern]) => pattern));
 

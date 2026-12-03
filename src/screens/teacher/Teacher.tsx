@@ -28,6 +28,7 @@ import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {useCurrentSchool} from '../../state/school';
 import {ResultsReadyCard} from '../shared/Reviews';
+import {ToEvaluateCard} from '../shared/Evaluations';
 import {classSlots, DotLegend, NoClassesBanner, ProofChip, SessionCard, sessionDot, StudentCardView, TermsChip, UnpaidChip} from '../shared/pieces';
 import {LanguageRow, PasswordRow, SignOutButton, ThemeRow, LegalRow} from '../shared/Common';
 import {useStaffCard} from './StaffCard';
@@ -125,6 +126,7 @@ export function Schedule() {
             <DotLegend showcase/>
             </section>
             <section className="column">
+            <ToEvaluateCard/>
             <ResultsReadyCard/>
             <NoClassesBanner school={school} date={picked}/>
             <h2 className="section-title">{picked === TODAY ? t('schedule.today') : dayLong(picked)}</h2>
@@ -171,6 +173,8 @@ export function SessionScreen({id}: { id: string }) {
             sub: `Ana Torres · ${time(`11:${String(index * 4).padStart(2, '0')}`)}`,
         })) : []),
     ];
+    // A day without classes (vacation, función): nothing to check in or record (the database refuses it too).
+    const off = noClasses(schoolOfSession(session), session.date);
     const note = window.before ? t('session.opensOn', {when: dayShort(session.date), time: time(window.opensAt)})
         // The director adds and corrects at any time, so the teacher's limits don't apply.
         : director ? undefined
@@ -179,8 +183,8 @@ export function SessionScreen({id}: { id: string }) {
         <Screen title={item.name}
                 subtitle={[`${dayShort(session.date)} · ${timeRange(session.start, session.end)}`, roomName(session.room)]}
                 back={director ? '/d/calendar' : '/t/schedule'} nav={false}
-                note={note}
-                footer={
+                note={off ? undefined : note}
+                footer={off ? undefined :
                     <div className={before ? 'stack' : 'btn-row'}>
                         {!before && (
                             <button type="button" className="btn btn-lg" disabled={!window.qrOpen}
@@ -192,6 +196,7 @@ export function SessionScreen({id}: { id: string }) {
                             name="plus"/>{t(before ? 'session.add' : 'session.addShort')}</button>
                     </div>
                 }>
+            <NoClassesBanner school={schoolOfSession(session)} date={session.date}/>
             {session.replaces && <Banner>{t('session.isReplacement', {when: dayShort(sessionById(session.replaces).date)})}</Banner>}
             <div className="stats">
                 <Stat value={arrived.length} label={t('session.arrived')}/>

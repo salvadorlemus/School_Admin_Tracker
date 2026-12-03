@@ -1,4 +1,5 @@
-import {invitePerson, resendInvite, setup} from '../../live/actions';
+import {OwnAccountAgeRow, OwnAccountPanel} from './OwnAccount';
+import {invitePerson, resendInvite, setup, inviteOwnAccount} from '../../live/actions';
 import {live} from '../../live/actions';
 import {LIVE} from '../../live/state';
 import {currentSchool} from '../../state/school';
@@ -6,7 +7,7 @@ import {useEffect, useLayoutEffect, useRef, useState, type ComponentType} from '
 import {t} from '../../lib/texts';
 import {dayMonth, dayMonthYear, dayShort, listOf, money, personName, time, weekdayLetter, weekdayLong, weekdayShort} from '../../lib/format';
 import {useRouter} from '../../lib/router';
-import {classById, CLASSES, schoolOfClass, STAFF_ME, TODAY, VACATION_DAYS, PRICES, PROOFS, ROOMS, roomName, SCHOOLS, studentById, TEACHERS, teacherSchools, type Price, type Room, roomsHere, studentsHere, pricesHere, packageLabel, PACKAGES, teacherName} from '../../mock/data';
+import {classById, CLASSES, schoolOfClass, STAFF_ME, TODAY, VACATION_DAYS, PRICES, PROOFS, ROOMS, roomName, SCHOOLS, studentById, TEACHERS, teacherSchools, type Price, type Room, roomsHere, studentsHere, pricesHere, packageLabel, PACKAGES, teacherName, ownAccountAge} from '../../mock/data';
 import {DetailPane, MasterDetail, Screen, type FrameProps} from '../../ui/Screen';
 import {useWide} from '../../ui/media';
 import {Avatar, Check, DateField, EmailField, Empty, ListRow, MoneyField, NumberField, SearchField, Segmented, SelectField, TextField} from '../../ui/Fields';
@@ -105,7 +106,7 @@ export function DirectorStudents() {
                              sub={planText(student)}
                              chips={<>
                                  {student.newEnrollment && <Chip tone="confirmed">{t('chip.newEnrollment', {what: student.newEnrollment.what, when: dayMonth(student.newEnrollment.when)})}</Chip>}
-                                 {student.minor && <Chip>{t('card.minor')}</Chip>}
+                                 {student.minor && <Chip>{t(student.ownAccount ? 'own.chip' : 'card.minor')}</Chip>}
                                  {student.termsPending && <TermsChip/>}
                                  {student.overPlan && <Chip tone="over">{t('chip.overPlan')}</Chip>}
                                  {student.feeOwed && <Chip tone="rejected">{t('chip.feeOwed')}</Chip>}
@@ -223,6 +224,7 @@ function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
             {tab === 'card' && (
                 <>
                     <p className="small">{t('dstu.payDayLine', {day: student.paymentDay})}</p>
+                    <OwnAccountPanel student={student} onChange={() => redraw(n => n + 1)}/>
                     <StudentCardView student={student}/>
                 </>
             )}
@@ -330,24 +332,31 @@ export function Register() {
     const [adultName, setAdultName] = useState(grown ? grown.name : LIVE.on ? '' : REGISTER_SAMPLE.adult);
     const [adultEmail, setAdultEmail] = useState(LIVE.on ? '' : adult ? 'emilio.sanchez@correo.mx' : 'ivan.cruz@correo.mx');
     const [busy, setBusy] = useState(false);
+    const [oldEnough, setOldEnough] = useState(false);
     const toast = useToast();
     const minorForm = who === 'minor';
+    // A minor with their own account: their name and email (the "adult" fields), and their guardian's.
+    const teen = who === 'teen';
     const name = minorForm ? guardianName : adultName;
     const email = minorForm ? guardianEmail : adultEmail;
-    const filled = Boolean(day) && name.trim().length > 1 && /^\S+@\S+\.\S+$/.test(email.trim()) && (!minorForm || kids.some(kid => kid.trim().length > 1));
+    const emailOk = (value: string) => /^\S+@\S+\.\S+$/.test(value.trim());
+    const filled = Boolean(day) && name.trim().length > 1 && emailOk(email) && (!minorForm || kids.some(kid => kid.trim().length > 1))
+        && (!teen || (guardianName.trim().length > 1 && (!guardianEmail.trim() || emailOk(guardianEmail)) && oldEnough));
     return (
         <Screen title={t('reg.title')} back="/d/students" nav={false} note={paused ? t('billing.growthPaused') : day ? t('reg.termsNote') : t('reg.pickDay')}
                 footer={<button type="button" className="btn btn-lg" disabled={paused || !filled || busy}
                                 onClick={async () => {
                                     if (LIVE.on) {
                                         setBusy(true);
-                                        const problem = await invitePerson({school: currentSchool(), role: minorForm ? 'guardian' : 'student', email, fullName: name,
-                                            paymentDay: day === '15' ? 15 : 30, children: minorForm ? kids : []});
+                                        const problem = teen
+                                            ? await inviteOwnAccount(currentSchool(), {email, fullName: name, paymentDay: day === '15' ? 15 : 30}, {name: guardianName, email: guardianEmail})
+                                            : await invitePerson({school: currentSchool(), role: minorForm ? 'guardian' : 'student', email, fullName: name,
+                                                paymentDay: day === '15' ? 15 : 30, children: minorForm ? kids : []});
                                         setBusy(false);
                                         if (problem) return toast(t('live.refused', {reason: problem}));
                                     }
                                     if (adult) GROWN.add(adult);
-                                    const sent = new URLSearchParams({who, email: email.trim(), name: name.trim()});
+                                                    const sent = new URLSearchParams({who, email: email.trim(), name: name.trim(), guardian: teen ? guardianEmail.trim() : ''});
                                     if (adult) sent.set('adult', adult);
                                     router.replace(`/d/register/sent?${sent}`);
                                 }}>{t(busy ? 'upload.sending' : 'reg.send')}</button>}>
@@ -355,6 +364,10 @@ export function Register() {
             {grown && <Banner>{t('reg.grownNote', {name: grown.name, when: dayMonth(grown.turns18 ?? TODAY)})}</Banner>}
             {!grown && <SelectField id="rg-who" label={t('reg.who')} value={who} onChange={setWho}
                          options={[{value: 'minor', label: t('reg.minor'), hint: t('reg.minorHint')}, {
+                             value: 'teen',
+                             label: t('reg.teen'),
+                             hint: t('reg.teenHint', {age: ownAccountAge(currentSchool())})
+                         }, {
                              value: 'adult',
                              label: t('reg.adult'),
                              hint: t('reg.adultHint')
@@ -390,8 +403,18 @@ export function Register() {
                 </>
             ) : (
                 <>
+                    {teen && <h2 className="section-title">{t('reg.teenSelf')}</h2>}
                     <TextField id="rg-aname" label={t('form.name')} value={adultName} onChange={event => setAdultName(event.target.value)} autoComplete="off"/>
                     <EmailField id="rg-aemail" label={t('signIn.email')} value={adultEmail} onChange={event => setAdultEmail(event.target.value)}/>
+                    {teen && (
+                        <>
+                            <Check id="rg-old" label={t('reg.teenAge', {age: ownAccountAge(currentSchool())})} checked={oldEnough} onChange={setOldEnough}/>
+                            <h2 className="section-title">{t('reg.guardian')}</h2>
+                            <TextField id="rg-tgname" label={t('form.name')} value={guardianName} onChange={event => setGuardianName(event.target.value)} autoComplete="off"/>
+                            <EmailField id="rg-tgemail" label={t('reg.teenGuardianEmail')} value={guardianEmail} onChange={event => setGuardianEmail(event.target.value)}/>
+                            <p className="hint">{t('reg.teenConsent')}</p>
+                        </>
+                    )}
                 </>
             )}
             <p className="hint">{t('reg.selfEnroll')}</p>
@@ -402,7 +425,8 @@ export function Register() {
 export function RegisterSent() {
     const router = useRouter();
     const toast = useToast();
-    const minor = router.query.get('who') !== 'adult';
+    const minor = router.query.get('who') === 'minor';
+    const teen = router.query.get('who') === 'teen';
     const adult = router.query.get('adult');
     const grown = adult ? studentById(adult) : null;
     return (
@@ -422,6 +446,7 @@ export function RegisterSent() {
             <div className="done">
                 <span className="avatar avatar-lg"><Icon name="mail" size={40}/></span>
                 <p className="big">{t(minor ? 'regSent.bodyMinor' : 'regSent.body', {email: router.query.get('email') ?? ''})}</p>
+                {teen && <p className="muted">{t(router.query.get('guardian') ? 'regSent.teenEmail' : 'regSent.teenPaper', {email: router.query.get('guardian') ?? ''})}</p>}
                 <p className="muted">{t('regSent.same')}</p>
                 <p className="muted">{t('regSent.next')}</p>
             </div>
@@ -446,6 +471,7 @@ export function More() {
                 <NavRow label={t('tpayRec.title')} sub={toPayLine()} to="/d/teacher-payments" icon="pay"/>
                 <NavRow label={t('more.payRule')} sub={schemeName(payRule(currentSchool()))} to="/d/teacher-pay" icon="chart"/>
                 <NavRow label={t('more.terms')} sub={t('todo.termsSub', {done: termsState().accepted, of: termsState().students})} to="/d/terms" icon="file"/>
+                <OwnAccountAgeRow/>
                 <NavRow label={t('more.export')} sub={t('more.exportSub')} to="/d/export" icon="download"/>
             </ul>
             <h2 className="section-title">{t('more.events')}</h2>

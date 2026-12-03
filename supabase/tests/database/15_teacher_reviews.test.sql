@@ -91,8 +91,8 @@ select is((select array_agg(teacher_id) from public.reviewable(pg_temp.id('show'
 select throws_ok($$ select public.reviewable(pg_temp.id('show'), pg_temp.id('p_poor')) $$, '42501', null, 'only for themselves');
 select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_u'), 5, 5, 5, 5, 5) $$,
     '22023', null, 'not a teacher they didn''t take classes with');
-select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_t'), 6, 5, 5, 5, 5) $$,
-    '23514', null, 'scores go from 1 to 5');
+select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_t'), 11, 5, 5, 5, 5) $$,
+    '23514', null, 'scores go from 1 to 10');
 select lives_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_t'), 5, 4, 5, 3, 4) $$, 'they rate the teacher');
 select throws_ok($$ select public.rate_teacher(pg_temp.id('show'), pg_temp.id('p_good'), pg_temp.id('p_t'), 1, 1, 1, 1, 1) $$,
     '23505', null, 'once per función');

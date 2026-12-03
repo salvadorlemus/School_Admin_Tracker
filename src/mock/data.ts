@@ -60,7 +60,8 @@ export function sessionWindow(session: { date: string; start: string; end: strin
 export type SchoolId = string;
 
 /** Each school's name, short name and time zone (the prototype's are all in Mexico City). */
-export const SCHOOLS: Record<SchoolId, { name: string; short: string; zone?: string }> = {
+/** `ownAccountAge`: from what age its minors can have their own account (14 unless the school changes it). */
+export const SCHOOLS: Record<SchoolId, { name: string; short: string; zone?: string; ownAccountAge?: number }> = {
     colibri: {name: 'Estudio Aéreo Colibrí', short: 'Colibrí'},
     ambar: {name: 'Ámbar Danza Aérea', short: 'Ámbar'},
     helios: HELIOS_SCHOOL,
@@ -562,7 +563,24 @@ export interface Student {
     /** The card's photo (its path in the bucket) and birth date, on the real data. */
     photo?: string;
     birth?: string;
+    /** A minor with their own account (rule 29): they sign in; their guardian consents without one. */
+    ownAccount?: boolean;
+    /** Their guardian lets them leave the school alone. */
+    leavesAlone?: boolean;
+    /** Their guardian's consent: pending (emailed, or waiting for the paper form), or given (by email or on paper). */
+    consent?: GuardianConsent;
 }
+
+export interface GuardianConsent {
+    method: 'email' | 'paper';
+    guardianName: string;
+    guardianEmail?: string;
+    /** When it was given (ISO date); missing while it's pending. */
+    givenAt?: string;
+}
+
+/** A school's age for own accounts (14 unless it changed it). */
+export const ownAccountAge = (school: SchoolId) => SCHOOLS[school]?.ownAccountAge ?? 14;
 
 export const STUDENTS: Student[] = [
     {
@@ -636,6 +654,35 @@ export const STUDENTS: Student[] = [
         status: 'active',
         termsPending: true,
         emergency: [{name: 'Rocío Molina', relation: 'wife', phone: '55 1111 0000'}],
+    },
+    // Minors with their own account: Daniela, her mother's consent given by email; Iván, invited, the
+    // consent form still to come on paper.
+    {
+        id: 'daniela-t',
+        name: 'Daniela Torres Vega',
+        age: 15,
+        minor: true,
+        ownAccount: true,
+        leavesAlone: true,
+        consent: {method: 'email', guardianName: 'Laura Vega', guardianEmail: 'laura.vega@correo.mx', givenAt: '2026-11-10'},
+        plan: 'monthly',
+        planLabel: 'Telas aéreas básico',
+        paymentDay: 15,
+        status: 'active',
+        emergency: [{name: 'Laura Vega', relation: 'mother', phone: '55 2468 1357'}],
+    },
+    {
+        id: 'ivan-m',
+        name: 'Iván Morales Ruiz',
+        age: 16,
+        minor: true,
+        ownAccount: true,
+        consent: {method: 'paper', guardianName: 'Jorge Morales'},
+        plan: 'monthly',
+        planLabel: 'Aro aéreo',
+        paymentDay: 30,
+        status: 'invited',
+        emergency: [],
     },
     {
         id: 'regina',

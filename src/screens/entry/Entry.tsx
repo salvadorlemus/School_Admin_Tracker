@@ -26,7 +26,7 @@ import {listOf, personName} from '../../lib/format';
  * more children, a teacher), registration, new terms, a disabled school, the deletion link.
  */
 
-function LanguageSwitch() {
+export function LanguageSwitch() {
     const {language, changeLanguage} = useLanguage();
     return (
         <Segmented label={t('language.label')} value={language}
@@ -493,18 +493,22 @@ export function JoinWithLink({token}: { token: string }) {
  * once confirmed, the database deletes the student's data at that school. Signed out, the sign-in
  * comes first and brings them back here.
  */
-export function LiveDeleteData({token}: { token: string }) {
+/**
+ * The deletion link: the student (or guardian) signed in confirms it; a minor's guardian with no
+ * login (`guardian`, rule 29) confirms through the invitation function instead.
+ */
+export function LiveDeleteData({token, guardian}: { token: string; guardian?: boolean }) {
     const router = useRouter();
     const confirm = useConfirm();
     const [sure, setSure] = useState(false);
     const [done, setDone] = useState(false);
     const [problem, setProblem] = useState('');
     useEffect(() => {
-        if (!LIVE.on) router.replace(`/?next=${encodeURIComponent(`/delete-data/${token}`)}`);
+        if (!LIVE.on && !guardian) router.replace(`/?next=${encodeURIComponent(`/delete-data/${token}`)}`);
     }, []);
     if (done) {
         return (
-            <BareScreen footer={<button type="button" className="btn btn-lg" onClick={() => router.replace(homePath())}>{t('common.done')}</button>}>
+            <BareScreen footer={guardian ? undefined : <button type="button" className="btn btn-lg" onClick={() => router.replace(homePath())}>{t('common.done')}</button>}>
                 <DoneMessage icon="heart" title={t('delete.doneTitle')} body={t('delete.doneBodyLive')}/>
             </BareScreen>
         );
@@ -513,6 +517,11 @@ export function LiveDeleteData({token}: { token: string }) {
         <BareScreen note={sure ? undefined : t('delete.tickFirst')} footer={
             <button type="button" className="btn btn-danger btn-lg" disabled={!sure} onClick={async () => {
                 if (!(await confirm({title: t('delete.confirmTitleLive'), body: t('delete.confirmBody'), confirm: t('delete.confirmButton'), danger: true}))) return;
+                if (guardian) {
+                    const {error} = await supabase.functions.invoke('accept-invite', {body: {deletion: token}});
+                    if (error) return setProblem(error.message);
+                    return setDone(true);
+                }
                 const {error} = await supabase.rpc('confirm_data_deletion', {token});
                 if (error) return setProblem(error.message);
                 await refreshSession();

@@ -13,7 +13,38 @@ import {loadLive} from './load';
 
 export const ROLES = {director: false, teacher: false, student: false, guardian: false, door: false};
 /** A student's or guardian's registration still to finish (card and terms). */
-export const PENDING: { registration: boolean; terms: NewTerms | null; disabled: string[] } = {registration: false, terms: null, disabled: []};
+export const PENDING: { registration: boolean; terms: NewTerms | null; disabled: string[]; consent: WaitingConsent | null } =
+    {registration: false, terms: null, disabled: [], consent: null};
+
+/** A minor with their own account whose guardian hasn't consented to a school's latest terms yet (rule 29). */
+export interface WaitingConsent {
+    school: string;
+    guardian: string;
+    method: 'email' | 'paper';
+}
+
+/**
+ * The first school where this person is a minor with their own account and their guardian's consent
+ * for its latest terms is missing: by email or on paper, or a guardian of theirs accepting in the app.
+ */
+async function consentToWait(roles: { role: string; status: string; school_id: string; own_account?: boolean }[]): Promise<WaitingConsent | null> {
+    const schools = roles.filter(m => m.role === 'student' && m.own_account && m.status !== 'inactive').map(m => m.school_id);
+    for (const school of schools) {
+        const {data: terms} = await supabase.from('terms').select('id').eq('school_id', school).order('version', {ascending: false}).limit(1).maybeSingle();
+        const latest = (terms as { id: string } | null)?.id;
+        if (!latest) continue;
+        const [{data: consents}, {data: accepted}] = await Promise.all([
+            supabase.from('guardian_consent').select('guardian_name, method, terms_id, consented_at, created_at').eq('school_id', school).eq('student_id', LIVE.person)
+                .order('created_at', {ascending: false}),
+            supabase.from('terms_acceptance').select('accepted_by').eq('terms_id', latest).eq('student_id', LIVE.person),
+        ]);
+        const list = (consents ?? []) as { guardian_name: string; method: string; terms_id: string | null; consented_at: string | null }[];
+        const byGuardian = ((accepted ?? []) as { accepted_by: string | null }[]).some(a => a.accepted_by && a.accepted_by !== LIVE.person);
+        if (byGuardian || list.some(c => c.consented_at && c.terms_id === latest)) continue;
+        return {school, guardian: list[0]?.guardian_name ?? '', method: list[0]?.method === 'email' ? 'email' : 'paper'};
+    }
+    return null;
+}
 
 /** A school's latest terms that someone this person answers for hasn't accepted yet. */
 export interface NewTerms {
@@ -58,7 +89,7 @@ async function identify(user: User): Promise<void> {
     LIVE.person = (person as { id: string } | null)?.id ?? '';
     LIVE.admin = Boolean(admin);
     const {data: roles} = LIVE.person
-        ? await supabase.from('membership').select('role, status, school_id').eq('person_id', LIVE.person)
+        ? await supabase.from('membership').select('role, status, school_id, own_account').eq('person_id', LIVE.person)
         : {data: []};
     PENDING.registration = ((roles ?? []) as { role: string; status: string }[]).some(m => (m.role === 'student' || m.role === 'guardian') && m.status === 'invited');
     // Every school they belong to is disabled: the database returns nothing else, and the app says so.
@@ -67,6 +98,7 @@ async function identify(user: User): Promise<void> {
     const schools = (open ?? []) as { name: string; enabled: boolean }[];
     PENDING.disabled = schools.length && schools.every(x => !x.enabled) ? schools.map(x => x.name) : [];
     PENDING.terms = await termsToAccept((roles ?? []) as { role: string; status: string; school_id: string }[]);
+    PENDING.consent = await consentToWait((roles ?? []) as { role: string; status: string; school_id: string; own_account?: boolean }[]);
     for (const key of Object.keys(ROLES) as (keyof typeof ROLES)[]) {
         ROLES[key] = ((roles ?? []) as {
             role: string;
@@ -145,7 +177,7 @@ export function homePath(): string {
     // The admin panel's address opens the panel; the app's never does.
     if (onAdminHost()) return LIVE.admin ? '/a/schools' : '/';
     if (PENDING.disabled.length && !LIVE.admin) return '/disabled';
-    if ((PENDING.registration || PENDING.terms) && !ROLES.director && !ROLES.teacher) return '/register';
+    if ((PENDING.registration || PENDING.terms || PENDING.consent) && !ROLES.director && !ROLES.teacher) return '/register';
     if (ROLES.director) return '/d/home';
     if (ROLES.teacher) return '/t/schedule';
     if (ROLES.guardian) return '/g/home';

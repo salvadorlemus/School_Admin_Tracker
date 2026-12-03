@@ -11,6 +11,7 @@ import type {TextKey} from '../lib/texts';
 import {supabase} from '../lib/supabase';
 import {DIRECTOR_BILLING} from '../mock/admin';
 import {SHOWCASES, type Showcase} from '../mock/showcases';
+import {CRITERIA, EVALUATIONS, evaluationOpen, evaluationsClosed, LIVE_RANKING, LIVE_RESULTS, LIVE_TO_EVALUATE, type Criterion, type CriterionKey, type Evaluation, type RankRow, type SoloResult} from '../mock/evaluations';
 import {REVIEW_RESULTS, REVIEWABLE, ratingOpen, resultsShow, type Reviewable, type ReviewResult} from '../mock/reviews';
 import {DOOR_PEOPLE, TICKET_ORDERS, TICKETS, type DoorPerson, type Ticket, type TicketOrder} from '../mock/tickets';
 
@@ -84,7 +85,7 @@ export async function loadLive(): Promise<void> {
 
     // ---- Schools, rooms, teachers ----
     for (const key of Object.keys(SCHOOLS)) delete SCHOOLS[key];
-    for (const s of schools) SCHOOLS[str(s.id)] = {name: str(s.name), short: str(s.name), zone: str(s.time_zone) || DEFAULT_ZONE};
+    for (const s of schools) SCHOOLS[str(s.id)] = {name: str(s.name), short: str(s.name), zone: str(s.time_zone) || DEFAULT_ZONE, ownAccountAge: s.own_account_age == null ? undefined : num(s.own_account_age)};
 
     const futureByRoom = new Map<string, number>();
     const futureByTeacher = new Map<string, number>();
@@ -270,6 +271,8 @@ export async function loadLive(): Promise<void> {
     // A minor's people: their guardian's family list, the ones marked for them.
     const familyOf = (student: string, school: string) => family.filter(p => p.school_id === school
         && familyKids.some(k => k.family_person_id === p.id && k.student_id === student));
+    // The consents (directors, and the minor theirs); never the link's hash, which isn't granted.
+    const consents = await rows('guardian_consent', 'school_id, student_id, guardian_name, guardian_email, method, consented_at, created_at');
     replace<Student>(LIVE_STUDENTS, memberships.filter(m => m.role === 'student').map(m => {
         const id = str(m.person_id);
         const school = str(m.school_id);
@@ -299,14 +302,21 @@ export async function loadLive(): Promise<void> {
             health: str(card?.health_notes) || undefined,
             photo: str(card?.photo_path) || undefined,
             birth: str(card?.birth_date) || undefined,
-            emergency: m.minor
+            emergency: m.minor && !m.own_account
                 ? familyOf(id, school).filter(p => p.is_emergency).map(p => ({name: str(p.name), relation: str(p.relation), phone: str(p.phone)}))
                 : contacts.filter(c => c.card_id === card?.id).map(c => ({
                     name: str(c.name),
                     relation: str(c.relation),
                     phone: str(c.phone)
                 })),
-            pickup: m.minor ? familyOf(id, school).filter(p => p.can_pick_up).map(p => str(p.name)) : undefined,
+            pickup: m.minor && !m.own_account ? familyOf(id, school).filter(p => p.can_pick_up).map(p => str(p.name)) : undefined,
+            ownAccount: Boolean(m.own_account) || undefined,
+            leavesAlone: Boolean(m.leaves_alone) || undefined,
+            consent: (() => {
+                const last = consents.filter(c => c.student_id === id && c.school_id === school).sort((a, b) => str(b.created_at).localeCompare(str(a.created_at)))[0];
+                return last ? {method: str(last.method) as 'email' | 'paper', guardianName: str(last.guardian_name),
+                    guardianEmail: last.guardian_email ? str(last.guardian_email) : undefined, givenAt: last.consented_at ? local(str(last.consented_at), zoneOf.get(school) ?? zone).date : undefined} : undefined;
+            })(),
         };
     }).sort((a, b) => a.name.localeCompare(b.name)));
 
@@ -474,6 +484,7 @@ export async function loadLive(): Promise<void> {
             showcase_performer: 'personal.showcasePerformer',
             tickets_ready: 'personal.ticketsReady',
             reviews_ready: 'personal.reviewsReady',
+            performance_results: 'personal.performanceResults',
         };
         const text = keyOf[str(n.kind)];
         if (!text) continue;
@@ -579,6 +590,43 @@ export async function loadLive(): Promise<void> {
             }))))),
     ]);
     replace<Reviewable>(REVIEWABLE, canRate.flat());
+
+    // ---- Evaluating performances: the criteria, the evaluations this person may read (their own, or
+    // every one for a director), what a teacher has to evaluate, and once closed the ranking and each
+    // student's own results ----
+    const [criteriaRows, evaluationRows, scoreRows] = await Promise.all([
+        rows('evaluation_criterion', '*', q => q.order('position', {ascending: true})), rows('performance_evaluation'), rows('performance_score'),
+    ]);
+    replace<Criterion>(CRITERIA, criteriaRows.map(row => ({
+        id: str(row.id), school: str(row.school_id), key: row.key ? str(row.key) as CriterionKey : undefined,
+        name: row.name ? str(row.name) : undefined, archived: Boolean(row.archived_at),
+    })));
+    replace<Evaluation>(EVALUATIONS, evaluationRows.map(row => ({
+        id: str(row.id), school: str(row.school_id), performerId: str(row.performer_id), evaluator: str(row.evaluator_id),
+        scores: Object.fromEntries(scoreRows.filter(score => score.evaluation_id === row.id).map(score => [str(score.criterion_id), num(score.score)])),
+        feedback: row.feedback ? str(row.feedback) : undefined, hidden: Boolean(row.hidden_at),
+    })));
+    const closed = SHOWCASES.filter(evaluationsClosed);
+    const [toDo, ranks, results_] = await Promise.all([
+        Promise.all(SHOWCASES.filter(sc => staffAt.has(sc.school) && sc.slots.some(evaluationOpen)).map(sc => supabase.rpc('to_evaluate', {showcase: sc.id})
+            .then(({data}) => ((data ?? []) as Row[]).map(row => ({showcaseId: sc.id, performerId: str(row.performer_id), evaluated: row.evaluated === true}))))),
+        Promise.all(closed.map(sc => supabase.rpc('performance_ranking', {showcase: sc.id})
+            .then(({data}) => ((data ?? []) as Row[]).map((row): RankRow => ({showcaseId: sc.id, student: str(row.student_id), name: str(row.full_name), average: num(row.average), place: num(row.place)}))))),
+        Promise.all(closed.flatMap(sc => raters.map(student => supabase.rpc('my_performance_results', {showcase: sc.id, student})
+            .then(({data}) => {
+                const byPerformer = new Map<string, SoloResult>();
+                for (const row of (data ?? []) as Row[]) {
+                    const id = str(row.performer_id);
+                    const solo = byPerformer.get(id) ?? {showcaseId: sc.id, performerId: id, scores: {}, feedback: Array.isArray(row.feedback) ? row.feedback.map(String) : []};
+                    solo.scores[str(row.criterion_id)] = num(row.average);
+                    byPerformer.set(id, solo);
+                }
+                return [...byPerformer.values()];
+            })))),
+    ]);
+    replace(LIVE_TO_EVALUATE, toDo.flat());
+    replace<RankRow>(LIVE_RANKING, ranks.flat());
+    replace<SoloResult>(LIVE_RESULTS, results_.flat());
     replace<ReviewResult>(REVIEW_RESULTS, results.flat());
     replace(LIVE_FEES, fees.filter(fee => !fee.done_at).map(fee => ({id: str(fee.id), student: str(fee.student_id), school: str(fee.school_id), amount: num(fee.amount)})));
 

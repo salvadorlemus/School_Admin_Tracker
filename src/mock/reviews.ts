@@ -6,7 +6,7 @@ import {lastDay, showcaseById, slotsOf, type Showcase} from './showcases';
 
 /**
  * Students rate their teachers, once per función (rule 27): in the week after it (from the day after
- * its last bloque), on five things from 1 to 5. Only teachers they came to 80% of their classes with in a month
+ * its last bloque), on five things from 1 to 10. Only teachers they came to 80% of their classes with in a month
  * (the database works that out from attendance; the prototype's are listed). Nobody at the school reads
  * who answered: the teacher and the directors see each teacher's averages once rating closes, for a
  * week, and then they're deleted.
@@ -60,25 +60,25 @@ export const REVIEW_RESULTS: ReviewResult[] = [
         showcaseId: 'sc-helios-medio',
         teacher: 'mariana-a',
         answers: 9,
-        scores: {attendance: 4.9, punctuality: 4.2, explanations: 4.6, attention: 4.4, listening: 4.8}
+        scores: {attendance: 9.8, punctuality: 8.4, explanations: 9.2, attention: 8.8, listening: 9.6}
     },
     {
         showcaseId: 'sc-helios-medio',
         teacher: 'cristina',
         answers: 14,
-        scores: {attendance: 4.7, punctuality: 4.8, explanations: 4.1, attention: 3.6, listening: 4.0}
+        scores: {attendance: 9.4, punctuality: 9.6, explanations: 8.2, attention: 7.2, listening: 8}
     },
     {
         showcaseId: 'sc-helios-medio',
         teacher: 'dafne',
         answers: 6,
-        scores: {attendance: 3.9, punctuality: 3.1, explanations: 4.5, attention: 4.7, listening: 4.6}
+        scores: {attendance: 7.8, punctuality: 6.2, explanations: 9, attention: 9.4, listening: 9.2}
     },
     {
         showcaseId: 'sc-helios-medio',
         teacher: 'pablo',
         answers: 2,
-        scores: {attendance: 5, punctuality: 5, explanations: 4.5, attention: 5, listening: 4.5}
+        scores: {attendance: 10, punctuality: 10, explanations: 9, attention: 10, listening: 9}
     },
 ];
 

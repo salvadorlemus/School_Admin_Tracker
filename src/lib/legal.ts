@@ -7,5 +7,5 @@ export const LEGAL = {
     /** The owner's address, which Mexico's LFPDPPP asks the notice to give; the line shows once it's set. */
     address: '',
     /** When the text last changed (ISO date). */
-    updated: '2026-11-26',
+    updated: '2026-12-02',
 };
