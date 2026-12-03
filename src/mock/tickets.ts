@@ -141,6 +141,27 @@ export const TICKETS: Ticket[] = [
     })),
 ];
 
+// Helios's two past funciones, for their summaries: November's (presale, the app and reception) and
+// the advanced students' (fewer, all at the door).
+const pastOrder = (id: string, showcaseId: string, slotId: string, quantity: number, unitPrice: number, channel: TicketOrder['channel'], createdAt: string): TicketOrder =>
+    ({id, school: 'helios', showcaseId, slotId, quantity, unitPrice, channel, state: 'confirmed', createdAt, ...(channel === 'app' ? {} : {method: 'cash'})});
+TICKET_ORDERS.push(
+    pastOrder('to-hm1', 'sc-helios-medio', 'hm-1', 12, 120, 'reception', '2026-11-05'),
+    pastOrder('to-hm2', 'sc-helios-medio', 'hm-1', 18, 120, 'app', '2026-11-08'),
+    pastOrder('to-hm3', 'sc-helios-medio', 'hm-1', 9, 150, 'reception', '2026-11-12'),
+    pastOrder('to-hm4', 'sc-helios-medio', 'hm-1', 6, 150, 'door', '2026-11-14'),
+    pastOrder('to-ha1', 'sc-helios-avanzados', 'ha-1', 14, 150, 'reception', '2026-11-20'),
+    pastOrder('to-ha2', 'sc-helios-avanzados', 'ha-1', 10, 150, 'door', '2026-11-24'),
+);
+// One ticket per person; most of them came (November's 45 sold, 41 in; the advanced 24 sold, 22 in).
+for (const [orderId, slotId, n, cameIn] of [['to-hm1', 'hm-1', 12, 11], ['to-hm2', 'hm-1', 18, 16], ['to-hm3', 'hm-1', 9, 8], ['to-hm4', 'hm-1', 6, 6],
+    ['to-ha1', 'ha-1', 14, 12], ['to-ha2', 'ha-1', 10, 10]] as [string, string, number, number][]) {
+    for (let i = 0; i < n; i++) {
+        TICKETS.push({id: `tk-${orderId}-${i + 1}`, orderId, slotId, code: `${orderId.slice(3).toUpperCase().padEnd(4, 'X')}${String(i + 1).padStart(2, '0')}`.slice(0, 6),
+            number: i + 1, usedAt: i < cameIn ? `${slotId === 'hm-1' ? '2026-11-14' : '2026-11-24'}T18:${String(40 + (i % 19)).padStart(2, '0')}` : undefined});
+    }
+}
+
 /** People a director invited to keep a función's door: their access ends by itself the day after its last bloque. */
 export interface DoorPerson {
     id: string;
@@ -205,7 +226,14 @@ export function showcaseMoney(showcaseId: string) {
 }
 
 /** A bloque that still sells: its función has a price and the bloque isn't over. */
-export const selling = (showcase: Showcase, slot: ShowcaseSlot) => showcase.ticketPrice !== undefined && (slot.date > TODAY || (slot.date === TODAY && slot.end > NOW));
+export const selling = (showcase: Showcase, slot: ShowcaseSlot) => showcase.ticketPrice !== undefined && (slot.date > TODAY || (slot.date === TODAY && runningUntil(slot) > NOW));
+
+/** Blocks often start late (half an hour to an hour and a half): one counts as going on until 2 hours after its scheduled end. */
+export const runningUntil = (slot: ShowcaseSlot) => {
+    const [h, m] = slot.end.split(':').map(Number);
+    const minutes = Math.min(h * 60 + m + 120, 23 * 60 + 59);
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+};
 
 /** The purchases of these students (a student's own, a guardian's children's), newest first. */
 export const ordersOf = (students: string[], showcaseId?: string) => TICKET_ORDERS

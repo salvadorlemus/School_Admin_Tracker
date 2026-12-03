@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react';
 import {ReviewResults} from '../shared/Reviews';
 import {DirectorEvaluations} from '../shared/Evaluations';
 import {TicketPrices, TicketsTab} from './ShowcaseTickets';
+import {ShowcaseSummary} from './ShowcaseSummary';
 import {selling} from '../../mock/tickets';
 import {t} from '../../lib/texts';
 import {dayLong, dayShort, listOf, personName, shortName, timeRange} from '../../lib/format';
@@ -243,13 +244,15 @@ export function ShowcaseScreen({id}: { id: string }) {
     const over = isOver(showcase);
     const started = showcaseStarted(showcase);
     const post = pinnedPost(showcase);
-    // Two tabs: the función itself (its post, blocks, price, ratings) and its tickets (what came in,
-    // each block's sales, selling, the door), which is what the days around it are about.
-    const tickets = router.query.get('tab') === 'tickets' && showcase.slots.length > 0;
+    // Tabs: the función itself (its post, blocks, price, ratings) and its tickets (what came in, each
+    // block's sales, selling, the door); once it's over, its summary first, where it opens.
+    const tab = showcase.slots.length === 0 ? 'show' : router.query.get('tab') ?? (over ? 'summary' : 'show');
+    const tickets = tab === 'tickets';
+    const summary = tab === 'summary' && over;
     const sellsNow = showcase.slots.some(slot => selling(showcase, slot));
     return (
         <Screen title={showcase.name} subtitle={showcaseWhen(showcase)} back="/d/showcases" nav={false} wide
-                footer={tickets ? (showcase.ticketPrice !== undefined && (
+                footer={summary ? undefined : tickets ? (showcase.ticketPrice !== undefined && (
                     <>
                         {sellsNow && <button type="button" className="btn btn-lg" onClick={() => router.navigate(`${router.path}?${new URLSearchParams({tab: 'tickets', sheet: 'sell'})}`)}>
                             <Icon name="plus"/>{t('btn.sell')}</button>}
@@ -282,11 +285,11 @@ export function ShowcaseScreen({id}: { id: string }) {
             {problem && <Banner tone="error" role="alert"><span
                 className="strong">{t('showcase.saveFailed')}</span><span>{problem}</span></Banner>}
             {showcase.slots.length > 0 && (
-                <Segmented label={t('showcase.view')} value={tickets ? 'tickets' : 'show'}
-                           onChange={value => router.replace(router.withQuery('tab', value === 'tickets' ? 'tickets' : null))}
-                           options={[{value: 'show', label: t('showcase.tabShow')}, {value: 'tickets', label: t('tickets.title')}]}/>
+                <Segmented label={t('showcase.view')} value={summary ? 'summary' : tickets ? 'tickets' : 'show'}
+                           onChange={value => router.replace(router.withQuery('tab', value === (over ? 'summary' : 'show') ? null : value))}
+                           options={[...(over ? [{value: 'summary', label: t('sum.tab')}] : []), {value: 'show', label: t('showcase.tabShow')}, {value: 'tickets', label: t('tickets.title')}]}/>
             )}
-            {tickets ? <TicketsTab showcase={showcase}/> : <>
+            {summary ? <ShowcaseSummary showcase={showcase}/> : tickets ? <TicketsTab showcase={showcase}/> : <>
             {!over && post && (
                 <Banner tone="important">
                     <span

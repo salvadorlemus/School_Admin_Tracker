@@ -2,7 +2,7 @@
 -- screenshot (issued once a director confirms it), sold at reception, one code per person, used once.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(49);
+select plan(51);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -155,6 +155,16 @@ select is((select status::text from membership where role::text = 'door'), 'inac
 -- ---- Another school ----
 select pg_temp.act_as(pg_temp.id('u_other'));
 select is((select count(*)::int from ticket) + (select count(*)::int from ticket_order), 0, 'another school sees nothing');
+
+-- ---- A late block still sells for 2 hours after its scheduled end ----
+select pg_temp.act_as(null);
+update showcase_slot set starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' where id = pg_temp.id('b2');
+select pg_temp.act_as(pg_temp.id('u_dir'));
+select lives_ok($$ select public.sell_tickets(pg_temp.id('b2'), 1, 'cash') $$, 'a block that ended an hour ago (running late) still sells');
+select pg_temp.act_as(null);
+update showcase_slot set starts_at = now() - interval '5 hours', ends_at = now() - interval '3 hours' where id = pg_temp.id('b2');
+select pg_temp.act_as(pg_temp.id('u_dir'));
+select throws_ok($$ select public.sell_tickets(pg_temp.id('b2'), 1, 'cash') $$, '22023', null, 'one that ended 3 hours ago doesn''t');
 
 select * from finish();
 rollback;

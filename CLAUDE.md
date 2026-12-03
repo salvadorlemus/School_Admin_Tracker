@@ -420,7 +420,9 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    screenshot (`payment_proof` covering `tickets`, the usual review); confirming it issues the tickets
    and tells the buyer (emailed). The buyer never drops a purchase: once a screenshot is sent it waits for the director, and only a rejected one is sent again; a director can drop one with nothing paid. Nothing is refunded. A director
    records sales at reception, paid there, issued at once. Seats only warn ("almost full", "full:
-   standing"). At the door each code is used once (scanned or typed): it answers go in, already used
+   standing"). Blocks often start late, so tickets sell (at reception, in the app, at the door) until
+   2 hours after a block's scheduled end, and the door screen counts it as the block on until then;
+   checking a ticket has no time limit (people come in whenever they arrive). At the door each code is used once (scanned or typed): it answers go in, already used
    (and when), another bloque, or unknown, and lets the rest of a purchase in at once. The director
    prints one code sheet per bloque, sorted by code, to tick by hand if the signal drops. A purchase
    and its tickets are the buyer's and the directors' to read. Ticket money never counts toward
@@ -709,7 +711,13 @@ keeps to the sessions they give, each opening its Session.
   tab shows how far evaluations are, then the places and every comment with who wrote it, **Hide** /
   **Show** after asking. **Evaluation criteria** (`/d/showcases/criteria`, from Funciones): the
   school's list, move up, remove, add, saved after asking.
-  A función's screen has two tabs: **Función** (its post, bloques, the ticket price and presale in a
+  Once its last bloque is over, a función opens on a third tab, **Summary** (computed from what the
+  app already has, nothing new kept): the audience (sold, came in, didn't come, seats sold per bloque),
+  the money (confirmed, per ticket, presale, by where it sold, still to confirm), the students who
+  performed (of the active ones, solos, more than once), the solo evaluations (the average, how many
+  were done, comments hidden, the top three; or when they close) and, only while they exist, the
+  teacher ratings; each against the school's función before, in the Summary cards' colours, saying
+  where they change. A función's screen also has two tabs: **Función** (its post, bloques, the ticket price and presale in a
   popup confirmed before saving, and the teacher ratings) and **Tickets** (rule 26: confirmed income
   and what's still to confirm, by where it sold; each bloque's sales against its seats; code sheets;
   who's at the door), whose footer is **Sell** (a popup: bloque, how
