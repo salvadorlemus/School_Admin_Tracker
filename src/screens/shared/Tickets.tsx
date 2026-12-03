@@ -1,4 +1,3 @@
-import {useState} from 'react';
 import {t} from '../../lib/texts';
 import {dayLong, dayMonth, money, personName, timeRange} from '../../lib/format';
 import {useEntryState, useRouter} from '../../lib/router';
@@ -6,7 +5,6 @@ import {BOARD_READERS, studentById} from '../../mock/data';
 import {showcaseById, slotsOf, type Showcase, type ShowcaseSlot} from '../../mock/showcases';
 import {
     buyTickets,
-    cancelOrder,
     orderProof,
     orderSlot,
     ordersOf,
@@ -22,7 +20,7 @@ import {Empty, ListRow, SelectField} from '../../ui/Fields';
 import {Banner, Chip} from '../../ui/Display';
 import {Icon} from '../../ui/Icon';
 import {Qr} from '../../ui/Qr';
-import {useConfirm, useToast} from '../../ui/Layers';
+import {useConfirm} from '../../ui/Layers';
 
 /**
  * Tickets, for students and guardians (rule 26): the función's price (and its presale), buying in the
@@ -77,12 +75,9 @@ export function TicketsSection({showcase, role}: { showcase: Showcase; role: 's'
     );
 }
 
-/** One purchase: still to pay (send the screenshot, or drop it), in review, or its tickets. */
+/** One purchase: still to pay (send the screenshot), waiting for the director, or its tickets. */
 function OrderCard({order, role}: { order: TicketOrder; role: 's' | 'g' }) {
     const router = useRouter();
-    const confirm = useConfirm();
-    const toast = useToast();
-    const [, redraw] = useState(0);
     const slot = orderSlot(order);
     const proof = orderProof(order);
     const showcase = showcaseById(order.showcaseId);
@@ -109,7 +104,9 @@ function OrderCard({order, role}: { order: TicketOrder; role: 's' | 'g' }) {
             </section>
         );
     }
-    const waiting = proof && proof.state === 'uploaded';
+    // Once a screenshot is sent, the purchase waits for the director; only a rejected one is sent
+    // again. A purchase is never dropped by the buyer (nothing to refund, nothing to undo).
+    const waiting = proof?.state === 'uploaded';
     return (
         <article className="card">
             <span className="strong">{t('tickets.orderN', {n: order.quantity})}{whose ? ` · ${whose}` : ''}</span>
@@ -119,29 +116,15 @@ function OrderCard({order, role}: { order: TicketOrder; role: 's' | 'g' }) {
                 price: money(order.unitPrice),
                 total: money(orderTotal(order))
             })}</span>
+            {waiting && <Banner small><Icon name="clock" size={16}/>{t('tickets.waitingDirector')}</Banner>}
             {proof?.state === 'rejected' &&
-                <Banner tone="error" small>{t('tickets.proofRejected', {reason: proof.reason ?? ''})}</Banner>}
-            <span className="small muted">{t(waiting ? 'tickets.inReview' : 'tickets.toPay')}</span>
+                <Banner tone="error" small>{t('tickets.proofRejected', {reason: (proof.reason ?? '').replace(/\.$/, '')})}</Banner>}
+            {!proof && <span className="small muted">{t('tickets.toPay')}</span>}
             {!waiting && (
-                <div className="btn-row">
-                    <button type="button" className="btn btn-sm"
-                            onClick={() => router.navigate(`/${role}/upload?plan=${encodeURIComponent(`t:${order.id}`)}`)}>
-                        <Icon name="upload"/>{t('tickets.sendProof')}
-                    </button>
-                    {!proof && (
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={async () => {
-                            if (await confirm({
-                                title: t('tickets.dropTitle'),
-                                body: t('tickets.dropBody'),
-                                confirm: t('tickets.drop')
-                            })) {
-                                const refused = await cancelOrder(order);
-                                toast(refused ?? t('tickets.dropped'));
-                                redraw(n => n + 1);
-                            }
-                        }}>{t('tickets.drop')}</button>
-                    )}
-                </div>
+                <button type="button" className="btn"
+                        onClick={() => router.navigate(`/${role}/upload?plan=${encodeURIComponent(`t:${order.id}`)}`)}>
+                    <Icon name="upload"/>{t(proof ? 'tickets.sendAgain' : 'tickets.sendProof')}
+                </button>
             )}
         </article>
     );

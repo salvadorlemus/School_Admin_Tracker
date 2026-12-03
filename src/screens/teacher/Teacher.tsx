@@ -5,7 +5,7 @@ import {LIVE} from '../../live/state';
 import {LiveQr} from './LiveQr';
 import {monthRange, pickedMonth, shiftMonth} from '../../lib/months';
 import {live} from '../../live/actions';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useState} from 'react';
 import {t} from '../../lib/texts';
 import {
     addDays,
@@ -20,14 +20,15 @@ import {
     weekdayOf,
     weekdayShort, listOf} from '../../lib/format';
 import {useRouter} from '../../lib/router';
-import {AMBAR_STUDENTS, classById, CLASSES, isVacationDate, PACKAGES, PROOFS, roomName, SCHOOLS, schoolOfClass, schoolOfSession, sessionById, SESSIONS, STRESS, STUDENTS, studentById, teacherName, TEACHERS, sessionWindow, TODAY, TODAY_ROSTER, type Session, rosterOf, guestsOf, studentsOf, classStudents} from '../../mock/data';
+import {AMBAR_STUDENTS, classById, CLASSES, isVacationDate, PACKAGES, PROOFS, roomName, SCHOOLS, schoolOfClass, schoolOfSession, sessionById, SESSIONS, STRESS, STUDENTS, studentById, teacherName, TEACHERS, sessionWindow, TODAY, TODAY_ROSTER, type Session, rosterOf, guestsOf, studentsOf, classStudents, hasClasses, noClasses} from '../../mock/data';
 import {teacherOf} from '../../mock/changes';
 import {Screen, roleOf, STAFF_ME} from '../../ui/Screen';
 import {Avatar, Check, Empty, ListRow, MenuText, SearchField, Segmented, SelectField, TextArea} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {useCurrentSchool} from '../../state/school';
-import {classSlots, DotLegend, ProofChip, SessionCard, StudentCardView, TermsChip, UnpaidChip} from '../shared/pieces';
+import {ResultsReadyCard} from '../shared/Reviews';
+import {classSlots, DotLegend, NoClassesBanner, ProofChip, SessionCard, sessionDot, StudentCardView, TermsChip, UnpaidChip} from '../shared/pieces';
 import {LanguageRow, PasswordRow, SignOutButton, ThemeRow, LegalRow} from '../shared/Common';
 import {useStaffCard} from './StaffCard';
 import {PayView} from '../shared/PayView';
@@ -60,15 +61,15 @@ function mySessions(teacher: string, school: string): Session[] {
 export function Schedule() {
     const router = useRouter();
     const school = useCurrentSchool();
-    const day = useSheetRoute('day');
     const month = pickedMonth(router.query.get('month'));
+    // The day picked on the month (today at first), listed beside it, as on the director's calendar.
+    const picked = router.query.get('day') ?? TODAY;
     const mine = me(router.path).id;
-    const sessions = mySessions(mine, school);
+    // A day without classes (vacation, función) lists none: the day says why.
+    const sessions = mySessions(mine, school).filter(hasClasses);
     const lead = weekdayOf(month) - 1;
     const cells = Array.from({length: 42}, (_, i) => addDays(month, i - lead)).filter((date, i) => i < 35 || date.slice(5, 7) === month.slice(5, 7));
-    const today = sessions.filter(session => session.date === TODAY);
-    const onDay = day.item ? sessions.filter(session => session.date === day.item) : [];
-    const todayList = useRef<HTMLHeadingElement>(null);
+    const onDay = sessions.filter(session => session.date === picked);
 
     const open = (session: Session) => {
         if (session.substitute && session.substitute !== mine) return undefined;
@@ -105,19 +106,16 @@ export function Schedule() {
                     const vacation = isVacationDate(school, date);
                     const showcase = showcasesOn(date).length > 0;
                     return (
-                        <button key={date} type="button" data-out={out} data-today={date === TODAY}
-                                disabled={mine.length === 0 && !vacation && !showcase}
+                        <button key={date} type="button" aria-pressed={date === picked} data-out={out} data-today={date === TODAY}
                                 aria-label={`${dayLong(date)}: ${t('cal.nSessions', {n: mine.length})}${vacation ? `, ${t('legend.vacation')}` : ''}`}
-                                onClick={() => date === TODAY
-                                    ? todayList.current?.scrollIntoView({behavior: 'smooth', block: 'start'})
-                                    : day.show(date)}>
+                                onClick={() => router.replace(router.withQuery('day', date))}>
                             {Number(date.slice(8))}
                             <span className="dots">
                                 {vacation && <i data-kind="vacation"/>}
                                 {showcase && <i data-kind="showcase"/>}
                                 {mine.slice(0, 4).map(session => (
                                     <i key={session.id}
-                                       data-kind={session.status === 'cancelled' ? 'cancelled' : session.substitute ? 'substitute' : 'class'}/>
+                                       data-kind={sessionDot(session)}/>
                                 ))}
                             </span>
                         </button>
@@ -127,21 +125,16 @@ export function Schedule() {
             <DotLegend showcase/>
             </section>
             <section className="column">
-            {isVacationDate(school, TODAY) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
-            <p className="hint">{t('schedule.hint')}</p>
-            <h2 ref={todayList} className="section-title">{t('schedule.today')}</h2>
-            <ShowcaseDayCards date={TODAY} role="t"/>
-            {today.length === 0 && showcasesOn(TODAY).length === 0 && <Empty>{t('schedule.empty')}</Empty>}
-            {today.map(session => <SessionCard key={session.id} session={session} onClick={open(session)}
+            <ResultsReadyCard/>
+            <NoClassesBanner school={school} date={picked}/>
+            <h2 className="section-title">{picked === TODAY ? t('schedule.today') : dayLong(picked)}</h2>
+            <ShowcaseDayCards date={picked} role="t"/>
+            {onDay.length === 0 && showcasesOn(picked).length === 0 && !noClasses(school, picked) &&
+                <Empty>{t(picked === TODAY ? 'schedule.empty' : 'cal.noSessions')}</Empty>}
+            {onDay.map(session => <SessionCard key={session.id} session={session} onClick={open(session)}
                                                extra={extra(session)}/>)}
             </section>
             </div>
-            <Sheet open={day.open} onClose={day.close} title={day.item ? dayLong(day.item) : ''}>
-                {day.item && isVacationDate(school, day.item) && <Banner tone="vacation">{t('vacation.classesCanceled')}</Banner>}
-                {day.item && <ShowcaseDayCards date={day.item} role="t"/>}
-                {onDay.map(session => <SessionCard key={session.id} session={session} onClick={open(session)}
-                                                   extra={extra(session)}/>)}
-            </Sheet>
         </Screen>
     );
 }
@@ -190,7 +183,7 @@ export function SessionScreen({id}: { id: string }) {
                 footer={
                     <div className={before ? 'stack' : 'btn-row'}>
                         {!before && (
-                            <button type="button" className="btn btn-ink btn-lg" disabled={!window.qrOpen}
+                            <button type="button" className="btn btn-lg" disabled={!window.qrOpen}
                                     onClick={() => router.navigate(`${role}/qr/${id}`)}><Icon
                                 name="qr"/>{t('session.showQr')}</button>
                         )}
@@ -281,7 +274,7 @@ export function SessionScreen({id}: { id: string }) {
                             }
                         }}><Icon name="swap"/>{t('att.toGuest')}</button>
                         <p className="hint">{t('att.toGuestHint')}</p>
-                        <button type="button" className="btn btn-ghost"
+                        <button type="button" className="btn btn-secondary"
                                 onClick={() => router.navigate(`/d/students/${recordOf.id}`)}>
                             {t('session.openFile')}</button>
                     </>

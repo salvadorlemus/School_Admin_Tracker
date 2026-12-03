@@ -1,4 +1,4 @@
-import {attendanceOf, BOARD, classById, NOW, SESSIONS, studentById, TODAY, type SchoolId} from './data';
+import {attendanceOf, BOARD, classById, NOW, SESSIONS, setShowcaseDays, studentById, TODAY, type SchoolId} from './data';
 import {addDays} from '../lib/format';
 import {currentSchool} from '../state/school';
 import {setup} from '../live/actions';
@@ -81,7 +81,20 @@ export const SHOWCASES: Showcase[] = [
             slot('cs-2', '2026-12-12', '17:00', '18:30', 'Sala aérea 1', 80, 'Nieve: blanco y azul', [['sofia', 'Telas', ['mariana']], ['regina', 'Trapecio', ['ana']], ['andres', 'Aro', ['mariana']]]),
         ],
     },
+    // Two that already happened: Colibrí's last Saturday (its students are still rating their teachers)
+    // and Helios's two weeks ago (rating closed: its teachers and directors see the results).
+    {
+        id: 'sc-colibri-otono', school: 'colibri', name: 'Muestra de otoño',
+        slots: [slot('co-1', '2026-11-21', '17:00', '18:30', 'Sala aérea 1', 80, 'Hojas: ocre y rojo', [['sofia', 'Telas', ['mariana']], ['valentina', 'Telas', ['lucia']]])],
+    },
+    {
+        id: 'sc-helios-medio', school: 'helios', name: 'Muestra de noviembre',
+        slots: [slot('hm-1', '2026-11-14', '18:00', '19:30', SALA, 60, 'Abierta: cada quien su color', [['h-andrea', 'Telas'], ['h-lucia', 'Aro']])],
+    },
 ];
+
+// A función's days have no classes: every calendar shows that day's sessions as cancelled.
+setShowcaseDays((school, date) => SHOWCASES.some(showcase => showcase.school === school && showcase.slots.some(item => item.date === date)));
 
 /** A performer's name (staff read every student; a student only reads their own solos). */
 export const performerName = (performer: Performer) => studentById(performer.student).name;
@@ -114,7 +127,7 @@ export function slotDays(showcase: Showcase): { date: string; slots: ShowcaseSlo
 }
 
 /** The school's presentations with slots on a day, each with that day's slots (the calendar's). */
-export const showcasesOn = (date: string) => showcasesHere().map(showcase => ({showcase, slots: slotsOf(showcase).filter(item => item.date === date)}))
+export const showcasesOn = (date: string, school?: SchoolId) => (school ? SHOWCASES.filter(item => item.school === school) : showcasesHere()).map(showcase => ({showcase, slots: slotsOf(showcase).filter(item => item.date === date)}))
     .filter(item => item.slots.length > 0);
 
 export const lastDay = (showcase: Showcase) => slotsOf(showcase).at(-1)?.date ?? '';

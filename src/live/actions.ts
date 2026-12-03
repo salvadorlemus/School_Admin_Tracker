@@ -390,7 +390,6 @@ export const setup = {
     inviteDoor: (showcase: string, email: string, name: string) =>
         sendNow(() => supabase.rpc('invite_door', {showcase, email: email.trim(), full_name: name.trim()})),
     endDoor: (membership: string) => sendNow(() => supabase.rpc('end_door', {membership})),
-    cancelTicketOrder: (order: string) => sendNow(() => supabase.rpc('cancel_ticket_order', {order_id: order})),
     sellTickets: async (slot: string, quantity: number, method: string, buyerName: string): Promise<{ id?: string; problem?: string }> => {
         if (!LIVE.on) return {};
         let id: string | undefined;
@@ -427,6 +426,8 @@ export const setup = {
         });
         return problem ? {problem} : n;
     },
+    rateTeacher: (showcase: string, student: string, teacher: string, scores: Record<string, number>) =>
+        sendNow(() => supabase.rpc('rate_teacher', {showcase, student, teacher, ...scores})),
     moveShowcasePerformer: (performer: string, toSlot: string, piece?: string, evaluators?: string[]) =>
         sendNow(() => supabase.rpc('move_showcase_performer', {performer, to_slot: toSlot, piece: piece ?? null, evaluator_ids: evaluators ?? null})),
     removeShowcaseStudent: (showcase: string, student: string) => sendNow(() => supabase.rpc('remove_showcase_student', {showcase_id: showcase, student})),

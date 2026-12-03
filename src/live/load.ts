@@ -11,6 +11,7 @@ import type {TextKey} from '../lib/texts';
 import {supabase} from '../lib/supabase';
 import {DIRECTOR_BILLING} from '../mock/admin';
 import {SHOWCASES, type Showcase} from '../mock/showcases';
+import {REVIEW_RESULTS, REVIEWABLE, ratingOpen, resultsShow, type Reviewable, type ReviewResult} from '../mock/reviews';
 import {DOOR_PEOPLE, TICKET_ORDERS, TICKETS, type DoorPerson, type Ticket, type TicketOrder} from '../mock/tickets';
 
 /**
@@ -472,6 +473,7 @@ export async function loadLive(): Promise<void> {
             teacher_payday: 'personal.teacherPayday',
             showcase_performer: 'personal.showcasePerformer',
             tickets_ready: 'personal.ticketsReady',
+            reviews_ready: 'personal.reviewsReady',
         };
         const text = keyOf[str(n.kind)];
         if (!text) continue;
@@ -487,7 +489,8 @@ export async function loadLive(): Promise<void> {
                 when: slotAt ? `${slotAt.date} ${slotAt.time}` : str(vars.payday ?? ''),
                 line: '',
                 n: '1',
-                month: str(vars.month ?? '')
+                month: str(vars.month ?? ''),
+                showcase: str(vars.showcase ?? ''),
             },
         });
     }
@@ -562,6 +565,21 @@ export async function loadLive(): Promise<void> {
     replace(GUARDIAN_SCHOOLS, [...new Set(kids.map(l => str(l.school_id)))]);
     BOARD_READERS.s = ME.student ? [ME.student] : [];
     BOARD_READERS.g = GUARDIAN_KIDS.map(kid => kid.id);
+    // ---- Teacher reviews: whom the student (or each child) may rate while a función's rating is open, and
+    // the results once it closes (the database answers only those it lets this person see) ----
+    const raters = [...new Set([...BOARD_READERS.s, ...BOARD_READERS.g])];
+    const staffAt = new Set(mine.filter(m => (m.role === 'teacher' || m.role === 'director') && m.status === 'active').map(m => str(m.school_id)));
+    const [canRate, results] = await Promise.all([
+        Promise.all(SHOWCASES.filter(ratingOpen).flatMap(sc => raters.map(student => supabase.rpc('reviewable', {showcase: sc.id, student})
+            .then(({data}) => ((data ?? []) as Row[]).map((row): Reviewable => ({showcaseId: sc.id, student, teacher: str(row.teacher_id), reviewed: row.reviewed === true})))))),
+        Promise.all(SHOWCASES.filter(sc => resultsShow(sc) && staffAt.has(sc.school)).map(sc => supabase.rpc('teacher_review_results', {showcase: sc.id})
+            .then(({data}) => ((data ?? []) as Row[]).map((row): ReviewResult => ({
+                showcaseId: sc.id, teacher: str(row.teacher_id), answers: num(row.answers),
+                scores: {attendance: num(row.attendance), punctuality: num(row.punctuality), explanations: num(row.explanations), attention: num(row.attention), listening: num(row.listening)},
+            }))))),
+    ]);
+    replace<Reviewable>(REVIEWABLE, canRate.flat());
+    replace<ReviewResult>(REVIEW_RESULTS, results.flat());
     replace(LIVE_FEES, fees.filter(fee => !fee.done_at).map(fee => ({id: str(fee.id), student: str(fee.student_id), school: str(fee.school_id), amount: num(fee.amount)})));
 
     LIVE.on = true;

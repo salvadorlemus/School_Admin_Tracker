@@ -80,3 +80,18 @@ export function BarColumn({value}: { value: number }) {
         </svg>
     );
 }
+
+/**
+ * Short facts joined by " · ", each kept on one line: a long line wraps between them, never
+ * leaving a number alone at the start of a line.
+ */
+export function Parts({items, className}: { items: ReactNode[]; className?: string }) {
+    return (
+        <span className={className ? `parts ${className}` : 'parts'}>
+            {items.map((item, index) => (
+                // A long fact may wrap inside itself; a short one (a number, a date, a time) never splits.
+                <span key={index} className={typeof item === 'string' && item.length > 28 ? 'part part-long' : 'part'}>{index > 0 && '· '}{item}</span>
+            ))}
+        </span>
+    );
+}

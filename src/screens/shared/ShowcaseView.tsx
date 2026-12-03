@@ -1,7 +1,8 @@
 import {t} from '../../lib/texts';
 import {TicketsSection} from './Tickets';
+import {RateSection, ReviewResults} from './Reviews';
 import {dayLong, personName, timeRange} from '../../lib/format';
-import {BOARD_READERS, STAFF_ME} from '../../mock/data';
+import {BOARD_READERS, STAFF_ME, type SchoolId} from '../../mock/data';
 import {evaluatorsOf, performancesOf, performerName, showcaseById, showcasesOn, slotDays} from '../../mock/showcases';
 import {useRouter} from '../../lib/router';
 import {TODAY} from '../../mock/data';
@@ -44,6 +45,8 @@ export function ShowcaseView({id, role}: { id: string; role: 's' | 'g' | 't' }) 
                     ))}
                 </>
             )}
+            {role !== 't' && <RateSection showcase={showcase} role={role}/>}
+            {role === 't' && <ReviewResults showcase={showcase} role="t"/>}
             {role !== 't' && <TicketsSection showcase={showcase} role={role}/>}
             <h2 className="section-title">{t('showcase.programme')}</h2>
             {slotDays(showcase).map(day => (
@@ -85,10 +88,10 @@ export function ShowcaseView({id, role}: { id: string; role: 's' | 'g' | 't' }) 
     );
 }
 
-/** A day's función on a teacher's calendar: a card opening its programme, with that day's bloques. */
-export function ShowcaseDayCards({date, role}: { date: string; role: 't' }) {
+/** A day's función on a calendar: a card opening its programme, with that day's bloques (a student's, at their school). */
+export function ShowcaseDayCards({date, role, school}: { date: string; role: 's' | 'g' | 't'; school?: SchoolId }) {
     const router = useRouter();
-    return <>{showcasesOn(date).map(({showcase, slots}) => (
+    return <>{showcasesOn(date, school).map(({showcase, slots}) => (
         <button key={showcase.id} type="button" className="card card-showcase" onClick={() => router.navigate(`/${role}/showcase/${showcase.id}`)}>
             <span className="small"><Icon name="star" size={12}/> {t('showcase.chip')}</span>
             <span className="strong">{showcase.name}</span>

@@ -502,6 +502,29 @@ export const sessionsOn = (date: string, school: SchoolId = currentSchool()) =>
 export const VACATION_DAYS: { school: SchoolId; date: string }[] = [];
 export const isVacationDate = (school: SchoolId, date: string) =>
     VACATION_DAYS.some(vacation => vacation.school === school && vacation.date === date);
+/** The days a school gives a función: no classes (set by showcases.ts, which reads this module). */
+let showcaseDay: (school: SchoolId, date: string) => boolean = () => false;
+export const setShowcaseDays = (check: (school: SchoolId, date: string) => boolean) => {
+    showcaseDay = check;
+};
+/** Why a day has no classes at a school: its vacation, or a función. */
+export const noClasses = (school: SchoolId, date: string): 'vacation' | 'showcase' | null =>
+    isVacationDate(school, date) ? 'vacation' : showcaseDay(school, date) ? 'showcase' : null;
+/** A session on a day with classes: lists leave out the others (the day says why instead). */
+export const hasClasses = (session: Session) => !noClasses(schoolOfSession(session), session.date);
+/** The run of vacation days around a date: its first and last. */
+export function vacationSpan(school: SchoolId, date: string): { from: string; to: string } {
+    const shift = (iso: string, days: number) => {
+        const day = new Date(`${iso}T12:00:00Z`);
+        day.setUTCDate(day.getUTCDate() + days);
+        return day.toISOString().slice(0, 10);
+    };
+    let from = date;
+    let to = date;
+    while (isVacationDate(school, shift(from, -1))) from = shift(from, -1);
+    while (isVacationDate(school, shift(to, 1))) to = shift(to, 1);
+    return {from, to};
+}
 
 // ---- Students ----
 
@@ -1068,6 +1091,7 @@ export const PERSONAL: Record<'s' | 'g' | 't' | 'd', Personal[]> = {
         },
     ],
     t: [
+        {id: 'pt-reviews', text: 'personal.reviewsReady', vars: {showcase: 'Muestra de noviembre'}, date: '2026-11-22', unread: true, school: 'helios'},
         {
             id: 'pt1',
             text: 'personal.overPlan',
@@ -1085,6 +1109,7 @@ export const PERSONAL: Record<'s' | 'g' | 't' | 'd', Personal[]> = {
         },
     ],
     d: [
+        {id: 'pd-reviews', text: 'personal.reviewsReady', vars: {showcase: 'Muestra de noviembre'}, date: '2026-11-22', unread: true, school: 'helios'},
         {
             id: 'pd1',
             text: 'personal.cardChanged',

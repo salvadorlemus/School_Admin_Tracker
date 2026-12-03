@@ -20,6 +20,7 @@ import {
     TODAY,
     type SchoolId,
     type Session,
+    hasClasses,
 } from '../../mock/data';
 import {LIVE, LIVE_FEES} from '../../live/state';
 import {loadLive} from '../../live/load';
@@ -58,7 +59,7 @@ function addDays(iso: string, days: number): string {
 
 const sessionsFor = (student: string) => {
     const classes = new Set(usualClasses(student));
-    return SESSIONS.filter(s => classes.has(s.classId) && s.status === 'scheduled' && s.date >= TODAY);
+    return SESSIONS.filter(s => classes.has(s.classId) && s.status === 'scheduled' && s.date >= TODAY && hasClasses(s));
 };
 
 const schoolOf = (session: Session): SchoolId => schoolOfClass(classById(session.classId));
@@ -404,7 +405,7 @@ export function LiveCheckIn() {
                         <button type="button" className="btn btn-lg" disabled={code.trim().length < 6}
                                 onClick={() => void send(code, false)}>
                             <Icon name="check"/>{t('checkin.send')}</button>
-                        {!noCamera && <button type="button" className="btn btn-ghost"
+                        {!noCamera && <button type="button" className="btn btn-secondary"
                                               onClick={() => setTyping(false)}>{t('checkin.useCamera')}</button>}
                     </>}>
             {busy || linked ? <p className="big center">{t('checkin.sending')}</p>

@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {t} from '../../lib/texts';
-import {dayLong, money, personName, time, timeRange} from '../../lib/format';
+import {dayLong, dayShort, money, personName, time, timeRange} from '../../lib/format';
 import {useEntryState, useRouter} from '../../lib/router';
 import {methodsFor, studentById, TODAY, NOW} from '../../mock/data';
 import {isOver, lastDay, SHOWCASES, showcaseById, slotsOf, type Showcase} from '../../mock/showcases';
@@ -17,6 +17,7 @@ import {
     selling,
     sellTickets,
     setTicketPrices,
+    showcaseMoney,
     slotSales,
     TICKETS,
     ticketCodeFromQr,
@@ -38,7 +39,7 @@ import {
     SelectField,
     TextField
 } from '../../ui/Fields';
-import {Banner, Chip} from '../../ui/Display';
+import {Banner, Chip, Parts} from '../../ui/Display';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 
@@ -48,71 +49,26 @@ import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
  * code sheets, one per bloque sorted by code, for marking tickets by hand if the signal drops.
  */
 
-/** On a función's screen: prices, each bloque's sales, and the ways in (sell, door, sheets). */
-export function TicketsPanel({showcase}: { showcase: Showcase }) {
-    const router = useRouter();
+/** On the función's own tab: its ticket price and presale, in a popup confirmed before saving. */
+export function TicketPrices({showcase}: { showcase: Showcase }) {
     const toast = useToast();
     const confirm = useConfirm();
     const prices = useSheetRoute('prices');
-    const sell = useSheetRoute('sell');
     const [price, setPrice] = useEntryState('price', showcase.ticketPrice ? String(showcase.ticketPrice) : '');
     const [presale, setPresale] = useEntryState('presale', showcase.presalePrice !== undefined);
     const [presalePrice, setPresalePrice] = useEntryState('presalePrice', showcase.presalePrice ? String(showcase.presalePrice) : '');
     const [presaleUntil, setPresaleUntil] = useEntryState('presaleUntil', showcase.presaleUntil ?? '');
-    const [slotId, setSlotId] = useEntryState('sellSlot', '');
-    const [quantity, setQuantity] = useEntryState('sellQuantity', '1');
-    const [method, setMethod] = useEntryState('sellMethod', '');
-    const [buyer, setBuyer] = useEntryState('sellBuyer', '');
     const [problem, setProblem] = useEntryState('ticketProblem', '');
-    const slots = slotsOf(showcase);
-    const open = slots.filter(slot => selling(showcase, slot));
     const pricesReady = Number(price) > 0 && (!presale || (Number(presalePrice) > 0 && presaleUntil !== '' && presaleUntil <= lastDay(showcase)));
-    const sellSlot = open.find(slot => slot.id === slotId) ?? open[0];
-    const n = Number(quantity) || 0;
-    const unit = priceToday(showcase) ?? 0;
-    const sellReady = Boolean(sellSlot && n >= 1 && n <= 20 && method);
     return (
         <>
-            <h2 className="section-title">{t('tickets.title')}</h2>
+            <h2 className="section-title">{t('tickets.priceTitle')}</h2>
             {problem && <Banner tone="error" role="alert"><span
                 className="strong">{t('showcase.saveFailed')}</span><span>{problem}</span></Banner>}
             <ul className="list">
                 <ListRow left={<Icon name="pay"/>} title={priceLine(showcase) ?? t('tickets.noPrice')}
                          sub={t('tickets.priceSub')} onClick={() => prices.show()}/>
             </ul>
-            {showcase.ticketPrice !== undefined && (
-                <>
-                    <ul className="list">
-                        {slots.map(slot => {
-                            const sales = slotSales(slot.id);
-                            const full = fullness(slot);
-                            return (
-                                <ListRow key={slot.id}
-                                         title={`${dayLong(slot.date)} · ${timeRange(slot.start, slot.end)}`}
-                                         sub={t(slot.seats ? 'tickets.salesSeats' : 'tickets.sales', {
-                                             sold: sales.sold,
-                                             pending: sales.pending,
-                                             seats: slot.seats ?? 0,
-                                             used: sales.used
-                                         })}
-                                         chips={full ? <Chip tone="warning">{full}</Chip> : undefined}/>
-                            );
-                        })}
-                    </ul>
-                    <div className="btn-row">
-                        {open.length > 0 &&
-                            <button type="button" className="btn btn-secondary" onClick={() => sell.show()}><Icon
-                                name="plus"/>{t('tickets.sell')}</button>}
-                        <button type="button" className="btn btn-secondary"
-                                onClick={() => router.navigate(`/d/showcases/${showcase.id}/door`)}><Icon
-                            name="scan"/>{t('tickets.door')}</button>
-                    </div>
-                    <button type="button" className="btn btn-ghost self-start"
-                            onClick={() => router.navigate(`/d/showcases/${showcase.id}/codes`)}><Icon
-                        name="file"/>{t('tickets.sheets')}</button>
-                    <DoorPeople showcase={showcase} onProblem={setProblem}/>
-                </>
-            )}
             <Sheet open={prices.open} onClose={prices.close} title={t('tickets.pricesTitle')} subtitle={showcase.name}
                    footer={<button type="button" className="btn btn-lg" disabled={!pricesReady} onClick={async () => {
                        const body = presale
@@ -148,6 +104,82 @@ export function TicketsPanel({showcase}: { showcase: Showcase }) {
                 )}
                 <p className="hint">{t('tickets.pricesHint')}</p>
             </Sheet>
+        </>
+    );
+}
+
+/**
+ * A función's tickets tab: what came in (confirmed and still to confirm, by where it was sold), each
+ * bloque's sales against its seats, the code sheets and who keeps the door. Selling and the door are
+ * the screen's footer buttons; selling opens here.
+ */
+export function TicketsTab({showcase}: { showcase: Showcase }) {
+    const router = useRouter();
+    const toast = useToast();
+    const confirm = useConfirm();
+    const sell = useSheetRoute('sell');
+    const [slotId, setSlotId] = useEntryState('sellSlot', '');
+    const [quantity, setQuantity] = useEntryState('sellQuantity', '1');
+    const [method, setMethod] = useEntryState('sellMethod', '');
+    const [buyer, setBuyer] = useEntryState('sellBuyer', '');
+    const [problem, setProblem] = useEntryState('ticketProblem', '');
+    const slots = slotsOf(showcase);
+    const open = slots.filter(slot => selling(showcase, slot));
+    const sellSlot = open.find(slot => slot.id === slotId) ?? open[0];
+    const n = Number(quantity) || 0;
+    const unit = priceToday(showcase) ?? 0;
+    const sellReady = Boolean(sellSlot && n >= 1 && n <= 20 && method);
+    if (showcase.ticketPrice === undefined) {
+        return (
+            <>
+                <Empty>{t('tickets.noPriceYet')}</Empty>
+                <button type="button" className="btn btn-secondary" onClick={() => router.replace(router.withQuery('tab', null))}>{t('tickets.toPrices')}</button>
+            </>
+        );
+    }
+    const totals = showcaseMoney(showcase.id);
+    return (
+        <>
+            {problem && <Banner tone="error" role="alert"><span
+                className="strong">{t('showcase.saveFailed')}</span><span>{problem}</span></Banner>}
+            <article className="card">
+                <span className="small muted">{t('tickets.income')}</span>
+                <span className="huge num">{money(totals.income)}</span>
+                <Parts className="small" items={[t('tickets.nSold', {n: totals.tickets}),
+                    ...(totals.pendingTickets ? [t('tickets.nPending', {n: totals.pendingTickets, total: money(totals.pendingMoney)})] : [])]}/>
+                {totals.byChannel.some(row => row.tickets > 0) && (
+                    <ul className="list">
+                        {totals.byChannel.filter(row => row.tickets > 0).map(row => (
+                            <li key={row.channel} className="list-row">
+                                <span className="grow">{t(`tickets.channel.${row.channel}`)}</span>
+                                <Parts className="small num" items={[t('tickets.nTickets', {n: row.tickets}), money(row.income)]}/>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </article>
+            <h2 className="section-title">{t('tickets.byBlock')}</h2>
+            <ul className="list">
+                {slots.map(slot => {
+                    const sales = slotSales(slot.id);
+                    const full = fullness(slot);
+                    return (
+                        <ListRow key={slot.id}
+                                 title={<Parts items={[dayShort(slot.date), timeRange(slot.start, slot.end)]}/>}
+                                 sub={<Parts items={[
+                                     slot.seats ? t('tickets.soldOf', {sold: sales.sold, seats: slot.seats}) : t('tickets.soldN', {n: sales.sold}),
+                                     ...(sales.pending ? [t('tickets.pendingN', {n: sales.pending})] : []),
+                                     t('tickets.usedN', {n: sales.used}),
+                                 ]}/>}
+                                 chips={full ? <Chip tone="warning">{full}</Chip> : undefined}/>
+                    );
+                })}
+            </ul>
+            <ul className="list">
+                <ListRow left={<Icon name="file"/>} title={t('tickets.sheets')} sub={t('tickets.sheetsSub')}
+                         onClick={() => router.navigate(`/d/showcases/${showcase.id}/codes`)}/>
+            </ul>
+            <DoorPeople showcase={showcase} onProblem={setProblem}/>
             <Sheet open={sell.open} onClose={sell.close} title={t('tickets.sell')} subtitle={showcase.name}
                    footer={<button type="button" className="btn btn-lg" disabled={!sellReady} onClick={async () => {
                        if (!sellSlot || !await confirm({
@@ -247,8 +279,8 @@ export function DoorScreen({id, door}: { id: string; door?: boolean }) {
                                                                     }}/></span>}
                 footer={<>
                     <p className="hint center">{t('tickets.doorCount', {used: sales.used, sold: sales.sold})}</p>
-                    {selling(showcase, slot) && <button type="button" className="btn btn-secondary" onClick={() => sellSheet.show()}><Icon name="plus"/>{t('tickets.sellDoor')}</button>}
-                    {door && <button type="button" className="btn btn-ghost" onClick={() => void signOut()}><Icon name="logout"/>{t('account.signOut')}</button>}
+                    {selling(showcase, slot) && <button type="button" className="btn btn-secondary" onClick={() => sellSheet.show()}><Icon name="plus"/>{t('btn.sell')}</button>}
+                    {door && <button type="button" className="btn btn-secondary" onClick={() => void signOut()}><Icon name="logout"/>{t('account.signOut')}</button>}
                 </>}>
             {problem && <Banner tone="error" role="alert">{problem}</Banner>}
             {answer && (
@@ -259,7 +291,7 @@ export function DoorScreen({id, door}: { id: string; door?: boolean }) {
                         <span>{t('tickets.usedAt', {time: time(answer.usedAt.slice(11, 16))})}</span>}
                     {other && <span>{t('tickets.isFor', {block: slotLabel(other)})}</span>}
                     {answer.result === 'ok' && (answer.left ?? 0) > 0 && answer.orderId && (
-                        <button type="button" className="btn btn-secondary btn-sm self-start" onClick={async () => {
+                        <button type="button" className="btn btn-secondary" onClick={async () => {
                             const done = await redeemOrder(slot.id, answer.orderId ?? '');
                             if (typeof done !== 'number') return setProblem(done.problem);
                             setAnswer({...answer, left: 0});
@@ -394,7 +426,7 @@ function DoorPeople({showcase, onProblem}: { showcase: Showcase; onProblem: (pro
                     {people.map(person => (
                         <ListRow key={person.id} left={<Icon name="user"/>} title={person.name}
                                  sub={t(person.status === 'invited' ? 'tickets.doorInvited' : 'tickets.doorUntil', {when: ends})}
-                                 right={<button type="button" className="btn btn-ghost-danger btn-sm" onClick={async () => {
+                                 right={<button type="button" className="btn btn-danger-outline btn-sm" onClick={async () => {
                                      if (!await confirm({title: t('tickets.doorEndTitle', {name: person.name}), body: t('tickets.doorEndBody'), confirm: t('tickets.doorEnd'), danger: true})) return;
                                      const refused = await endDoor(person);
                                      if (refused) return onProblem(refused);
@@ -404,7 +436,7 @@ function DoorPeople({showcase, onProblem}: { showcase: Showcase; onProblem: (pro
                     ))}
                 </ul>
             )}
-            <button type="button" className="btn btn-secondary self-start" onClick={() => invite.show()}><Icon name="mail"/>{t('tickets.doorInvite')}</button>
+            <button type="button" className="btn btn-secondary" onClick={() => invite.show()}><Icon name="mail"/>{t('btn.invite')}</button>
             <Sheet open={invite.open} onClose={invite.close} title={t('tickets.doorInvite')} subtitle={showcase.name}
                    footer={<button type="button" className="btn btn-lg" disabled={!ready} onClick={async () => {
                        if (!await confirm({title: t('tickets.doorInviteTitle', {name: name.trim()}), body: t('tickets.doorInviteBody', {email: email.trim(), when: ends}), confirm: t('tickets.doorSend')})) return;

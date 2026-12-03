@@ -209,7 +209,7 @@ export function SchoolNew() {
                 <MoneyField id="sn-fee" label={t('admin.fee')} value={fee} onChange={event => setFee(event.target.value.replace(/\D/g, ''))}/>
                 <TextField id="sn-day" label={t('admin.billingDay')} inputMode="numeric" pattern="[0-9]*" value={day} onChange={event => setDay(event.target.value.replace(/\D/g, ''))}/>
             </div>
-            <button type="button" className="btn btn-ghost" aria-expanded={more} onClick={() => setMore(!more)}>
+            <button type="button" className="btn btn-secondary" aria-expanded={more} onClick={() => setMore(!more)}>
                 <Icon name={more ? 'close' : 'plus'} size={18}/>{t(more ? 'admin.lessData' : 'admin.moreData')}
             </button>
             {more && (

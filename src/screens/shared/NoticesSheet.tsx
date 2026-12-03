@@ -12,7 +12,7 @@ import {useCurrentSchool} from '../../state/school';
 import {noticeTitle, noticeVars, showcaseWhen} from './labels';
 import {showcaseById} from '../../mock/showcases';
 import {roleOf} from '../../ui/Screen';
-import {classSlots, SchoolLogo} from './pieces';
+import {classSlots, SchoolLogo, SchoolChip} from './pieces';
 import {payReminders} from '../../mock/pay';
 import {Chip} from '../../ui/Display';
 
@@ -69,10 +69,14 @@ export function NoticesSheet({role, open, onClose, keepNav}: {
                     <li key={item.id} className="list-row">
                         <span className="grow">
                             <span className={item.unread ? 'strong' : undefined}>{t(item.text, noticeVars(item.vars))}</span>
-                            <span
-                                className="list-row-sub">{dayMonth(item.date)}{several ? ` · ${SCHOOLS[item.school].short}` : ''}</span>
+                            <span className="list-row-sub">{dayMonth(item.date)}</span>
                         </span>
-                        {item.unread && <Chip tone="outline">{t('notices.new')}</Chip>}
+                        {(several || item.unread) && (
+                            <span className="stack-sm notice-corner">
+                                {several && <SchoolChip school={item.school}/>}
+                                {item.unread && <Chip tone="outline">{t('notices.new')}</Chip>}
+                            </span>
+                        )}
                     </li>
                 ))}
             </ul>
@@ -134,10 +138,12 @@ export function BoardPost({notice, showSchool, mine}: { notice: Notice; showScho
     const role = roleOf(router.path);
     return (
         <article className={css}>
-            <div className="row">
-                <span
-                    className="small muted">{dayMonth(notice.date)}{showSchool ? ` · ${SCHOOLS[notice.school].short}` : ''}</span>
-                {notice.unread && <Chip tone="outline">{t('notices.new')}</Chip>}
+            <div className="row notice-head">
+                <span className="small muted">{dayMonth(notice.date)}</span>
+                <span className="wrap">
+                    {notice.unread && <Chip tone="outline">{t('notices.new')}</Chip>}
+                    {showSchool && <SchoolChip school={notice.school}/>}
+                </span>
             </div>
             <span className="strong">{noticeTitle(notice)}</span>
             {item && <span
