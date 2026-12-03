@@ -5,7 +5,7 @@ import {NOW, TODAY, type SchoolId} from './data';
 import {evaluatorsOf, lastDay, SHOWCASES, slotsOf, type Performer, type Showcase, type ShowcaseSlot} from './showcases';
 
 /**
- * Evaluating performances (rule 28): each school's criteria (five defaults the app names, and its
+ * Evaluating performances (rule 28): each school's criteria (eleven defaults the app names, and its
  * own), scored 1 to 10 by a solo's evaluators from when its bloque starts until a week after. Then
  * everyone at the school sees the ranking (per student: the average of their solos), and each student
  * (or guardian) their own scores and the feedback a director didn't hide. Nobody at the school sees
@@ -13,7 +13,7 @@ import {evaluatorsOf, lastDay, SHOWCASES, slotsOf, type Performer, type Showcase
  * función and Colibrí's October one closed.
  */
 
-export const DEFAULT_CRITERIA = ['technique', 'expression', 'musicality', 'precision', 'presence'] as const;
+export const DEFAULT_CRITERIA = ['technique', 'expression', 'musicality', 'precision', 'presence', 'strength', 'flexibility', 'posture', 'safety', 'memory', 'costume'] as const;
 export type CriterionKey = typeof DEFAULT_CRITERIA[number];
 
 export interface Criterion {

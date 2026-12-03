@@ -1954,5 +1954,11 @@
   "tickets.lateCharge": "Charge",
   "tickets.lateDone": "In: {fee} fee recorded",
   "tickets.lateFee": "Entry to another block (optional)",
-  "tickets.lateFeeHint": "What someone pays to come in to a later block once theirs is over. Empty: not allowed."
+  "tickets.lateFeeHint": "What someone pays to come in to a later block once theirs is over. Empty: not allowed.",
+  "eval.c.strength": "Strength and control",
+  "eval.c.flexibility": "Flexibility",
+  "eval.c.posture": "Posture and alignment",
+  "eval.c.safety": "Safety on the apparatus",
+  "eval.c.memory": "Remembering the sequence",
+  "eval.c.costume": "Costume and character"
 }

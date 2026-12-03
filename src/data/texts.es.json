@@ -1954,5 +1954,11 @@
   "tickets.lateCharge": "Cobrar",
   "tickets.lateDone": "Pasa: cuota de {fee} registrada",
   "tickets.lateFee": "Entrada a otro bloque (opcional)",
-  "tickets.lateFeeHint": "Lo que paga quien llega cuando su bloque ya terminó para entrar a uno siguiente. Vacío: no se permite."
+  "tickets.lateFeeHint": "Lo que paga quien llega cuando su bloque ya terminó para entrar a uno siguiente. Vacío: no se permite.",
+  "eval.c.strength": "Fuerza y control",
+  "eval.c.flexibility": "Flexibilidad",
+  "eval.c.posture": "Postura y alineación",
+  "eval.c.safety": "Seguridad en el aparato",
+  "eval.c.memory": "Memoria de la secuencia",
+  "eval.c.costume": "Vestuario y caracterización"
 }
