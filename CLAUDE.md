@@ -403,11 +403,8 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    itself: one important post, at the top of the board, showing its days as they are now, until its
    last bloque's day is over (it follows the slots when they change); a director can add text to it,
    which posts it again and replaces the earlier post. A student deleted from the school (rule 20)
-   leaves its line-ups. Still to come, in this order: evaluating performances (per student, by criteria the
-   school sets, anonymous to the school; open feedback the director can read and hide), and
-   students evaluating teachers (open for a week after the función to students who came to at
-   least 80% of their classes in a month; the results show to the teacher and the directors as soon
-   as it closes, and are deleted a week later).
+   leaves its line-ups. Still to come: evaluating performances (per student, by criteria the
+   school sets, anonymous to the school; open feedback the director can read and hide).
 
 26. **Tickets**: one price per función, and optionally a presale price up to a day the director
    sets (included; the school's date decides). Each ticket is one person in one bloque, with its own
@@ -428,6 +425,15 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    counts as a member's anywhere else (`is_member` leaves it out): they read only that función's
    bloques and tickets (codes, used or not; no names, no purchases), check tickets, and sell at the
    door (`ticket_order.channel = door`), where the buyers go in with the sale.
+27. **Students rate their teachers** (`teacher_review`): for the week after a función (from the day
+   after its last bloque), a student (the guardian, for each child) rates each teacher they came to at
+   least 80% of their classes with in one of the three calendar months before it (enrolled classes:
+   that teacher's sessions of them; a package: its sessions a week over the month), once, from 1 to 5
+   on attendance, punctuality, explaining the exercises, attention in class and listening to doubts
+   (`rate_teacher`). Nobody at the school reads who answered: the table is read only by whoever
+   answered, and `teacher_review_results` gives averages and the number of answers, once rating
+   closes, to the teacher (their own) and the directors (every teacher's), with no minimum. A daily
+   `pg_cron` job deletes the ratings a week after the results show.
 
 Enforce these where the data lives (database constraints, RLS, triggers that stamp who and when),
 not only in the screens, so a tampered client can't skip them.
@@ -667,7 +673,10 @@ keeps to the sessions they give, each opening its Session.
   name and email, after a confirmation; remove access). The door signs in to `/x/door`: the función's
   door screen with no menu, **Sell at the door** and **Sign out**; once its access ends, a thank-you. A student's or guardian's función shows
   the price, **Buy tickets** (`/{role}/showcase/:id/buy`: the bloque, how many, under which child;
-  then Upload in its place) and their purchases: to pay (send the screenshot, or cancel), in review,
+  then Upload in its place) and their purchases (rule 27's rating, while open, shows above them:
+  each teacher they can rate, opening `/{role}/showcase/:id/rate/:student/:teacher`, five rows of 1–5,
+  sent after asking, then done; Home shows a card while some are left; a teacher's función and
+  the director's show the results once it closes): to pay (send the screenshot, or cancel), in review,
   or their tickets, each with its QR and code; a purchase to pay is also on Payments.
 - **Vacations** (from More's special events, beside Funciones): the month to pick the days the school
   closes (or **Whole week**), the days already marked, and a footer button that says how many days

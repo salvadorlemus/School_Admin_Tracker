@@ -81,6 +81,16 @@ export const SHOWCASES: Showcase[] = [
             slot('cs-2', '2026-12-12', '17:00', '18:30', 'Sala aérea 1', 80, 'Nieve: blanco y azul', [['sofia', 'Telas', ['mariana']], ['regina', 'Trapecio', ['ana']], ['andres', 'Aro', ['mariana']]]),
         ],
     },
+    // Two that already happened: Colibrí's last Saturday (its students are still rating their teachers)
+    // and Helios's two weeks ago (rating closed: its teachers and directors see the results).
+    {
+        id: 'sc-colibri-otono', school: 'colibri', name: 'Muestra de otoño',
+        slots: [slot('co-1', '2026-11-21', '17:00', '18:30', 'Sala aérea 1', 80, 'Hojas: ocre y rojo', [['sofia', 'Telas', ['mariana']], ['valentina', 'Telas', ['lucia']]])],
+    },
+    {
+        id: 'sc-helios-medio', school: 'helios', name: 'Muestra de noviembre',
+        slots: [slot('hm-1', '2026-11-14', '18:00', '19:30', SALA, 60, 'Abierta: cada quien su color', [['h-andrea', 'Telas'], ['h-lucia', 'Aro']])],
+    },
 ];
 
 /** A performer's name (staff read every student; a student only reads their own solos). */

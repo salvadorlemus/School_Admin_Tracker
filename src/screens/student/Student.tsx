@@ -2,6 +2,7 @@ import {supabase} from '../../lib/supabase';
 import {orderProof, orderSlot, ordersOf, orderTotal, ticketsLabel} from '../../mock/tickets';
 import {BOARD_READERS} from '../../mock/data';
 import {NextPerformance} from '../shared/ShowcaseView';
+import {RatePrompt} from '../shared/Reviews';
 import {saveCardEdit, saveOwnDetails} from '../../live/cards';
 import {LIVE} from '../../live/state';
 import {LiveCheckIn, LiveCheckInResult, LiveGuardianHome, LiveStudentHome, livePlans, uploadProof, todayLine} from './LiveStudent';
@@ -62,6 +63,7 @@ export function Home() {
                     </button>
                 }>
             <NextPerformance role={guardian ? 'g' : 's'}/>
+            <RatePrompt role={guardian ? 'g' : 's'}/>
             {LIVE.on ? (guardian ? <LiveGuardianHome/> : <LiveStudentHome/>) : guardian ? <GuardianHomeBody/> : <StudentHomeBody/>}
             {guardian && (
                 <Sheet open={who.open} onClose={who.close} title={t('checkin.whoTitle')}
