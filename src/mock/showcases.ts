@@ -88,7 +88,7 @@ export const SHOWCASES: Showcase[] = [
         slots: [slot('co-1', '2026-11-21', '17:00', '18:30', 'Sala aérea 1', 80, 'Hojas: ocre y rojo', [['sofia', 'Telas', ['mariana']], ['valentina', 'Telas', ['lucia']]])],
     },
     {
-        id: 'sc-helios-medio', school: 'helios', name: 'Muestra de noviembre',
+        id: 'sc-helios-medio', school: 'helios', name: 'Muestra de noviembre', ticketPrice: 150, presalePrice: 120, presaleUntil: '2026-11-10',
         slots: [slot('hm-1', '2026-11-14', '18:00', '19:30', SALA, 60, 'Abierta: cada quien su color',
             [['h-andrea', 'Telas', ['mariana-a', 'cristina']], ['h-lucia', 'Aro', ['mariana-a']], ['h-valeria', 'Aro', ['cristina']],
                 ['h-paola', 'Aro', ['dafne']], ['h-diana', 'Telas', ['mariana-a', 'dafne']]])],
@@ -96,7 +96,7 @@ export const SHOWCASES: Showcase[] = [
     // Evaluating performances: Helios's advanced students two days ago (its teachers are evaluating
     // them), and Colibrí's in October (closed: the ranking and each student's results show).
     {
-        id: 'sc-helios-avanzados', school: 'helios', name: 'Muestra de avanzados',
+        id: 'sc-helios-avanzados', school: 'helios', name: 'Muestra de avanzados', ticketPrice: 150,
         slots: [slot('ha-1', '2026-11-24', '19:00', '20:30', SALA, 60, 'Avanzados: dúos y solos',
             [['h-fernanda', 'Trapecio', ['mariana-a']], ['h-carolina', 'Telas', ['mariana-a', 'cristina']], ['h-natalia', 'Trapecio', ['mariana-a']]])],
     },

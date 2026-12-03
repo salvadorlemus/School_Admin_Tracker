@@ -19,6 +19,7 @@ import {
     setTicketPrices,
     showcaseMoney,
     slotSales,
+    runningUntil,
     TICKETS,
     ticketCodeFromQr,
     type DoorResult,
@@ -234,8 +235,8 @@ export function DoorScreen({id, door}: { id: string; door?: boolean }) {
     const [sellMethod, setSellMethod] = useEntryState('doorSellMethod', '');
     const showcase = showcaseById(id);
     const slots = showcase ? slotsOf(showcase) : [];
-    // The bloque on now, or the next one.
-    const current = slots.find(slot => slot.date === TODAY && slot.end > NOW) ?? slots.find(slot => slot.date > TODAY) ?? slots[0];
+    // The bloque on now (counting a late one as going on until 2 hours after its end), or the next one.
+    const current = slots.find(slot => slot.date === TODAY && runningUntil(slot) > NOW) ?? slots.find(slot => slot.date > TODAY) ?? slots[0];
     const [slotId, setSlotId] = useEntryState('doorSlot', current?.id ?? '');
     const [code, setCode] = useState('');
     const [camera, setCamera] = useState(false);
