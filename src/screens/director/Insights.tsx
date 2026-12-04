@@ -2,6 +2,7 @@ import {classWhen} from '../shared/pieces';
 import {currentSchool} from '../../state/school';
 import type {ReactNode} from 'react';
 import {t, type TextKey} from '../../lib/texts';
+import {perRender} from '../../lib/frameCache';
 import {dayMonth, decimal, money, monthInSentence, monthName, personName, weekdayLetter, weekdayLong, weekdayShort} from '../../lib/format';
 import {useRouter} from '../../lib/router';
 import {classById, rosterOf, schoolOfClass, SESSIONS, studentById, TODAY, teacherName} from '../../mock/data';
@@ -32,10 +33,13 @@ import {
     type Tone,
 } from '../../mock/insights';
 import {Screen} from '../../ui/Screen';
-import {Avatar, Empty, ListRow, Skeleton, useBriefLoading} from '../../ui/Fields';
+import {Avatar, Empty, ListRow} from '../../ui/Fields';
 import {BarColumn, Chip, Progress} from '../../ui/Display';
 
-const pct = (value: number) => `${Math.round(value * 100)}%`;
+/** A share as a percentage; "—" when there's nothing to divide by yet (no trial classes this month, say). */
+const pct = (value: number) => Number.isFinite(value) ? `${Math.round(value * 100)}%` : '—';
+/** A share's tone, or "worth watching" while there's nothing to judge it by. */
+const toneOf = (rate: number, tone: (rate: number) => Tone): Tone => Number.isFinite(rate) ? tone(rate) : 'watch';
 const inSentence = monthInSentence;
 
 /** Up or down against last month, in the colour of whether that's good for the school. */
@@ -48,6 +52,8 @@ export function Trend({now, last, higherIsBetter, kind, against}: {
     /** What it's compared with, named; last month when not given. */
     against?: string;
 }) {
+    // Nothing to compare (no trials this month or last): no arrow rather than a wrong one.
+    if (!Number.isFinite(now) || !Number.isFinite(last)) return null;
     // Points are compared as shown (whole points), so a difference too small to show reads as level.
     const diff = kind === 'points' ? Math.round(now * 100) - Math.round(last * 100) : now - last;
     const better = higherIsBetter ? diff > 0 : diff < 0;
@@ -95,14 +101,14 @@ function metrics(): Metric[] {
             id: 'trials',
             label: 'ins.trials',
             value: pct(trialRate),
-            tone: trialTone(trialRate),
+            tone: toneOf(trialRate, trialTone),
             trend: <Trend now={trialRate} last={trials.lastRate} higherIsBetter kind="points"/>
         },
         {
             id: 'fill',
             label: 'ins.fill',
             value: pct(fill.rate),
-            tone: fillTone(fill.rate),
+            tone: toneOf(fill.rate, fillTone),
             trend: <Trend now={fill.rate} last={fill.last} higherIsBetter kind="points"/>
         },
         {
@@ -116,14 +122,14 @@ function metrics(): Metric[] {
             id: 'late',
             label: 'ins.late',
             value: pct(late.rate),
-            tone: lateTone(late.rate),
+            tone: toneOf(late.rate, lateTone),
             trend: <Trend now={late.rate} last={late.last} higherIsBetter={false} kind="points"/>
         },
         {
             id: 'retention',
             label: 'ins.retention',
             value: pct(retention.rate),
-            tone: retentionTone(retention.rate),
+            tone: toneOf(retention.rate, retentionTone),
             trend: <Trend now={retention.rate} last={retention.last} higherIsBetter kind="points"/>
         },
     ];
@@ -135,8 +141,6 @@ const whoWhen = (classId: string) => `${teacherName(classById(classId).teacher)}
 /** Panel › Resumen: six numbers about the school, each opening its breakdown. */
 export function SummaryView() {
     const router = useRouter();
-    const loading = useBriefLoading('summary', 'summary', true);
-    if (loading) return <div className="metric-grid">{Array.from({length: 6}, (_, index) => <Skeleton key={index} rows={3} card/>)}</div>;
     return (
         <>
             <div className="metric-grid">
@@ -185,13 +189,24 @@ function DayFilter({day, onChange}: { day: number; onChange: (day: number) => vo
 }
 
 function studentHasClassOnDay(student: string, weekday: number): boolean {
-    return SESSIONS.some(session => {
-        const item = classById(session.classId);
-        return schoolOfClass(item) === currentSchool() && item.kind === 'weekly'
-            && item.slots.some(slot => slot.weekday === weekday)
-            && rosterOf(session).some(entry => entry.student === student);
-    });
+    return weekdaysByStudent().get(student)?.has(weekday) ?? false;
 }
+
+/** The weekdays each student has a weekly class at this school: worked out once per render, not per row. */
+const weekdaysByStudent = () => perRender(`weekdays:${currentSchool()}`, () => {
+    const index = new Map<string, Set<number>>();
+    for (const session of SESSIONS) {
+        const item = classById(session.classId);
+        if (schoolOfClass(item) !== currentSchool() || item.kind !== 'weekly') continue;
+        const days = item.slots.map(slot => slot.weekday);
+        for (const entry of rosterOf(session)) {
+            const set = index.get(entry.student) ?? new Set<number>();
+            days.forEach(day => set.add(day));
+            index.set(entry.student, set);
+        }
+    }
+    return index;
+});
 
 function trialsByTeacherFor(rows: typeof TRIALS) {
     const map = new Map<string, {trials: number; enrolled: number}>();

@@ -41,7 +41,9 @@ export function send(change: () => PromiseLike<{ error: { message: string } | nu
  * saved (everything reloads either way). For forms that keep what was typed until it's really saved,
  * so a refused or failed change never loses it. The prototype has nothing to wait for.
  */
-export async function sendNow(change: () => PromiseLike<{ error: { message: string } | null }>): Promise<string | null> {
+export async function sendNow(change: () => PromiseLike<{
+    error: { message: string } | null
+}>): Promise<string | null> {
     if (!LIVE.on) return null;
     let problem: string | null;
     try {
@@ -185,7 +187,11 @@ export async function invitePerson(invite: Invite): Promise<string | null> {
 }
 
 /** Registers a minor with their own account: their invitation, and their guardian's consent link (or paper, with no guardian email). */
-export async function inviteOwnAccount(school: string, minor: { email: string; fullName: string; paymentDay: 15 | 30 }, guardian: { name: string; email: string }): Promise<string | null> {
+export async function inviteOwnAccount(school: string, minor: {
+    email: string;
+    fullName: string;
+    paymentDay: 15 | 30
+}, guardian: { name: string; email: string }): Promise<string | null> {
     const {error} = await supabase.rpc('invite_own_account', {
         school, email: minor.email.trim(), full_name: minor.fullName.trim(), payment_day: minor.paymentDay,
         guardian_name: guardian.name.trim(), guardian_email: guardian.email.trim() || null,
@@ -368,25 +374,61 @@ export const setup = {
      * screen gave them, so a new slot's performers can follow it in the same change.
      */
     saveShowcase: (school: string, id: string, fields: { name: string },
-                   slots: { id: string; date: string; start: string; end: string; place: string; seats?: number; theme?: string }[],
-                   lineUp?: { slot: string; performers: { id: string; student: string; piece?: string; evaluators?: string[] }[] }) => sendNow(async () => {
+                   slots: {
+                       id: string;
+                       date: string;
+                       start: string;
+                       end: string;
+                       place: string;
+                       seats?: number;
+                       theme?: string
+                   }[],
+                   lineUp?: {
+                       slot: string;
+                       performers: { id: string; student: string; piece?: string; evaluators?: string[] }[]
+                   }) => sendNow(async () => {
         const saved = await supabase.rpc('save_showcase', {
             requested_school: school, showcase_id: id, name: fields.name,
             slots: slots.map(item => ({
-                id: item.id, day: item.date, start: item.start, end: item.end, place: item.place, seats: item.seats ?? null, theme: item.theme ?? null,
+                id: item.id,
+                day: item.date,
+                start: item.start,
+                end: item.end,
+                place: item.place,
+                seats: item.seats ?? null,
+                theme: item.theme ?? null,
             })),
         });
         if (saved.error || !lineUp) return saved;
         return supabase.rpc('save_showcase_performers', {
             slot: lineUp.slot,
-            performers: lineUp.performers.map(item => ({id: item.id, student_id: item.student, piece: item.piece ?? null, evaluator_ids: item.evaluators ?? []})),
+            performers: lineUp.performers.map(item => ({
+                id: item.id,
+                student_id: item.student,
+                piece: item.piece ?? null,
+                evaluator_ids: item.evaluators ?? []
+            })),
         });
     }),
-    pinShowcase: (id: string, body: string) => sendNow(() => supabase.rpc('pin_showcase', {showcase_id: id, body: body.trim() || null})),
+    /** A bloque's line-up alone (a teacher's: only their own students' solos change; the rest go back as they were). */
+    saveShowcasePerformers: (slot: string, performers: { id: string; student: string; piece?: string; evaluators?: string[] }[]) =>
+        sendNow(() => supabase.rpc('save_showcase_performers', {
+            slot,
+            performers: performers.map(item => ({id: item.id, student_id: item.student, piece: item.piece ?? null, evaluator_ids: item.evaluators ?? []})),
+        })),
+    pinShowcase: (id: string, body: string) => sendNow(() => supabase.rpc('pin_showcase', {
+        showcase_id: id,
+        body: body.trim() || null
+    })),
     deleteShowcase: (id: string) => sendNow(() => supabase.rpc('delete_showcase', {showcase_id: id})),
     removeShowcaseSlot: (slot: string) => sendNow(() => supabase.rpc('remove_showcase_slot', {slot})),
     setTicketPrices: (showcase: string, price: number, presale?: { price: number; until: string }) =>
-        sendNow(() => supabase.rpc('set_ticket_prices', {showcase_id: showcase, price, presale_price: presale?.price ?? null, presale_until: presale?.until ?? null})),
+        sendNow(() => supabase.rpc('set_ticket_prices', {
+            showcase_id: showcase,
+            price,
+            presale_price: presale?.price ?? null,
+            presale_until: presale?.until ?? null
+        })),
     buyTickets: async (slot: string, student: string, quantity: number): Promise<{ id?: string; problem?: string }> => {
         if (!LIVE.on) return {};
         let id: string | undefined;
@@ -400,11 +442,19 @@ export const setup = {
     inviteDoor: (showcase: string, email: string, name: string) =>
         sendNow(() => supabase.rpc('invite_door', {showcase, email: email.trim(), full_name: name.trim()})),
     endDoor: (membership: string) => sendNow(() => supabase.rpc('end_door', {membership})),
-    sellTickets: async (slot: string, quantity: number, method: string, buyerName: string): Promise<{ id?: string; problem?: string }> => {
+    sellTickets: async (slot: string, quantity: number, method: string, buyerName: string): Promise<{
+        id?: string;
+        problem?: string
+    }> => {
         if (!LIVE.on) return {};
         let id: string | undefined;
         const problem = await sendNow(async () => {
-            const answer = await supabase.rpc('sell_tickets', {slot, quantity, method, buyer_name: buyerName.trim() || null});
+            const answer = await supabase.rpc('sell_tickets', {
+                slot,
+                quantity,
+                method,
+                buyer_name: buyerName.trim() || null
+            });
             id = answer.data ? String(answer.data) : undefined;
             return answer;
         });
@@ -421,15 +471,27 @@ export const setup = {
         if (problem) return {problem};
         return {
             result: String(outcome.result) as 'ok' | 'used' | 'other_block' | 'unknown',
-            ticketId: outcome.ticket_id ? String(outcome.ticket_id) : undefined, orderId: outcome.order_id ? String(outcome.order_id) : undefined,
+            ticketId: outcome.ticket_id ? String(outcome.ticket_id) : undefined,
+            orderId: outcome.order_id ? String(outcome.order_id) : undefined,
             left: outcome.left === undefined ? undefined : Number(outcome.left),
-            usedAt: outcome.used_at ? (({date, time}) => `${date}T${time}`)(localParts(String(outcome.used_at), zoneOf(currentSchool()))) : undefined,
+            usedAt: outcome.used_at ? (({
+                                            date,
+                                            time
+                                        }) => `${date}T${time}`)(localParts(String(outcome.used_at), zoneOf(currentSchool()))) : undefined,
             slotId: outcome.slot_id ? String(outcome.slot_id) : undefined,
-            late: outcome.late === true, fee: outcome.fee === null || outcome.fee === undefined ? undefined : Number(outcome.fee),
+            late: outcome.late === true,
+            fee: outcome.fee === null || outcome.fee === undefined ? undefined : Number(outcome.fee),
         };
     },
-    lateEntry: (slot: string, ticket: string, method: string) => sendNow(() => supabase.rpc('late_entry', {slot, ticket_id: ticket, method})),
-    setLateFee: (showcase: string, fee: number | undefined) => sendNow(() => supabase.rpc('set_late_fee', {showcase_id: showcase, fee: fee ?? null})),
+    lateEntry: (slot: string, ticket: string, method: string) => sendNow(() => supabase.rpc('late_entry', {
+        slot,
+        ticket_id: ticket,
+        method
+    })),
+    setLateFee: (showcase: string, fee: number | undefined) => sendNow(() => supabase.rpc('set_late_fee', {
+        showcase_id: showcase,
+        fee: fee ?? null
+    })),
     redeemOrder: async (slot: string, order: string): Promise<number | { problem: string }> => {
         let n = 0;
         const problem = await sendNow(async () => {
@@ -441,13 +503,24 @@ export const setup = {
     },
     evaluatePerformance: (performer: string, scores: Record<string, number>, feedback: string) =>
         sendNow(() => supabase.rpc('evaluate_performance', {performer, scores, feedback: feedback.trim() || null})),
-    hideFeedback: (evaluation: string, hidden: boolean) => sendNow(() => supabase.rpc('hide_feedback', {evaluation, hidden})),
+    hideFeedback: (evaluation: string, hidden: boolean) => sendNow(() => supabase.rpc('hide_feedback', {
+        evaluation,
+        hidden
+    })),
     saveEvaluationCriteria: (school: string, criteria: { id?: string; name?: string }[]) =>
         sendNow(() => supabase.rpc('save_evaluation_criteria', {requested_school: school, criteria})),
     confirmAdult: (school: string, student: string) => sendNow(() => supabase.rpc('confirm_adult', {school, student})),
-    setOwnAccountAge: (school: string, age: number) => sendNow(() => supabase.rpc('set_own_account_age', {school, age})),
+    setOwnAccountAge: (school: string, age: number) => sendNow(() => supabase.rpc('set_own_account_age', {
+        school,
+        age
+    })),
     resendConsent: (school: string, student: string, name: string, email: string) =>
-        sendNow(() => supabase.rpc('resend_consent', {school, student, guardian_name: name.trim(), guardian_email: email.trim()})),
+        sendNow(() => supabase.rpc('resend_consent', {
+            school,
+            student,
+            guardian_name: name.trim(),
+            guardian_email: email.trim()
+        })),
     giveOwnAccount: async (school: string, student: string, email: string): Promise<string | null> => {
         if (!LIVE.on) return null;
         const {data} = await supabase.from('membership').select('id').eq('school_id', school).eq('person_id', student).eq('role', 'student').maybeSingle();
@@ -458,7 +531,13 @@ export const setup = {
     /** A paper consent, with the signed form's photo uploaded to the path the database gives. */
     recordPaperConsent: async (school: string, student: string, name: string, leavesAlone: boolean, photo: Blob | null): Promise<string | null> => {
         if (!LIVE.on) return null;
-        const {data, error} = await supabase.rpc('record_paper_consent', {school, student, guardian_name: name.trim(), leaves_alone: leavesAlone, with_photo: Boolean(photo)});
+        const {data, error} = await supabase.rpc('record_paper_consent', {
+            school,
+            student,
+            guardian_name: name.trim(),
+            leaves_alone: leavesAlone,
+            with_photo: Boolean(photo)
+        });
         if (error) return error.message;
         if (photo && data) {
             const {error: uploadError} = await supabase.storage.from('lyra').upload(String(data), photo, {contentType: 'image/jpeg'});
@@ -470,8 +549,21 @@ export const setup = {
     rateTeacher: (showcase: string, student: string, teacher: string, scores: Record<string, number>) =>
         sendNow(() => supabase.rpc('rate_teacher', {showcase, student, teacher, scores})),
     moveShowcasePerformer: (performer: string, toSlot: string, piece?: string, evaluators?: string[]) =>
-        sendNow(() => supabase.rpc('move_showcase_performer', {performer, to_slot: toSlot, piece: piece ?? null, evaluator_ids: evaluators ?? null})),
-    removeShowcaseStudent: (showcase: string, student: string) => sendNow(() => supabase.rpc('remove_showcase_student', {showcase_id: showcase, student})),
+        sendNow(() => supabase.rpc('move_showcase_performer', {
+            performer,
+            to_slot: toSlot,
+            piece: piece ?? null,
+            evaluator_ids: evaluators ?? null
+        })),
+    removeShowcaseStudent: (showcase: string, student: string) => sendNow(() => supabase.rpc('remove_showcase_student', {
+        showcase_id: showcase,
+        student
+    })),
+    /** A student's level at a school (their teachers or a director); null clears it. */
+    setStudentLevel: (school: string, student: string, level: string | null) =>
+        sendNow(() => supabase.rpc('set_student_level', {requested_school: school, student, level})),
+    /** Tells every active teacher the función is ready for them to add their students. */
+    notifyShowcaseTeachers: (showcase: string) => sendNow(() => supabase.rpc('notify_showcase_teachers', {showcase_id: showcase})),
     /** A package: its name, sessions a week and classes; a new one also gets its price. */
     savePackage: (fields: {
         label: string;

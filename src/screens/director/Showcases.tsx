@@ -1,13 +1,14 @@
 import {useEffect, useState} from 'react';
 import {ReviewResults} from '../shared/Reviews';
 import {DirectorEvaluations} from '../shared/Evaluations';
+import {criteriaOf} from '../../mock/evaluations';
 import {TicketPrices, TicketsTab} from './ShowcaseTickets';
 import {ShowcaseSummary} from './ShowcaseSummary';
-import {selling} from '../../mock/tickets';
+import {DOOR_PEOPLE, selling} from '../../mock/tickets';
 import {t} from '../../lib/texts';
 import {dayLong, dayShort, listOf, personName, shortName, timeRange} from '../../lib/format';
 import {useEntryState, useRouter} from '../../lib/router';
-import {studentsHere, TEACHERS, teacherName, teacherSchools, TODAY} from '../../mock/data';
+import {STAFF_ME, studentsHere, TEACHERS, teacherName, teacherSchools, TODAY} from '../../mock/data';
 import {
     attendanceEvaluators,
     checkSlots,
@@ -18,14 +19,17 @@ import {
     keepDraft,
     lastDay,
     moveSolo,
+    notifyTeachers,
     removeFromShowcase,
     performerName,
     pinnedPost,
     pinShowcase,
     readDraft,
     removeSlot,
+    saveLineUp,
     saveShowcase,
     saveSlot,
+    teacherStudents,
     showcaseById,
     showcasesHere,
     showcaseStarted,
@@ -54,7 +58,7 @@ import {
     TimeField,
     Segmented,
 } from '../../ui/Fields';
-import {Banner, Chip} from '../../ui/Display';
+import {Banner, Chip, ConfirmFacts, Progress} from '../../ui/Display';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {showcaseWhen} from '../shared/labels';
@@ -252,7 +256,7 @@ export function ShowcaseScreen({id}: { id: string }) {
     const sellsNow = showcase.slots.some(slot => selling(showcase, slot));
     return (
         <Screen title={showcase.name} subtitle={showcaseWhen(showcase)} back="/d/showcases" nav={false} wide
-                footer={summary ? undefined : tickets ? (showcase.ticketPrice !== undefined && (
+                footer={summary ? undefined : tickets ? (showcase.ticketPrice !== undefined && !over && (
                     <>
                         {sellsNow && <button type="button" className="btn btn-lg" onClick={() => router.navigate(`${router.path}?${new URLSearchParams({tab: 'tickets', sheet: 'sell'})}`)}>
                             <Icon name="plus"/>{t('btn.sell')}</button>}
@@ -300,6 +304,18 @@ export function ShowcaseScreen({id}: { id: string }) {
                 </Banner>
             )}
             {!over && !post && <Banner>{t('showcase.pinNeedsSlots')}</Banner>}
+            {!over && <StepsRow showcase={showcase}/>}
+            {!over && showcase.slots.some(slot => !slotStarted(slot)) && (
+                <ul className="list">
+                    <ListRow left={<Icon name="bell"/>} title={t('showcase.notifyTeachers')} sub={t('showcase.notifySub')}
+                             onClick={async () => {
+                                 if (!await confirm({title: t('showcase.notifyTitle'), body: t('showcase.notifyBody'), confirm: t('showcase.notifySend')})) return;
+                                 const refused = await notifyTeachers(showcase);
+                                 if (refused) return setProblem(refused);
+                                 toast(t('showcase.notified', {n: coaches().filter(teacher => teacher.id !== STAFF_ME.d && teacherSchools(teacher).includes(currentSchool())).length}));
+                             }}/>
+                </ul>
+            )}
             {!started && (
                 <ul className="list">
                     <ListRow left={<Icon name="edit"/>} title={t('showcase.editDetails')} sub={showcase.name}
@@ -393,9 +409,11 @@ const coaches = () => TEACHERS.filter(teacher => teacher.status === 'active'
  * A block: its day, times, place, seats and theme, and its line-up (in order; a student can perform
  * more than once). Each solo shows who evaluates it, from attendance, or the teachers picked for a
  * new student; from its popup a solo moves to another block, or its student leaves the block or the
- * whole function. A failed save keeps everything as typed.
+ * whole function. A failed save keeps everything as typed. A teacher (`teacher`) opens a bloque from
+ * the función's programme to set their own students' solos: its day, times and place are the
+ * directors', and the other teachers' students show without opening.
  */
-export function SlotForm({showcaseId, slotId}: { showcaseId: string; slotId?: string }) {
+export function SlotForm({showcaseId, slotId, teacher}: { showcaseId: string; slotId?: string; teacher?: boolean }) {
     const router = useRouter();
     const toast = useToast();
     const confirm = useConfirm();
@@ -416,33 +434,42 @@ export function SlotForm({showcaseId, slotId}: { showcaseId: string; slotId?: st
     const [performers, setPerformers] = useEntryState<Performer[]>('performers', existing?.performers ?? []);
     const [saving, setSaving] = useEntryState('saving', false);
     const [problem, setProblem] = useEntryState('problem', '');
-    if (!showcase || (slotId && !existing)) {
-        return <Screen title={t('showcase.slot')} back={`/d/showcases/${showcaseId}`}
+    const home = teacher ? `/t/showcase/${showcaseId}` : `/d/showcases/${showcaseId}`;
+    if (!showcase || (slotId && !existing) || (teacher && !existing)) {
+        return <Screen title={t('showcase.slot')} back={home}
                        nav={false}><Empty>{t('showcase.gone')}</Empty></Screen>;
     }
     const locked = existing ? slotStarted(existing) : false;
+    // A teacher changes only their own students' solos.
+    const mine = teacher ? teacherStudents(STAFF_ME.t, draft.date || TODAY) : undefined;
+    const canOpen = (performer: Performer) => !mine || mine.has(performer.student);
     // Checked with the presentation's other performances, so two at the same place can't overlap.
     const others: SlotDraft[] = showcase.slots.filter(item => item.id !== draft.id);
     const check = checkSlots([...others, draft], id => id !== draft.id)[others.length];
     const needEvaluators = performers.some(performer => evaluatorsOf(performer, draft.date || TODAY).length === 0);
-    const blocked = check.errors.length > 0 || needEvaluators;
+    // Save turns on once something changed (a new bloque has everything to save).
+    const changed = !existing || JSON.stringify(performers) !== JSON.stringify(existing.performers)
+        || (!teacher && JSON.stringify([draft.date, draft.start, draft.end, draft.place, draft.seats, draft.theme])
+            !== JSON.stringify([existing.date, existing.start, existing.end, existing.place, existing.seats, existing.theme]));
+    const blocked = (!teacher && check.errors.length > 0) || needEvaluators || !changed;
     const editing = sheet.item === 'new' ? null : sheet.item !== null ? performers[Number(sheet.item)] : undefined;
     return (
         <Screen title={existing ? timeRange(existing.start, existing.end) : t('showcase.addSlot')}
                 subtitle={existing ? `${showcase.name} · ${dayLong(existing.date)}` : showcase.name}
-                back={`/d/showcases/${showcaseId}`} nav={false}
-                note={locked || saving ? undefined : footNote([check]) ?? (needEvaluators ? t('showcase.needEvaluators') : undefined)}
+                back={home} nav={false}
+                note={locked || saving ? undefined : (teacher ? undefined : footNote([check])) ?? (needEvaluators ? t('showcase.needEvaluators') : undefined)}
                 footer={locked ? undefined : <>
                     <button type="button" className="btn btn-lg" disabled={blocked || saving} onClick={async () => {
                         setSaving(true);
                         setProblem('');
-                        const refused = await saveSlot(showcaseId, {...draft, place: draft.place.trim(), theme: draft.theme?.trim() || undefined, performers});
+                        const refused = teacher && existing ? await saveLineUp(showcaseId, existing.id, performers)
+                            : await saveSlot(showcaseId, {...draft, place: draft.place.trim(), theme: draft.theme?.trim() || undefined, performers});
                         setSaving(false);
                         if (refused) return setProblem(refused);
                         toast(t('form.saved'));
-                        router.back(`/d/showcases/${showcaseId}`);
+                        router.back(home);
                     }}>{saving ? t('showcase.saving') : existing ? t('form.saveChanges') : t('showcase.addSlot')}</button>
-                    {existing && (
+                    {existing && !teacher && (
                         <button type="button" className="btn btn-danger-outline" disabled={saving}
                                 onClick={async () => {
                                     if (await confirm({
@@ -454,7 +481,7 @@ export function SlotForm({showcaseId, slotId}: { showcaseId: string; slotId?: st
                                         const refused = await removeSlot(showcaseId, existing.id);
                                         if (refused) return setProblem(refused);
                                         toast(t('showcase.slotRemoved'));
-                                        router.back(`/d/showcases/${showcaseId}`);
+                                        router.back(home);
                                     }
                                 }}><Icon name="trash"/>{t('showcase.removeSlot')}</button>
                     )}
@@ -462,9 +489,18 @@ export function SlotForm({showcaseId, slotId}: { showcaseId: string; slotId?: st
             {problem && <Banner tone="error" role="alert"><span
                 className="strong">{t('showcase.saveFailed')}</span><span>{problem}</span></Banner>}
             {locked && <Banner>{t('showcase.slotLocked')}</Banner>}
-            <SlotFields item={draft}
-                        index={existing ? slotsOf(showcase).findIndex(item => item.id === existing.id) : showcase.slots.length}
-                        check={check} locked={locked} onChange={setDraft}/>
+            {teacher && !locked && <p className="small">{t('showcase.teacherLineUp')}</p>}
+            {/* A teacher reads the bloque (its day, times and place are the directors'); a director edits it. */}
+            {teacher && existing ? (
+                <article className="card">
+                    {existing.theme && <span className="strong">{existing.theme}</span>}
+                    <span className="small">{existing.seats ? t('showcase.placeSeats', {place: existing.place, n: existing.seats}) : existing.place}</span>
+                </article>
+            ) : (
+                <SlotFields item={draft}
+                            index={existing ? slotsOf(showcase).findIndex(item => item.id === existing.id) : showcase.slots.length}
+                            check={check} locked={locked} onChange={setDraft}/>
+            )}
             <h2 className="section-title">{t('showcase.performers')}</h2>
             {/* Above the line-up, so adding never needs scrolling past a long list. */}
             {!locked && (
@@ -481,13 +517,13 @@ export function SlotForm({showcaseId, slotId}: { showcaseId: string; slotId?: st
                                  sub={[performer.piece, evaluatedBy(performer, draft.date || TODAY)].filter(Boolean).join(' · ')}
                                  chips={evaluatorsOf(performer, draft.date || TODAY).length === 0 ?
                                      <Chip tone="warning">{t('showcase.pickEvaluatorsChip')}</Chip> : undefined}
-                                 onClick={locked ? undefined : () => sheet.show(String(index))}/>
+                                 onClick={locked || !canOpen(performer) ? undefined : () => sheet.show(String(index))}/>
                     ))}
                 </ul>
             )}
             {editing !== undefined && (
                 <PerformerSheet key={sheet.item ?? ''} open={sheet.open} onClose={sheet.close} performer={editing}
-                                date={draft.date || TODAY} inBlock={performers.filter(item => item !== editing).map(item => item.student)}
+                                date={draft.date || TODAY} inBlock={performers.filter(item => item !== editing).map(item => item.student)} allowed={mine}
                                 saved={Boolean(editing && existing?.performers.some(item => item.id === editing.id))}
                                 block={{...draft, performers}} otherBlocks={slotsOf(showcase).filter(item => item.id !== draft.id && !slotStarted(item))}
                                 onSave={performer => {
@@ -528,8 +564,10 @@ const blockLabel = (item: SlotDraft) => [dayShort(item.date), timeRange(item.sta
  * changed; a saved solo's student can also leave the block (with the block's save) or the whole
  * función (at once).
  */
-function PerformerSheet({open, onClose, performer, date, inBlock, saved, block, otherBlocks, onSave, onRemove, onMove, onLeaveShowcase}: {
+function PerformerSheet({open, onClose, performer, date, inBlock, allowed, saved, block, otherBlocks, onSave, onRemove, onMove, onLeaveShowcase}: {
     open: boolean;
+    /** A teacher's own students: the only ones they can add. */
+    allowed?: Set<string>;
     onClose: () => void;
     performer: Performer | null;
     date: string;
@@ -550,7 +588,7 @@ function PerformerSheet({open, onClose, performer, date, inBlock, saved, block, 
     const [piece, setPiece] = useState(performer?.piece ?? '');
     const [picked, setPicked] = useState<string[]>(performer?.evaluators ?? []);
     const [blockId, setBlockId] = useState(block.id);
-    const students = studentsHere().filter(item => item.status === 'active').sort((a, b) => a.name.localeCompare(b.name));
+    const students = studentsHere().filter(item => item.status === 'active' && (!allowed || allowed.has(item.id))).sort((a, b) => a.name.localeCompare(b.name));
     const found = query.trim() ? students.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase())) : students;
     const target = otherBlocks.find(item => item.id === blockId);
     const fromAttendance = student ? attendanceEvaluators(student, target?.date ?? date) : [];
@@ -568,7 +606,12 @@ function PerformerSheet({open, onClose, performer, date, inBlock, saved, block, 
                    <button type="button" className="btn btn-lg" disabled={!ready || !changed} onClick={async () => {
                        if (target && onMove) {
                            // Another block: the solo moves there at once, with its act and evaluators as edited.
-                           if (await confirm({title: t('showcase.moveConfirm', {name}), body: t('showcase.moveConfirmBody', {block: blockLabel(target)}), confirm: t('showcase.move')})) {
+                           if (await confirm({
+                               title: t('showcase.moveConfirm', {name}),
+                               body: <ConfirmFacts rows={[[t('showcase.moveFrom'), blockLabel(block)], [t('showcase.moveTo'), blockLabel(target)]]}
+                                                   notes={[t('showcase.moveConfirmBody')]}/>,
+                               confirm: t('showcase.move')
+                           })) {
                                onMove(edited(), target.id);
                            }
                            return;
@@ -577,13 +620,13 @@ function PerformerSheet({open, onClose, performer, date, inBlock, saved, block, 
                    }}>{performer ? t('form.saveChanges') : t('showcase.addPerformer')}</button>
                    {onRemove && (
                        <button type="button" className="btn btn-secondary" onClick={async () => {
-                           if (await confirm({title: t('showcase.removeFromBlockTitle', {name}), body: t('showcase.removeFromBlockBody'), confirm: t('showcase.removePerformer')})) onRemove();
+                           if (await confirm({title: t('showcase.removeFromBlockTitle', {name}), body: t('showcase.removeFromBlockBody'), confirm: t('showcase.remove')})) onRemove();
                        }}>{t('showcase.removePerformer')}</button>
                    )}
                    {/* Out of the whole función: every solo of theirs, at once. It deletes, so it's drawn as a delete. */}
                    {saved && onLeaveShowcase && (
                        <button type="button" className="btn btn-danger-outline" onClick={async () => {
-                           if (await confirm({title: t('showcase.leaveTitle', {name}), body: t('showcase.leaveBody'), confirm: t('showcase.leave'), danger: true})) onLeaveShowcase();
+                           if (await confirm({title: t('showcase.leaveTitle', {name}), body: t('showcase.leaveBody'), confirm: t('showcase.remove'), danger: true})) onLeaveShowcase();
                        }}><Icon name="trash"/>{t('showcase.leave')}</button>
                    )}
                </>}>
@@ -621,5 +664,82 @@ function PerformerSheet({open, onClose, performer, date, inBlock, saved, block, 
                 </fieldset>
             )}
         </Sheet>
+    );
+}
+
+/**
+ * A función's steps, in the order each needs the one before: its bloques, the ticket price, the
+ * evaluation criteria, telling the teachers (so they add their students), every bloque's line-up, and
+ * who keeps the door (optional). Each row opens its place and shows whether it's done; the main
+ * button goes to the next one. Reached from the función's screen until they're all done.
+ */
+export function ShowcaseSteps({id}: { id: string }) {
+    const router = useRouter();
+    const toast = useToast();
+    const confirm = useConfirm();
+    const [problem, setProblem] = useState('');
+    const [, redraw] = useState(0);
+    const showcase = showcaseById(id);
+    if (!showcase) return <Screen title={t('steps.title')} back="/d/showcases" nav={false}><Empty>{t('showcase.gone')}</Empty></Screen>;
+    const home = `/d/showcases/${id}`;
+    const ahead = showcase.slots.filter(slot => !slotStarted(slot));
+    const tell = async () => {
+        if (!await confirm({title: t('showcase.notifyTitle'), body: t('showcase.notifyBody'), confirm: t('showcase.notifySend')})) return;
+        const refused = await notifyTeachers(showcase);
+        if (refused) return setProblem(refused);
+        toast(t('showcase.notified', {n: coaches().filter(teacher => teacher.id !== STAFF_ME.d && teacherSchools(teacher).includes(currentSchool())).length}));
+        redraw(n => n + 1);
+    };
+    const steps: { key: string; title: string; sub: string; done: boolean; optional?: boolean; go: () => void }[] = [
+        {key: 'slots', title: t('steps.slots'), sub: t('steps.slotsSub'), done: showcase.slots.length > 0, go: () => router.navigate(`${home}/slots/new`)},
+        {key: 'prices', title: t('steps.prices'), sub: t('steps.pricesSub'), done: showcase.ticketPrice !== undefined, go: () => router.navigate(`${home}?sheet=prices`)},
+        {key: 'criteria', title: t('steps.criteria'), sub: t('steps.criteriaSub'), done: criteriaOf(showcase.school).length > 0, go: () => router.navigate('/d/showcases/criteria')},
+        {key: 'teachers', title: t('steps.teachers'), sub: t('steps.teachersSub'), done: Boolean(showcase.teachersNotified), go: () => void tell()},
+        {key: 'lineups', title: t('steps.lineups'), sub: t('steps.lineupsSub'), done: showcase.slots.length > 0 && showcase.slots.every(slot => slot.performers.length > 0),
+            // The first bloque still without anyone, to fill it; with all filled, the first one ahead.
+            go: () => {
+                const target = slotsOf(showcase).find(slot => !slotStarted(slot) && slot.performers.length === 0) ?? slotsOf(showcase).find(slot => !slotStarted(slot));
+                router.navigate(target ? `${home}/slots/${target.id}` : home);
+            }},
+        {key: 'door', title: t('steps.door'), sub: t('steps.doorSub'), optional: true, done: DOOR_PEOPLE.some(person => person.showcaseId === showcase.id && person.status !== 'inactive'), go: () => router.navigate(`${home}?tab=tickets`)},
+    ];
+    const required = steps.filter(step => !step.optional);
+    const done = required.filter(step => step.done).length;
+    const next = steps.find(step => !step.done && !step.optional) ?? steps.find(step => !step.done);
+    return (
+        <Screen title={t('steps.title')} subtitle={showcase.name} back={home} nav={false}
+                footer={next && ahead.length > 0
+                    ? <button type="button" className="btn btn-lg" onClick={next.go}>{t('setup.next', {step: next.title})}</button>
+                    : <button type="button" className="btn btn-lg" onClick={() => router.back(home)}>{t('steps.toShowcase')}</button>}>
+            {problem && <Banner tone="error" role="alert">{problem}</Banner>}
+            <div className="card">
+                <span className="strong">{t('setup.progress', {done, of: required.length})}</span>
+                <Progress value={done} max={required.length}/>
+                <span className="small muted">{t('steps.body')}</span>
+            </div>
+            <ul className="list">
+                {steps.map((step, index) => (
+                    <ListRow key={step.key} title={step.title} sub={step.sub}
+                             left={<span className={step.done ? 'avatar avatar-ok' : 'avatar'}>{step.done ? <Icon name="check" size={18}/> : index + 1}</span>}
+                             right={step === next ? <Chip tone="outline">{t('setup.now')}</Chip> : step.optional ? <Chip>{t('steps.optional')}</Chip> : undefined}
+                             onClick={step.go}/>
+                ))}
+            </ul>
+        </Screen>
+    );
+}
+
+/** On the función's screen until its steps are done: how far they are, opening them. */
+export function StepsRow({showcase}: { showcase: Showcase }) {
+    const router = useRouter();
+    const checks = [showcase.slots.length > 0, showcase.ticketPrice !== undefined, criteriaOf(showcase.school).length > 0,
+        Boolean(showcase.teachersNotified), showcase.slots.length > 0 && showcase.slots.every(slot => slot.performers.length > 0)];
+    const done = checks.filter(Boolean).length;
+    if (done === checks.length) return null;
+    return (
+        <ul className="list">
+            <ListRow left={<Icon name="check"/>} title={t('steps.title')} sub={t('setup.progress', {done, of: checks.length})}
+                     chips={<Progress value={done} max={checks.length} inline/>} onClick={() => router.navigate(`/d/showcases/${showcase.id}/steps`)}/>
+        </ul>
     );
 }

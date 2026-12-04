@@ -1,20 +1,22 @@
 import {addDays} from '../lib/format';
 import {setup} from '../live/actions';
 import {LIVE} from '../live/state';
-import {NOW, TODAY, type SchoolId} from './data';
+import {NOW, studentById, TODAY, type SchoolId, type StudentLevel} from './data';
 import {evaluatorsOf, lastDay, SHOWCASES, slotsOf, type Performer, type Showcase, type ShowcaseSlot} from './showcases';
 
 /**
- * Evaluating performances (rule 28): each school's criteria (eleven defaults the app names, and its
- * own), scored 1 to 10 by a solo's evaluators from when its bloque starts until a week after. Then
+ * Evaluating performances (rule 28): each school's criteria (ten defaults the app names, and its
+ * own), scored 1 to 10 by a solo's evaluators from when its bloque starts until the función's last
+ * day is over (the directors see the ranking as it comes in, for the prizes on that day). Then
  * everyone at the school sees the ranking (per student: the average of their solos), and each student
  * (or guardian) their own scores and the feedback a director didn't hide. Nobody at the school sees
  * who scored what. The prototype's: Helios's advanced students being evaluated, Helios's November
  * función and Colibrí's October one closed.
  */
 
-export const DEFAULT_CRITERIA = ['technique', 'expression', 'musicality', 'precision', 'presence', 'strength', 'flexibility', 'posture', 'safety', 'memory', 'costume'] as const;
-export type CriterionKey = typeof DEFAULT_CRITERIA[number];
+export const DEFAULT_CRITERIA = ['technique', 'expression', 'musicality', 'precision', 'presence', 'strength', 'flexibility', 'safety', 'memory', 'costume'] as const;
+/** "Posture and alignment" left the defaults; evaluations made before keep it, named as before. */
+export type CriterionKey = typeof DEFAULT_CRITERIA[number] | 'posture';
 
 export interface Criterion {
     id: string;
@@ -43,7 +45,9 @@ export interface RankRow {
     student: string;
     name: string;
     average: number;
+    /** Placed within their level: bloques mix levels, and the best of each get the prizes. */
     place: number;
+    level?: StudentLevel;
 }
 
 /** A student's own result for one solo: each criterion's average and the feedback they may read. */
@@ -90,11 +94,11 @@ export const LIVE_TO_EVALUATE: { showcaseId: string; performerId: string; evalua
 
 const started = (slot: ShowcaseSlot) => slot.date < TODAY || (slot.date === TODAY && slot.start <= NOW);
 
-/** A bloque's solos are open for evaluation from its start until a week after. */
-export const evaluationOpen = (slot: ShowcaseSlot) => started(slot) && TODAY <= addDays(slot.date, 7);
+/** A bloque's solos are open for evaluation from its start until the función's last day is over. */
+export const evaluationOpen = (slot: ShowcaseSlot, showcase: Showcase) => started(slot) && TODAY <= lastDay(showcase);
 
-/** The day a función's evaluations close: a week after its last bloque. */
-export const evaluationsClose = (showcase: Showcase) => addDays(lastDay(showcase), 7);
+/** The last day a función's solos can be evaluated: its last bloque's day; results show the day after. */
+export const evaluationsClose = (showcase: Showcase) => lastDay(showcase);
 export const evaluationsClosed = (showcase: Showcase) => showcase.slots.length > 0 && TODAY > evaluationsClose(showcase);
 
 export const performerById = (id: string): { showcase: Showcase; slot: ShowcaseSlot; performer: Performer } | undefined => {
@@ -112,7 +116,7 @@ export const evaluationOf = (performerId: string, evaluator: string) =>
 
 /** The solos a teacher evaluates in a función, open now, and whether they did. */
 export function toEvaluate(showcase: Showcase, teacher: string): { slot: ShowcaseSlot; performer: Performer; evaluated: boolean }[] {
-    return slotsOf(showcase).filter(evaluationOpen).flatMap(slot => slot.performers
+    return slotsOf(showcase).filter(slot => evaluationOpen(slot, showcase)).flatMap(slot => slot.performers
         .filter(performer => LIVE.on
             ? LIVE_TO_EVALUATE.some(row => row.performerId === performer.id)
             : evaluatorsOf(performer, slot.date).includes(teacher))
@@ -130,9 +134,12 @@ export function evaluationProgress(showcase: Showcase): { done: number; of: numb
 
 const average = (values: number[]) => values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length * 10) / 10 : 0;
 
-/** The ranking once a función's evaluations have closed: each student by the average of their solos. */
-export function ranking(showcase: Showcase, nameOf: (student: string) => string): RankRow[] {
-    if (!evaluationsClosed(showcase)) return [];
+/**
+ * The ranking: each student by the average of their solos, placed within their level. The directors
+ * (`live`) see it as the scores come in; everyone else once the función's evaluations have closed.
+ */
+export function ranking(showcase: Showcase, nameOf: (student: string) => string, live = false): RankRow[] {
+    if (!evaluationsClosed(showcase) && !live) return [];
     if (LIVE.on) return LIVE_RANKING.filter(row => row.showcaseId === showcase.id);
     const byStudent = new Map<string, number[]>();
     for (const slot of showcase.slots) {
@@ -141,11 +148,16 @@ export function ranking(showcase: Showcase, nameOf: (student: string) => string)
             if (scores.length) byStudent.set(performer.student, [...(byStudent.get(performer.student) ?? []), ...scores]);
         }
     }
-    const rows = [...byStudent].map(([student, scores]) => ({showcaseId: showcase.id, student, name: nameOf(student), average: average(scores), place: 0}))
-        .sort((a, b) => b.average - a.average || a.name.localeCompare(b.name));
-    rows.forEach((row, index) => {
-        row.place = index > 0 && rows[index - 1].average === row.average ? rows[index - 1].place : index + 1;
-    });
+    const rows: RankRow[] = [...byStudent].map(([student, scores]) => ({
+        showcaseId: showcase.id, student, name: nameOf(student), average: average(scores), place: 0, level: studentById(student).level,
+    })).sort((a, b) => b.average - a.average || a.name.localeCompare(b.name));
+    // Ties share a place, counted within each level.
+    for (const level of new Set(rows.map(row => row.level))) {
+        const same = rows.filter(row => row.level === level);
+        same.forEach((row, index) => {
+            row.place = index > 0 && same[index - 1].average === row.average ? same[index - 1].place : index + 1;
+        });
+    }
     return rows;
 }
 

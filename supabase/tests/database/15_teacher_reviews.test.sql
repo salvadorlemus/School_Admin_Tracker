@@ -26,10 +26,10 @@ end $$;
 create temp table ids (name text primary key, id uuid);
 grant select on ids to authenticated;
 create function pg_temp.id(key text) returns uuid language sql as $$ select id from ids where name = key $$;
--- Ten scores: the first five as given, the five added later all the same as the first.
+-- Eleven scores: the first five as given, the six added later all the same as the first.
 create function pg_temp.sc(a int, b int, c int, d int, e int) returns jsonb language sql as $$
     select jsonb_build_object('attendance', a, 'punctuality', b, 'explanations', c, 'attention', d, 'listening', e,
-                              'respect', a, 'safety', a, 'corrections', a, 'progress', a, 'atmosphere', a) $$;
+                              'respect', a, 'safety', a, 'corrections', a, 'progress', a, 'atmosphere', a, 'difficulty', a) $$;
 create function pg_temp.today() returns date language sql as $$ select (now() at time zone 'America/Mexico_City')::date $$;
 
 insert into school (id, name) values ('00000000-0000-0000-0000-0000000005c1', 'Reviews A');

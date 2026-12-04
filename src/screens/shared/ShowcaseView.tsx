@@ -5,13 +5,14 @@ import {RateSection, ReviewResults} from './Reviews';
 import {EvaluateSection, MyResultsSection, RankingSection} from './Evaluations';
 import {dayLong, personName, timeRange} from '../../lib/format';
 import {BOARD_READERS, STAFF_ME, type SchoolId} from '../../mock/data';
-import {evaluatorsOf, performancesOf, performerName, showcaseById, showcasesOn, slotDays} from '../../mock/showcases';
+import {evaluatorsOf, performancesOf, performerName, showcaseById, showcasesOn, slotDays, slotsOf, slotStarted} from '../../mock/showcases';
 import {useRouter} from '../../lib/router';
 import {TODAY} from '../../mock/data';
 import {Screen} from '../../ui/Screen';
 import {Empty} from '../../ui/Fields';
 import {Chip} from '../../ui/Display';
 import {showcaseWhen} from './labels';
+import {Icon} from '../../ui/Icon';
 
 /**
  * A function for students, guardians and teachers, opened from its post on the board: its
@@ -19,6 +20,7 @@ import {showcaseWhen} from './labels';
  * the blocks, theirs marked: the database gives them only their own solos), and the reader's part in it: a student's (or guardian's children's) performances, a teacher's students.
  */
 export function ShowcaseView({id, role}: { id: string; role: 's' | 'g' | 't' }) {
+    const router = useRouter();
     const showcase = showcaseById(id);
     const home = role === 't' ? '/t/schedule' : `/${role}/home`;
     if (!showcase) {
@@ -51,8 +53,9 @@ export function ShowcaseView({id, role}: { id: string; role: 's' | 'g' | 't' }) 
             {role === 't' && <EvaluateSection showcase={showcase}/>}
             <RankingSection showcase={showcase} mine={readers}/>
             {role === 't' && <ReviewResults showcase={showcase} role="t"/>}
-            {role !== 't' && <TicketsSection showcase={showcase} role={role}/>}
+            <TicketsSection showcase={showcase} role={role}/>
             <h2 className="section-title">{t('showcase.programme')}</h2>
+            {role === 't' && slotsOf(showcase).some(slot => !slotStarted(slot)) && <p className="small">{t('showcase.teacherProgramme')}</p>}
             {slotDays(showcase).map(day => (
                 <section key={day.date} className="stack">
                     <h3 className="label">{dayLong(day.date)}</h3>
@@ -63,17 +66,15 @@ export function ShowcaseView({id, role}: { id: string; role: 's' | 'g' | 't' }) 
                             // A teacher's own: performers who came to their sessions, the ones they'll evaluate.
                             const own = role === 't' ? lineUp.filter(performer => evaluatorsOf(performer, item.date).includes(STAFF_ME.t)).length : 0;
                             const theirs = mine.some(performance => performance.slot.id === item.id);
-                            return (
-                                <li key={item.id} className={theirs ? 'list-row list-row-mine' : 'list-row'}>
+                            // A teacher opens a bloque that hasn't started to add their own students.
+                            const opens = role === 't' && !slotStarted(item);
+                            const css = theirs ? 'list-row list-row-mine' : 'list-row';
+                            const content = (
+                                <>
                                     <span className="grow">
                                         <span className="list-row-title num">{timeRange(item.start, item.end)}</span>
                                         {item.theme && <span className="list-row-sub strong">{item.theme}</span>}
                                         <span className="list-row-sub">{item.place}</span>
-                                        {lineUp.length > 0 && (
-                                            <span className="list-row-sub">
-                                                {lineUp.map(performer => personName(performerName(performer))).join(' · ')}
-                                            </span>
-                                        )}
                                         {(theirs || own > 0) && (
                                             <span className="wrap">
                                                 {theirs && <Chip
@@ -82,6 +83,14 @@ export function ShowcaseView({id, role}: { id: string; role: 's' | 'g' | 't' }) 
                                             </span>
                                         )}
                                     </span>
+                                    {opens && <span className="chev"><Icon name="chevron" size={18}/></span>}
+                                </>
+                            );
+                            return (
+                                <li key={item.id}>
+                                    {opens
+                                        ? <button type="button" className={css} onClick={() => router.navigate(`/t/showcase/${id}/slots/${item.id}`)}>{content}</button>
+                                        : <div className={css}>{content}</div>}
                                 </li>
                             );
                         })}

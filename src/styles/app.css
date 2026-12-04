@@ -769,6 +769,13 @@ button.list-row:hover { background: var(--color-surface-2); }
 
 .dl dt { color: var(--color-muted); }
 .dl dd { margin: 0; font-weight: 500; min-width: 0; }
+/* A chip beside a value sits on its line without making it taller, so the value stays level with its label. */
+.dl dd .chip { vertical-align: middle; margin-block: -4px; }
+/* A pay scheme's ranges inside a hint: the hint's size and colour, each range beside its amount. */
+.dl.pay-tiers { grid-template-columns: auto auto; justify-content: start; gap: var(--space-2) var(--space-14); font-size: inherit; }
+.dl.pay-tiers dt { color: inherit; }
+/* Facts listed in a confirmation box: the values in the text colour, apart from the muted body around them. */
+.dialog .dl dd { color: var(--color-text); }
 
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8); }
 .stats-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1811,3 +1818,14 @@ button.list-row[aria-current="true"] { background: var(--color-accent-soft); }
 
 /* One line, ending in "…" when it doesn't fit (a long school name in a heading). */
 .one-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The door's typed code: the field takes the row, and its button sits level with the box (not the label above it), at the box's height. */
+.door-code > .field { flex: 1 1 auto; }
+.door-code > .btn { min-height: 50px; flex: none; }
+
+/* More to scroll: phones show no scrollbar, so the bottom of the scroll area fades while content
+   goes on below it (Screen measures it); the fade sits over the content, never taking room. */
+.scroll-more { position: relative; height: 0; flex: none; }
+.scroll-more::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 56px; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, var(--color-bg)); opacity: 0; transition: opacity .2s; }
+.scroll-more[data-on="true"]::before { opacity: 1; }

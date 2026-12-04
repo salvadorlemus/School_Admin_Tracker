@@ -32,11 +32,43 @@ const shortTitle = (body: string) => {
 
 const replace = <T, >(list: T[], items: T[]) => list.splice(0, list.length, ...items);
 
-export async function loadLive(): Promise<void> {
+let running: Promise<void> | null = null;
+let again = false;
+
+/**
+ * Reloads what this person may see. Changes made close together share reloads: one asked for while
+ * another runs waits for it and then runs once more (for all of them), never several at once.
+ */
+export function loadLive(): Promise<void> {
+    if (running) {
+        again = true;
+        return running.then(() => running ?? undefined);
+    }
+    running = (async () => {
+        try {
+            do {
+                again = false;
+                await loadOnce();
+            } while (again);
+        } finally {
+            running = null;
+        }
+    })();
+    return running;
+}
+
+/**
+ * One reload in two rounds to the server: every table at once, then what the database works out from
+ * them (the platform fee, ratings, evaluations, rankings), at once too.
+ */
+async function loadOnce(): Promise<void> {
     const me = LIVE.person;
+    const since = new Date(Date.now() - 70 * 86400000).toISOString();
+    const until = new Date(Date.now() + 75 * 86400000).toISOString();
     const [schools, memberships, persons, rooms, classes, schedules, offers, offerClasses, prices, enrollments, packages, cards, contacts, links,
         fees, terms, acceptances, proofs, announcements, vacations, notifications, rules, tiers, rates, payments, staffContacts, staffCards, family, familyKids, paymentMethods,
-        showcases, showcaseSlots, performers, evaluators, ticketOrders, ticketRows] = await Promise.all([
+        showcases, showcaseSlots, performers, evaluators, ticketOrders, ticketRows, sessions, attendance, bookings,
+        criteriaRows, evaluationRows, scoreRows] = await Promise.all([
         rows('school'), rows('membership'), rows('person', 'id, full_name, phone'), rows('room'), rows('class'), rows('schedule'),
         rows('package_offer'), rows('package_offer_class'), rows('price'), rows('enrollment'), rows('student_package'), rows('student_card'),
         rows('emergency_contact'), rows('guardian_link'), rows('registration_fee'), rows('terms'), rows('terms_acceptance'),
@@ -45,18 +77,15 @@ export async function loadLive(): Promise<void> {
         rows('family_person'), rows('family_person_child'), rows('school_payment_method', '*', q => q.order('sort_order', {ascending: true})),
         rows('showcase'), rows('showcase_slot'), rows('showcase_performer', '*', q => q.order('position', {ascending: true})), rows('showcase_evaluator'),
         rows('ticket_order'), rows('ticket'),
-    ]);
-    const since = new Date(Date.now() - 70 * 86400000).toISOString();
-    const until = new Date(Date.now() + 75 * 86400000).toISOString();
-    // The platform fee's standing, only for the schools this person directs (the function refuses anyone else).
-    const directed = memberships.filter(m => m.person_id === me && m.role === 'director' && m.status === 'active').map(m => str(m.school_id));
-    const [sessions, attendance, bookings, billing] = await Promise.all([
         rows('session', '*', q => q.gte('starts_at', since).lte('starts_at', until)),
         rows('attendance', '*', q => q.gte('created_at', since)),
         rows('booking'),
-        Promise.all(directed.map(school => supabase.rpc('director_billing_status', {requested_school: school})
-            .then(({data}) => [school, ((data ?? []) as Row[])[0]] as const))),
+        rows('evaluation_criterion', '*', q => q.order('position', {ascending: true})), rows('performance_evaluation'), rows('performance_score'),
     ]);
+    // The platform fee's standing, only for the schools this person directs (the function refuses anyone else): asked now, read at the end.
+    const directed = memberships.filter(m => m.person_id === me && m.role === 'director' && m.status === 'active').map(m => str(m.school_id));
+    const billingAsked = Promise.all(directed.map(school => supabase.rpc('director_billing_status', {requested_school: school})
+        .then(({data}) => [school, ((data ?? []) as Row[])[0]] as const)));
 
     const zoneOf = new Map(schools.map(s => [str(s.id), str(s.time_zone) || DEFAULT_ZONE]));
     const nameOf = new Map(persons.map(p => [str(p.id), str(p.full_name)]));
@@ -75,13 +104,6 @@ export async function loadLive(): Promise<void> {
     setClock(now.date, now.time);
     const today = now.date;
     if (!schools.some(s => s.id === currentSchool())) setCurrentSchool(firstSchool);
-    for (const key of Object.keys(DIRECTOR_BILLING)) delete DIRECTOR_BILLING[key];
-    for (const [school, status] of billing) {
-        const state = str(status?.billing);
-        DIRECTOR_BILLING[school] = state === 'late' || state === 'soon'
-            ? {billing: state, due: {month: str(status?.due_month), on: str(status?.due_on)}}
-            : {billing: 'ok'};
-    }
 
     // ---- Schools, rooms, teachers ----
     for (const key of Object.keys(SCHOOLS)) delete SCHOOLS[key];
@@ -297,6 +319,7 @@ export async function loadLive(): Promise<void> {
             paymentDay: (num(m.payment_day) === 15 ? 15 : 30) as 15 | 30,
             since: str(pack?.starts_on ?? monthly?.starts_on ?? str(m.created_at).slice(0, 10)),
             status: str(m.status) as Student['status'],
+            level: m.level ? str(m.level) as Student['level'] : undefined,
             termsPending: latest && acceptances.length ? !acceptances.some(a => a.terms_id === latest.id && a.student_id === id) || undefined : undefined,
             feeOwed: fees.some(f => f.student_id === id && f.school_id === school && !f.done_at) || undefined,
             health: str(card?.health_notes) || undefined,
@@ -454,6 +477,7 @@ export async function loadLive(): Promise<void> {
             presalePrice: item.presale_price == null ? undefined : num(item.presale_price),
             presaleUntil: item.presale_until ? str(item.presale_until) : undefined,
             lateFee: item.late_fee == null ? undefined : num(item.late_fee),
+            teachersNotified: item.teachers_notified_at ? str(item.teachers_notified_at).slice(0, 10) : undefined,
             slots: showcaseSlots.filter(row => row.showcase_id === item.id).map(row => {
                 const start = local(str(row.starts_at), zoneOf.get(school) ?? zone);
                 const end = local(str(row.ends_at), zoneOf.get(school) ?? zone);
@@ -484,6 +508,7 @@ export async function loadLive(): Promise<void> {
             teacher_paid: 'personal.teacherPaid',
             teacher_payday: 'personal.teacherPayday',
             showcase_performer: 'personal.showcasePerformer',
+            showcase_lineups: 'personal.showcaseLineups',
             tickets_ready: 'personal.ticketsReady',
             reviews_ready: 'personal.reviewsReady',
             performance_results: 'personal.performanceResults',
@@ -495,6 +520,7 @@ export async function loadLive(): Promise<void> {
         const slotAt = vars.starts_at ? local(str(vars.starts_at), zoneOf.get(str(n.school_id)) ?? zone) : null;
         personal.push({
             id: str(n.id), school: str(n.school_id), date: str(n.created_at).slice(0, 10), unread: !n.read_at, text,
+            showcaseId: vars.showcase_id ? str(vars.showcase_id) : undefined,
             vars: {
                 name: studentName,
                 what: str(vars.covers ?? ''),
@@ -504,7 +530,7 @@ export async function loadLive(): Promise<void> {
                 line: '',
                 n: '1',
                 month: str(vars.month ?? ''),
-                showcase: str(vars.showcase ?? ''),
+                showcase: str(vars.showcase ?? '') || str(showcases.find(item => item.id === vars.showcase_id)?.name ?? ''),
             },
         });
     }
@@ -583,24 +609,9 @@ export async function loadLive(): Promise<void> {
     // the results once it closes (the database answers only those it lets this person see) ----
     const raters = [...new Set([...BOARD_READERS.s, ...BOARD_READERS.g])];
     const staffAt = new Set(mine.filter(m => (m.role === 'teacher' || m.role === 'director') && m.status === 'active').map(m => str(m.school_id)));
-    const [canRate, results] = await Promise.all([
-        Promise.all(SHOWCASES.filter(ratingOpen).flatMap(sc => raters.map(student => supabase.rpc('reviewable', {showcase: sc.id, student})
-            .then(({data}) => ((data ?? []) as Row[]).map((row): Reviewable => ({showcaseId: sc.id, student, teacher: str(row.teacher_id), reviewed: row.reviewed === true})))))),
-        Promise.all(SHOWCASES.filter(sc => resultsShow(sc) && staffAt.has(sc.school)).map(sc => supabase.rpc('teacher_review_results', {showcase: sc.id})
-            .then(({data}) => ((data ?? []) as Row[]).map((row): ReviewResult => ({
-                showcaseId: sc.id, teacher: str(row.teacher_id), answers: num(row.answers),
-                scores: {attendance: num(row.attendance), punctuality: num(row.punctuality), explanations: num(row.explanations), attention: num(row.attention), listening: num(row.listening),
-                    respect: num(row.respect), safety: num(row.safety), corrections: num(row.corrections), progress: num(row.progress), atmosphere: num(row.atmosphere)},
-            }))))),
-    ]);
-    replace<Reviewable>(REVIEWABLE, canRate.flat());
-
     // ---- Evaluating performances: the criteria, the evaluations this person may read (their own, or
     // every one for a director), what a teacher has to evaluate, and once closed the ranking and each
     // student's own results ----
-    const [criteriaRows, evaluationRows, scoreRows] = await Promise.all([
-        rows('evaluation_criterion', '*', q => q.order('position', {ascending: true})), rows('performance_evaluation'), rows('performance_score'),
-    ]);
     replace<Criterion>(CRITERIA, criteriaRows.map(row => ({
         id: str(row.id), school: str(row.school_id), key: row.key ? str(row.key) as CriterionKey : undefined,
         name: row.name ? str(row.name) : undefined, archived: Boolean(row.archived_at),
@@ -611,11 +622,25 @@ export async function loadLive(): Promise<void> {
         feedback: row.feedback ? str(row.feedback) : undefined, hidden: Boolean(row.hidden_at),
     })));
     const closed = SHOWCASES.filter(evaluationsClosed);
-    const [toDo, ranks, results_] = await Promise.all([
-        Promise.all(SHOWCASES.filter(sc => staffAt.has(sc.school) && sc.slots.some(evaluationOpen)).map(sc => supabase.rpc('to_evaluate', {showcase: sc.id})
+    // The directors see the ranking as the scores come in (the prizes are given on the last day).
+    const directs = new Set(mine.filter(m => m.role === 'director' && m.status === 'active').map(m => str(m.school_id)));
+    const ranked = SHOWCASES.filter(sc => evaluationsClosed(sc) || (directs.has(sc.school) && sc.slots.some(slot => evaluationOpen(slot, sc))));
+    const [canRate, results, billing, toDo, ranks, results_] = await Promise.all([
+        Promise.all(SHOWCASES.filter(ratingOpen).flatMap(sc => raters.map(student => supabase.rpc('reviewable', {showcase: sc.id, student})
+            .then(({data}) => ((data ?? []) as Row[]).map((row): Reviewable => ({showcaseId: sc.id, student, teacher: str(row.teacher_id), reviewed: row.reviewed === true})))))),
+        Promise.all(SHOWCASES.filter(sc => resultsShow(sc) && staffAt.has(sc.school)).map(sc => supabase.rpc('teacher_review_results', {showcase: sc.id})
+            .then(({data}) => ((data ?? []) as Row[]).map((row): ReviewResult => ({
+                showcaseId: sc.id, teacher: str(row.teacher_id), answers: num(row.answers),
+                scores: {attendance: num(row.attendance), punctuality: num(row.punctuality), explanations: num(row.explanations), attention: num(row.attention), listening: num(row.listening),
+                    respect: num(row.respect), safety: num(row.safety), corrections: num(row.corrections), progress: num(row.progress), atmosphere: num(row.atmosphere),
+                    difficulty: row.difficulty == null ? undefined : num(row.difficulty)},
+            }))))),
+        billingAsked,
+        Promise.all(SHOWCASES.filter(sc => staffAt.has(sc.school) && sc.slots.some(slot => evaluationOpen(slot, sc))).map(sc => supabase.rpc('to_evaluate', {showcase: sc.id})
             .then(({data}) => ((data ?? []) as Row[]).map(row => ({showcaseId: sc.id, performerId: str(row.performer_id), evaluated: row.evaluated === true}))))),
-        Promise.all(closed.map(sc => supabase.rpc('performance_ranking', {showcase: sc.id})
-            .then(({data}) => ((data ?? []) as Row[]).map((row): RankRow => ({showcaseId: sc.id, student: str(row.student_id), name: str(row.full_name), average: num(row.average), place: num(row.place)}))))),
+        Promise.all(ranked.map(sc => supabase.rpc('performance_ranking', {showcase: sc.id})
+            .then(({data}) => ((data ?? []) as Row[]).map((row): RankRow => ({showcaseId: sc.id, student: str(row.student_id), name: str(row.full_name), average: num(row.average), place: num(row.place),
+                level: row.level ? str(row.level) as RankRow['level'] : undefined}))))),
         Promise.all(closed.flatMap(sc => raters.map(student => supabase.rpc('my_performance_results', {showcase: sc.id, student})
             .then(({data}) => {
                 const byPerformer = new Map<string, SoloResult>();
@@ -628,6 +653,15 @@ export async function loadLive(): Promise<void> {
                 return [...byPerformer.values()];
             })))),
     ]);
+    replace<Reviewable>(REVIEWABLE, canRate.flat());
+    for (const key of Object.keys(DIRECTOR_BILLING)) delete DIRECTOR_BILLING[key];
+    for (const [school, status] of billing) {
+        const state = str(status?.billing);
+        DIRECTOR_BILLING[school] = state === 'late' || state === 'soon'
+            ? {billing: state, due: {month: str(status?.due_month), on: str(status?.due_on)}}
+            : {billing: 'ok'};
+    }
+
     replace(LIVE_TO_EVALUATE, toDo.flat());
     replace<RankRow>(LIVE_RANKING, ranks.flat());
     replace<SoloResult>(LIVE_RESULTS, results_.flat());

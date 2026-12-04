@@ -1,7 +1,11 @@
 import {t} from '../../lib/texts';
 import {dayLong, dayMonth, money, personName, timeRange} from '../../lib/format';
 import {useEntryState, useRouter} from '../../lib/router';
-import {BOARD_READERS, studentById} from '../../mock/data';
+import {useRef, useState} from 'react';
+import {BOARD_READERS, methodsFor, STAFF_ME, studentById} from '../../mock/data';
+import {LIVE} from '../../live/state';
+import {uploadProof} from '../student/LiveStudent';
+import {methodText} from './labels';
 import {showcaseById, slotsOf, type Showcase, type ShowcaseSlot} from '../../mock/showcases';
 import {
     buyTickets,
@@ -17,13 +21,20 @@ import {
 } from '../../mock/tickets';
 import {Screen} from '../../ui/Screen';
 import {Empty, ListRow, SelectField} from '../../ui/Fields';
-import {Banner, Chip} from '../../ui/Display';
+import {Banner, Chip, ConfirmFacts} from '../../ui/Display';
 import {Icon} from '../../ui/Icon';
 import {Qr} from '../../ui/Qr';
-import {useConfirm} from '../../ui/Layers';
+import {useConfirm, useToast} from '../../ui/Layers';
+
+/** Who buys in the app: a student's (or guardian's children's) names, or a teacher their own. */
+type Buyer = 's' | 'g' | 't';
+const buyersOf = (role: Buyer) => role === 't' ? [STAFF_ME.t] : BOARD_READERS[role] ?? [];
+/** Where a purchase's screenshot is sent from: a student's Upload, or the teacher's own screen. */
+const payPath = (role: Buyer, order: { id: string; showcaseId: string }) => role === 't'
+    ? `/t/showcase/${order.showcaseId}/pay/${order.id}` : `/${role}/upload?plan=${encodeURIComponent(`t:${order.id}`)}`;
 
 /**
- * Tickets, for students and guardians (rule 26): the función's price (and its presale), buying in the
+ * Tickets, for students, guardians and teachers (rule 26): the función's price (and its presale), buying in the
  * app (paid afterwards with a screenshot, like any other payment), and their tickets: one per person,
  * each with its QR and code, so each one can be sent to whoever uses it.
  */
@@ -54,9 +65,9 @@ export function fullness(slot: ShowcaseSlot): string | undefined {
 }
 
 /** On a función's page: what tickets cost, the button to buy, and the reader's purchases with their tickets. */
-export function TicketsSection({showcase, role}: { showcase: Showcase; role: 's' | 'g' }) {
+export function TicketsSection({showcase, role}: { showcase: Showcase; role: Buyer }) {
     const router = useRouter();
-    const orders = ordersOf(BOARD_READERS[role] ?? [], showcase.id);
+    const orders = ordersOf(buyersOf(role), showcase.id);
     const line = priceLine(showcase);
     if (!line && orders.length === 0) return null;
     const canBuy = slotsOf(showcase).some(slot => selling(showcase, slot));
@@ -76,7 +87,7 @@ export function TicketsSection({showcase, role}: { showcase: Showcase; role: 's'
 }
 
 /** One purchase: still to pay (send the screenshot), waiting for the director, or its tickets. */
-function OrderCard({order, role}: { order: TicketOrder; role: 's' | 'g' }) {
+function OrderCard({order, role}: { order: TicketOrder; role: Buyer }) {
     const router = useRouter();
     const slot = orderSlot(order);
     const proof = orderProof(order);
@@ -118,11 +129,12 @@ function OrderCard({order, role}: { order: TicketOrder; role: 's' | 'g' }) {
             })}</span>
             {waiting && <Banner small><Icon name="clock" size={16}/>{t('tickets.waitingDirector')}</Banner>}
             {proof?.state === 'rejected' &&
-                <Banner tone="error" small>{t('tickets.proofRejected', {reason: (proof.reason ?? '').replace(/\.$/, '')})}</Banner>}
+                <Banner tone="error"
+                        small>{t('tickets.proofRejected', {reason: (proof.reason ?? '').replace(/\.$/, '')})}</Banner>}
             {!proof && <span className="small muted">{t('tickets.toPay')}</span>}
             {!waiting && (
                 <button type="button" className="btn"
-                        onClick={() => router.navigate(`/${role}/upload?plan=${encodeURIComponent(`t:${order.id}`)}`)}>
+                        onClick={() => router.navigate(payPath(role, order))}>
                     <Icon name="upload"/>{t(proof ? 'tickets.sendAgain' : 'tickets.sendProof')}
                 </button>
             )}
@@ -135,11 +147,11 @@ function OrderCard({order, role}: { order: TicketOrder; role: 's' | 'g' }) {
  * bought, a confirmation says exactly what will be paid, and that there are no refunds; then the
  * purchase waits for its payment screenshot (Upload opens in this screen's place).
  */
-export function BuyTickets({id, role}: { id: string; role: 's' | 'g' }) {
+export function BuyTickets({id, role}: { id: string; role: Buyer }) {
     const router = useRouter();
     const confirm = useConfirm();
     const showcase = showcaseById(id);
-    const readers = BOARD_READERS[role] ?? [];
+    const readers = buyersOf(role);
     const slots = showcase ? slotsOf(showcase).filter(slot => selling(showcase, slot)) : [];
     const [slotId, setSlotId] = useEntryState('slot', slots[0]?.id ?? '');
     const [quantity, setQuantity] = useEntryState('quantity', 1);
@@ -155,17 +167,20 @@ export function BuyTickets({id, role}: { id: string; role: 's' | 'g' }) {
     const total = price * quantity;
     return (
         <Screen title={t('tickets.buy')} subtitle={showcase.name} back={`/${role}/showcase/${id}`} nav={false}
-                note={t('tickets.buyNote')}
                 footer={<button type="button" className="btn btn-lg" disabled={busy || !student} onClick={async () => {
                     if (!await confirm({
-                        title: t('tickets.confirmTitle', {n: quantity, total: money(total)}),
-                        body: t('tickets.confirmBody', {
-                            name: showcase.name,
-                            block: slotLabel(slot),
-                            n: quantity,
-                            price: money(price),
-                            total: money(total)
-                        }),
+                        title: t('tickets.confirmTitle'),
+                        body: <ConfirmFacts rows={[
+                            [t('showcase.chip'), showcase.name],
+                            [t('tickets.whichBlock'), slotLabel(slot)],
+                            ...(role === 'g' && student ? [[t('tickets.underWho'), personName(studentById(student).name)] as [string, string]] : []),
+                            [t('tickets.sumTickets'), <span className="num">{t('tickets.total', {
+                                n: quantity,
+                                price: money(price),
+                                total: money(total)
+                            })}</span>],
+                        ]} notes={[t('tickets.confirmBody'),
+                            <span className="strong">{t('tickets.confirmNoRefund')}</span>]}/>,
                         confirm: t('tickets.confirmYes'),
                     })) return;
                     setBusy(true);
@@ -174,7 +189,7 @@ export function BuyTickets({id, role}: { id: string; role: 's' | 'g' }) {
                     setBusy(false);
                     if (answer.problem || !answer.id) return setProblem(answer.problem ?? '');
                     // Paying is next: the screenshot for this purchase, in this screen's place.
-                    router.replace(`/${role}/upload?plan=${encodeURIComponent(`t:${answer.id}`)}`);
+                    router.replace(payPath(role, {id: answer.id, showcaseId: showcase.id}));
                 }}>{t('tickets.buyFor', {total: money(total)})}</button>}>
             {problem && <Banner tone="error" role="alert"><span
                 className="strong">{t('showcase.saveFailed')}</span><span>{problem}</span></Banner>}
@@ -211,6 +226,67 @@ export function BuyTickets({id, role}: { id: string; role: 's' | 'g' }) {
                 })}</span>
                 <span className="small muted">{t('tickets.noRefunds')}</span>
             </div>
+        </Screen>
+    );
+}
+
+/**
+ * A teacher's screenshot for their own purchase (students send theirs from Upload): what's paid, how,
+ * and the picture; then it waits for a director, like a student's.
+ */
+export function TicketPay({id, orderId}: { id: string; orderId: string }) {
+    const router = useRouter();
+    const toast = useToast();
+    const order = ordersOf([STAFF_ME.t], id).find(item => item.id === orderId);
+    const [method, setMethod] = useState('');
+    const [photo, setPhoto] = useState<File | null>(null);
+    const [preview, setPreview] = useState<string | null>(null);
+    const [sending, setSending] = useState(false);
+    const [problem, setProblem] = useState('');
+    const input = useRef<HTMLInputElement>(null);
+    const back = `/t/showcase/${id}`;
+    const proof = order ? orderProof(order) : undefined;
+    if (!order || order.state !== 'pending' || proof?.state === 'uploaded') {
+        return <Screen title={t('upload.title')} back={back} nav={false}><Empty>{t('tickets.nothingToPay')}</Empty></Screen>;
+    }
+    const slot = orderSlot(order);
+    const ready = Boolean(preview && method);
+    return (
+        <Screen title={t('upload.title')} subtitle={showcaseById(id)?.name} back={back} nav={false}
+                note={ready ? t('tickets.payHint') : t('upload.need')}
+                footer={<button type="button" className="btn btn-lg" disabled={!ready || sending} onClick={async () => {
+                    if (LIVE.on && photo) {
+                        setSending(true);
+                        const refused = await uploadProof({
+                            key: `t:${order.id}`, kind: 'tickets', title: '', school: order.school, amount: orderTotal(order), due: '',
+                            proofs: () => false, ref: {student: STAFF_ME.t, ticketOrderId: order.id},
+                        }, method, photo);
+                        setSending(false);
+                        if (refused) return setProblem(refused);
+                    }
+                    toast(t('upload.sent'));
+                    router.back(back);
+                }}>{t(sending ? 'upload.sending' : 'upload.send')}</button>}>
+            {problem && <Banner tone="error" role="alert">{problem}</Banner>}
+            <section className="card card-accent pay-what" aria-label={t('upload.what')}>
+                <span className="small muted">{t('upload.paying')}</span>
+                <span className="big">{t('tickets.orderN', {n: order.quantity})}</span>
+                {slot && <span className="small">{slotLabel(slot)}</span>}
+                <span className="huge num">{money(orderTotal(order))}</span>
+            </section>
+            {proof?.state === 'rejected' && <Banner tone="error" small>{t('tickets.proofRejected', {reason: (proof.reason ?? '').replace(/\.$/, '')})}</Banner>}
+            <SelectField id="tp-method" label={t('tickets.method')} placeholder={t('common.pick')} value={method}
+                         options={methodsFor(order.school, 'tickets').map(key => ({value: key, label: methodText(order.school, key)}))} onChange={setMethod}/>
+            <input ref={input} type="file" accept="image/*" hidden onChange={event => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                setPhoto(file);
+                setPreview(URL.createObjectURL(file));
+            }}/>
+            {preview && <img className="receipt-thumb" src={preview} alt={t('upload.what')}/>}
+            <button type="button" className="btn btn-secondary" onClick={() => input.current?.click()}>
+                <Icon name="camera" size={18}/>{t(preview ? 'tpayRec.changeReceipt' : 'upload.pick')}
+            </button>
         </Screen>
     );
 }

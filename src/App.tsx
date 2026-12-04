@@ -18,14 +18,14 @@ import {InsightScreen} from './screens/director/Insights';
 import {PaySettings, TeacherPaymentForm, TeacherPayouts, TeacherPayScreen} from './screens/director/TeacherPay';
 import {matchPath, useRouter} from './lib/router';
 import {Device} from './ui/Layers';
-import {NewShowcase, Showcases, ShowcaseScreen, SlotForm} from './screens/director/Showcases';
+import {NewShowcase, Showcases, ShowcaseScreen, ShowcaseSteps, SlotForm} from './screens/director/Showcases';
 import {ShowcaseView} from './screens/shared/ShowcaseView';
 import {Vacations} from './screens/director/Vacations';
 import {RateTeacher} from './screens/shared/Reviews';
 import {CriteriaScreen, EvaluatePerformance} from './screens/shared/Evaluations';
 import {GuardianConsent} from './screens/entry/Consent';
 import {CodeSheets, DoorHome, DoorScreen} from './screens/director/ShowcaseTickets';
-import {BuyTickets} from './screens/shared/Tickets';
+import {BuyTickets, TicketPay} from './screens/shared/Tickets';
 import {
     DeleteLink, InviteCard, InviteChild, InviteDone, InviteFamily, InviteLanding, InviteTeacherCard,
     SchoolDisabled, SignIn, JoinWithLink, TermsReader,
@@ -133,6 +133,9 @@ const ROUTES: Route[] = [
     ['/t/payments', TeacherPayments],
     ['/t/showcase/:id', ({id}) => <ShowcaseView id={id} role="t"/>],
     ['/t/showcase/:id/evaluate/:performer', ({id, performer}) => <EvaluatePerformance id={id} performerId={performer}/>],
+    ['/t/showcase/:id/slots/:slot', ({id, slot}) => <SlotForm showcaseId={id} slotId={slot} teacher/>],
+    ['/t/showcase/:id/buy', ({id}) => <BuyTickets id={id} role="t"/>],
+    ['/t/showcase/:id/pay/:order', ({id, order}) => <TicketPay id={id} orderId={order}/>],
     // A director who teaches: the teacher's students and attendance, from Más.
     ['/d/my-students', Students],
     ['/d/my-payments', TeacherPayments],
@@ -175,6 +178,7 @@ const ROUTES: Route[] = [
     ['/d/showcases/criteria', CriteriaScreen],
     ['/d/showcases/:id', ({id}) => <ShowcaseScreen id={id}/>],
     ['/d/showcases/:id/slots/new', ({id}) => <SlotForm showcaseId={id}/>],
+    ['/d/showcases/:id/steps', ({id}) => <ShowcaseSteps id={id}/>],
     ['/d/showcases/:id/door', ({id}) => <DoorScreen id={id}/>],
     ['/x/door', DoorHome],
     ['/d/showcases/:id/codes', ({id}) => <CodeSheets id={id}/>],

@@ -19,7 +19,7 @@ import {
 } from '../../mock/reviews';
 import {DoneMessage, ShowcaseCard} from './pieces';
 import {Screen} from '../../ui/Screen';
-import {Empty, ListRow, Segmented} from '../../ui/Fields';
+import {Empty, ListRow, MenuText, Segmented} from '../../ui/Fields';
 import {Banner, Chip} from '../../ui/Display';
 import {Icon} from '../../ui/Icon';
 import {useConfirm} from '../../ui/Layers';
@@ -169,10 +169,10 @@ function ResultCard({result, title}: { result: ReviewResult; title?: string }) {
                 avg: overall(result.scores).toFixed(1)
             })}</span>
             <ul className="list">
-                {REVIEW_CRITERIA.map(key => (
+                {REVIEW_CRITERIA.filter(key => result.scores[key] !== undefined).map(key => (
                     <li key={key} className="list-row">
                         <span className="grow">{t(`reviews.c.${key}`)}</span>
-                        <span className="strong num">{result.scores[key].toFixed(1)}</span>
+                        <span className="strong num">{result.scores[key]?.toFixed(1)}</span>
                     </li>
                 ))}
             </ul>
@@ -185,6 +185,7 @@ function ResultCard({result, title}: { result: ReviewResult; title?: string }) {
  * or every teacher's for the directors. While rating is open, when they'll show.
  */
 export function ReviewResults({showcase, role}: { showcase: Showcase; role: 't' | 'd' }) {
+    const router = useRouter();
     const dates = reviewDates(showcase);
     if (!dates) return null;
     if (ratingOpen(showcase)) {
@@ -200,16 +201,19 @@ export function ReviewResults({showcase, role}: { showcase: Showcase; role: 't' 
     if (role === 'd') SEEN.add(`reviews:${showcase.id}`);
     const results = resultsOf(showcase.id).filter(row => role === 'd' || row.teacher === STAFF_ME.t)
         .sort((a, b) => teacherShort(a.teacher).localeCompare(teacherShort(b.teacher)));
+    // The directors read one teacher at a time, picked from the heading (kept in the URL, so back finds it).
+    const picked = results.find(result => result.teacher === router.query.get('teacher')) ?? results[0];
     return (
         <>
-            <h2 className="section-title">{t(role === 'd' ? 'reviews.resultsTitle' : 'reviews.yourResults')}</h2>
+            {role === 'd' && picked ? (
+                <h2 className="section-title heading-pick">{t('reviews.resultsOf')}
+                    <MenuText id="reviews-teacher" label={t('reviews.whichTeacher')} value={picked.teacher}
+                              options={results.map(result => ({value: result.teacher, label: teacherShort(result.teacher)}))}
+                              onChange={value => router.replace(router.withQuery('teacher', value))}/>
+                </h2>
+            ) : <h2 className="section-title">{t(role === 'd' ? 'reviews.resultsTitle' : 'reviews.yourResults')}</h2>}
             <p className="small">{t('reviews.resultsGone', {when: dayLong(dates.gone)})}</p>
-            {results.length === 0 ? <p className="hint">{t('reviews.noAnswers')}</p> : (
-                <div className="card-grid">
-                    {results.map(result => <ResultCard key={result.teacher} result={result}
-                                                       title={role === 'd' ? teacherShort(result.teacher) : undefined}/>)}
-                </div>
-            )}
+            {picked ? <ResultCard result={picked}/> : <p className="hint">{t('reviews.noAnswers')}</p>}
         </>
     );
 }

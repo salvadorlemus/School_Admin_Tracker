@@ -4,13 +4,33 @@ import {t} from '../../lib/texts';
 import {dayMonth, money, personName} from '../../lib/format';
 import {useRouter} from '../../lib/router';
 import {PERSONAL, STAFF_ME, TEACHERS, teacherSchools, TODAY} from '../../mock/data';
-import {paymentsFor, paymentState, payRule, type PayRule, type PayScheme, periodsOf, recordTeacherPayment, saveRule, teacherPay} from '../../mock/pay';
+import {
+    paymentsFor,
+    paymentState,
+    payRule,
+    type PayRule,
+    type PayScheme,
+    periodsOf,
+    recordTeacherPayment,
+    saveRule,
+    teacherPay
+} from '../../mock/pay';
 import {Screen} from '../../ui/Screen';
-import {Avatar, DateField, ListRow, MenuText, MoneyField, NumberField, SelectField, TextArea, TextField} from '../../ui/Fields';
+import {
+    Avatar,
+    DateField,
+    ListRow,
+    MenuText,
+    MoneyField,
+    NumberField,
+    SelectField,
+    TextArea,
+    TextField
+} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useToast} from '../../ui/Layers';
 import {PayView, schemeLine} from '../shared/PayView';
-import {Banner, Chip} from '../../ui/Display';
+import {Banner, Chip, ConfirmFacts} from '../../ui/Display';
 
 const digits = (value: string) => Number(value.replace(/\D/g, '')) || 0;
 const copyRule = (rule: PayRule): PayRule => ({
@@ -69,7 +89,10 @@ export function PaySettings() {
     // Each number is the director's to type; the next range's start follows a range's end only while it still followed it.
     const setTier = (i: number, change: { from?: number; to?: number; amount?: number }) => set({
         tiers: rule.tiers.map((tier, j) => j === i ? {...tier, ...change}
-            : j === i + 1 && change.to !== undefined && (!tier.from || tier.from === (rule.tiers[i].to ?? 0) + 1) ? {...tier, from: change.to + 1} : tier),
+            : j === i + 1 && change.to !== undefined && (!tier.from || tier.from === (rule.tiers[i].to ?? 0) + 1) ? {
+                ...tier,
+                from: change.to + 1
+            } : tier),
     });
     // A new range goes before the last ("or more") one, starting where the one before ends, the rest to fill in.
     const addTier = () => {
@@ -170,20 +193,24 @@ export function PaySettings() {
                     <ul className="list">
                         {rule.tiers.map((tier, i) => (
                             <ListRow key={tierIds[i]} title={
-                                <span className="tier-summary">
+                                                          <span className="tier-summary">
                                     <span>{i === last ? t('pay.orMore', {n: tier.from || '…'}) : t('tpaySet.tierRange', {
                                         from: tier.from || '…',
                                         to: tier.to || '…'
                                     })}</span>
-                                    {(tierValueChanged(i, 'from') || (i !== last && tierValueChanged(i, 'to'))) &&
-                                        <span className="tier-change-mark" title={t('tpaySet.changed')} role="img" aria-label={t('tpaySet.changed')}/>}
+                                                              {(tierValueChanged(i, 'from') || (i !== last && tierValueChanged(i, 'to'))) &&
+                                                                  <span className="tier-change-mark"
+                                                                        title={t('tpaySet.changed')} role="img"
+                                                                        aria-label={t('tpaySet.changed')}/>}
                                 </span>
-                            } right={
-                                <span className="tier-summary-pay">
-                                    {tierValueChanged(i, 'amount') && <span className="tier-change-mark" title={t('tpaySet.changed')} role="img" aria-label={t('tpaySet.changed')}/>}
-                                    <span>{money(tier.amount)}{t('tpaySet.perSessionSuffix')}</span>
+                                                      } right={
+                                                            <span className="tier-summary-pay">
+                                    {tierValueChanged(i, 'amount') &&
+                                        <span className="tier-change-mark" title={t('tpaySet.changed')} role="img"
+                                              aria-label={t('tpaySet.changed')}/>}
+                                                                <span>{money(tier.amount)}{t('tpaySet.perSessionSuffix')}</span>
                                 </span>
-                            }
+                                                        }
                                      onClick={() => setEditingTierId(tierIds[i])}/>
                         ))}
                     </ul>
@@ -192,39 +219,61 @@ export function PaySettings() {
                     <Sheet open={Boolean(editingTier)} onClose={() => setEditingTierId(null)}
                            title={editingTier ? (editingTierIndex === last
                                ? t('pay.orMore', {n: editingTier.from || '…'})
-                               : t('tpaySet.tierRange', {from: editingTier.from || '…', to: editingTier.to || '…'})) : ''}
-                           footer={<button type="button" className="btn btn-lg" onClick={() => setEditingTierId(null)}>{t('common.done')}</button>}
-                           actions={rule.tiers.length > 2 && <button type="button" className="icon-btn" aria-label={t('form.remove')}
-                               onClick={() => editingTierIndex >= 0 && removeTier(editingTierIndex)}><Icon name="trash" size={18}/></button>}>
+                               : t('tpaySet.tierRange', {
+                                   from: editingTier.from || '…',
+                                   to: editingTier.to || '…'
+                               })) : ''}
+                           footer={<button type="button" className="btn btn-lg"
+                                           onClick={() => setEditingTierId(null)}>{t('common.done')}</button>}
+                           actions={rule.tiers.length > 2 &&
+                               <button type="button" className="icon-btn" aria-label={t('form.remove')}
+                                       onClick={() => editingTierIndex >= 0 && removeTier(editingTierIndex)}><Icon
+                                   name="trash" size={18}/></button>}>
                         {editingTier && (
                             <>
                                 <div className="tier-editor-range">
-                                    <div className="tier-field" data-changed={tierValueChanged(editingTierIndex, 'from') || undefined}>
-                                        <NumberField id="tp-edit-from" label={t('tpaySet.from')} value={editingTier.from ? String(editingTier.from) : ''}
+                                    <div className="tier-field"
+                                         data-changed={tierValueChanged(editingTierIndex, 'from') || undefined}>
+                                        <NumberField id="tp-edit-from" label={t('tpaySet.from')}
+                                                     value={editingTier.from ? String(editingTier.from) : ''}
                                                      onChange={event => setTier(editingTierIndex, {from: digits(event.target.value)})}/>
-                                        {tierValueChanged(editingTierIndex, 'from') && <span className="tier-change-mark" title={t('tpaySet.changed')} role="img" aria-label={t('tpaySet.changed')}/>}
+                                        {tierValueChanged(editingTierIndex, 'from') &&
+                                            <span className="tier-change-mark" title={t('tpaySet.changed')} role="img"
+                                                  aria-label={t('tpaySet.changed')}/>}
                                     </div>
-                                    <div className="tier-field" data-changed={editingTierIndex !== last && tierValueChanged(editingTierIndex, 'to') || undefined}>
-                                        {editingTierIndex === last ? <TextField id="tp-edit-to" label={t('tpaySet.upTo')} value={t('tpaySet.orMoreShort')} disabled/> : (
-                                            <NumberField id="tp-edit-to" label={t('tpaySet.upTo')}
-                                                         value={editingTier.to ? String(editingTier.to) : ''}
-                                                         onChange={event => setTier(editingTierIndex, {to: digits(event.target.value)})}/>
-                                        )}
-                                        {editingTierIndex !== last && tierValueChanged(editingTierIndex, 'to') && <span className="tier-change-mark" title={t('tpaySet.changed')} role="img" aria-label={t('tpaySet.changed')}/>}
+                                    <div className="tier-field"
+                                         data-changed={editingTierIndex !== last && tierValueChanged(editingTierIndex, 'to') || undefined}>
+                                        {editingTierIndex === last ?
+                                            <TextField id="tp-edit-to" label={t('tpaySet.upTo')}
+                                                       value={t('tpaySet.orMoreShort')} disabled/> : (
+                                                <NumberField id="tp-edit-to" label={t('tpaySet.upTo')}
+                                                             value={editingTier.to ? String(editingTier.to) : ''}
+                                                             onChange={event => setTier(editingTierIndex, {to: digits(event.target.value)})}/>
+                                            )}
+                                        {editingTierIndex !== last && tierValueChanged(editingTierIndex, 'to') &&
+                                            <span className="tier-change-mark" title={t('tpaySet.changed')} role="img"
+                                                  aria-label={t('tpaySet.changed')}/>}
                                     </div>
                                 </div>
-                                <div className="tier-field" data-changed={tierValueChanged(editingTierIndex, 'amount') || undefined}>
+                                <div className="tier-field"
+                                     data-changed={tierValueChanged(editingTierIndex, 'amount') || undefined}>
                                     <MoneyField id="tp-edit-amount" label={t('tpaySet.perSessionPay')}
                                                 value={editingTier.amount ? String(editingTier.amount) : ''}
                                                 onChange={event => setTier(editingTierIndex, {amount: digits(event.target.value)})}/>
-                                    {tierValueChanged(editingTierIndex, 'amount') && <span className="tier-change-mark" title={t('tpaySet.changed')} role="img" aria-label={t('tpaySet.changed')}/>}
+                                    {tierValueChanged(editingTierIndex, 'amount') &&
+                                        <span className="tier-change-mark" title={t('tpaySet.changed')} role="img"
+                                              aria-label={t('tpaySet.changed')}/>}
                                 </div>
-                                {tierProblem(editingTierIndex) && <Banner tone="error" small>{tierProblem(editingTierIndex)}</Banner>}
+                                {tierProblem(editingTierIndex) &&
+                                    <Banner tone="error" small>{tierProblem(editingTierIndex)}</Banner>}
                             </>
                         )}
                     </Sheet>
-                    <MoneyField id="tp-empty" label={t('tpaySet.empty')} value={rule.emptyPay ? String(rule.emptyPay) : ''}
-                                placeholder={t('tpaySet.emptyNone')} onChange={event => set({emptyPay: digits(event.target.value)})} hint={t('tpaySet.emptyHint')}/>
+                    <MoneyField id="tp-empty" label={t('tpaySet.empty')}
+                                value={rule.emptyPay ? String(rule.emptyPay) : ''}
+                                placeholder={t('tpaySet.emptyNone')}
+                                onChange={event => set({emptyPay: digits(event.target.value)})}
+                                hint={t('tpaySet.emptyHint')}/>
                 </>
             )}
             <p className="hint">{t('pay.rules')}</p>
@@ -241,9 +290,11 @@ export function PaySettings() {
                                  sub={t('tpaySet.previewSub', {n: pay.counted, sessions: pay.sessions})}
                                  right={originalPay
                                      ? <span className="row">
-                                         <span className="small num muted" aria-label={t('tpaySet.previousAmount', {amount: money(originalPay.amount)})}>{money(originalPay.amount)}</span>
+                                         <span className="small num muted"
+                                               aria-label={t('tpaySet.previousAmount', {amount: money(originalPay.amount)})}>{money(originalPay.amount)}</span>
                                          <span className="small muted" aria-hidden="true">→</span>
-                                         <span className="big num" aria-label={t('tpaySet.newAmount', {amount: money(pay.amount)})}>{money(pay.amount)}</span>
+                                         <span className="big num"
+                                               aria-label={t('tpaySet.newAmount', {amount: money(pay.amount)})}>{money(pay.amount)}</span>
                                      </span>
                                      : <span className="big num">{money(pay.amount)}</span>}/>
                     );
@@ -258,7 +309,8 @@ export function PaySettings() {
 export function TeacherPayScreen({id}: { id: string }) {
     const teacher = TEACHERS.find(item => item.id === id) ?? TEACHERS[0];
     return (
-        <Screen title={t('tpaySet.theirPay')} subtitle={personName(teacher.name)} back={`/d/teachers/${id}`} nav={false}>
+        <Screen title={t('tpaySet.theirPay')} subtitle={personName(teacher.name)} back={`/d/teachers/${id}`}
+                nav={false}>
             <PayView teacher={teacher.id} school={currentSchool()} viewer="director"/>
         </Screen>
     );
@@ -277,7 +329,11 @@ export function TeacherPayouts() {
     const closed = periodsOf(payRule(currentSchool())).filter(period => !period.current);
     const picked = closed.find(period => period.from === router.query.get('period')) ?? closed[0];
     const teachers = TEACHERS.filter(teacher => teacher.status === 'active' && teacherSchools(teacher).includes(currentSchool()))
-        .map(teacher => ({teacher, due: teacherPay(teacher.id, currentSchool(), picked).amount, state: paymentState(teacher.id, currentSchool(), picked.from)}))
+        .map(teacher => ({
+            teacher,
+            due: teacherPay(teacher.id, currentSchool(), picked).amount,
+            state: paymentState(teacher.id, currentSchool(), picked.from)
+        }))
         .filter(row => row.due > 0)
         .sort((a, b) => ['flagged', 'unpaid', 'paid', 'confirmed'].indexOf(a.state) - ['flagged', 'unpaid', 'paid', 'confirmed'].indexOf(b.state));
     return (
@@ -285,12 +341,21 @@ export function TeacherPayouts() {
             <div className="heading-pick">{t('pay.periodPick')}
                 <MenuText id="tpr-period" label={t('pay.period')} value={picked.from}
                           onChange={value => router.replace(router.withQuery('period', value === closed[0].from ? null : value))}
-                          options={closed.map(period => ({value: period.from, label: t('pay.periodPaid', {from: Number(period.from.slice(8)), to: dayMonth(period.to), payday: dayMonth(period.payday)})}))}/>
+                          options={closed.map(period => ({
+                              value: period.from,
+                              label: t('pay.periodPaid', {
+                                  from: Number(period.from.slice(8)),
+                                  to: dayMonth(period.to),
+                                  payday: dayMonth(period.payday)
+                              })
+                          }))}/>
             </div>
             <ul className="list">
                 {teachers.map(({teacher, due, state}) => (
-                    <ListRow key={teacher.id} left={<Avatar name={teacher.name}/>} title={personName(teacher.name)} sub={t('tpayRec.calculated', {amount: money(due)})}
-                             right={stateChip(state)} onClick={() => router.navigate(`/d/teachers/${teacher.id}/pay?period=${picked.from}`)}/>
+                    <ListRow key={teacher.id} left={<Avatar name={teacher.name}/>} title={personName(teacher.name)}
+                             sub={t('tpayRec.calculated', {amount: money(due)})}
+                             right={stateChip(state)}
+                             onClick={() => router.navigate(`/d/teachers/${teacher.id}/pay?period=${picked.from}`)}/>
                 ))}
             </ul>
             <p className="hint">{t('tpayRec.listHint')}</p>
@@ -322,23 +387,60 @@ export function TeacherPaymentForm({id}: { id: string }) {
         <Screen title={t('tpayRec.record')} subtitle={personName(teacher.name)} back={back} nav={false}
                 note={ready ? t('tpayRec.formNote') : differs && Number(amount) > 0 ? t('tpayRec.needNote') : t('tpayRec.needAmount')}
                 footer={<button type="button" className="btn btn-lg" disabled={!ready} onClick={async () => {
-                    if (await confirm({title: t('tpayRec.confirmTitle', {amount: money(Number(amount)), name: teacher.name}), body: t('tpayRec.confirmBody'), confirm: t('tpayRec.record')})) {
-                        recordTeacherPayment({teacher: id, school: currentSchool(), period: period.from, amount: Number(amount), method: method === 'cash' ? 'cash' : 'transfer', date, note: note.trim() || undefined, receipt: Boolean(receipt), receiptUrl: receipt ?? undefined});
-                        if (id === STAFF_ME.t) PERSONAL.t.unshift({id: `paid-${Date.now()}`, school: currentSchool(), date: TODAY, unread: true, text: 'personal.teacherPaid', vars: {amount: money(Number(amount))}});
+                    if (await confirm({
+                        title: t('tpayRec.confirmTitle', {name: personName(teacher.name)}),
+                        body: <ConfirmFacts rows={[
+                            [t('tpayRec.amount'), <span className="num">{money(Number(amount))}</span>],
+                            [t('tpayRec.date'), dayMonth(date)],
+                            [t('tpayRec.method'), t(method === 'cash' ? 'method.cash' : 'method.transfer')],
+                        ]} notes={[t('tpayRec.confirmBody')]}/>,
+                        confirm: t('tpayRec.record')
+                    })) {
+                        recordTeacherPayment({
+                            teacher: id,
+                            school: currentSchool(),
+                            period: period.from,
+                            amount: Number(amount),
+                            method: method === 'cash' ? 'cash' : 'transfer',
+                            date,
+                            note: note.trim() || undefined,
+                            receipt: Boolean(receipt),
+                            receiptUrl: receipt ?? undefined
+                        });
+                        if (id === STAFF_ME.t) PERSONAL.t.unshift({
+                            id: `paid-${Date.now()}`,
+                            school: currentSchool(),
+                            date: TODAY,
+                            unread: true,
+                            text: 'personal.teacherPaid',
+                            vars: {amount: money(Number(amount))}
+                        });
                         toast(t('tpayRec.recordedToast'));
                         router.back(back);
                     }
                 }}>{t('tpayRec.record')}</button>}>
             <div className="card">
-                <span className="small muted">{t('pay.periodPaid', {from: Number(period.from.slice(8)), to: dayMonth(period.to), payday: dayMonth(period.payday)})}</span>
+                <span className="small muted">{t('pay.periodPaid', {
+                    from: Number(period.from.slice(8)),
+                    to: dayMonth(period.to),
+                    payday: dayMonth(period.payday)
+                })}</span>
                 <span className="big num">{money(due)}</span>
-                <span className="small">{already ? t('tpayRec.alreadyPaid', {amount: money(already), left: money(left)}) : schemeLine(payRule(currentSchool()), id)}</span>
+                {already > 0 && <span className="small">{t('tpayRec.alreadyPaid', {
+                    amount: money(already),
+                    left: money(left)
+                })}</span>}
             </div>
-            <MoneyField id="tpr-amount" label={t('tpayRec.amount')} value={amount} onChange={event => setAmount(event.target.value.replace(/\D/g, ''))}/>
+            <MoneyField id="tpr-amount" label={t('tpayRec.amount')} value={amount}
+                        onChange={event => setAmount(event.target.value.replace(/\D/g, ''))}/>
             <DateField id="tpr-date" label={t('tpayRec.date')} value={date} onChange={setDate} max={TODAY}/>
             <SelectField id="tpr-method" label={t('tpayRec.method')} value={method} onChange={setMethod}
-                         options={[{value: 'transfer', label: t('method.transfer')}, {value: 'cash', label: t('method.cash')}]}/>
-            <TextArea id="tpr-note" label={t(differs ? 'tpayRec.noteNeeded' : 'tpayRec.noteOptional')} value={note} onChange={setNote}/>
+                         options={[{value: 'transfer', label: t('method.transfer')}, {
+                             value: 'cash',
+                             label: t('method.cash')
+                         }]}/>
+            <TextArea id="tpr-note" label={t(differs ? 'tpayRec.noteNeeded' : 'tpayRec.noteOptional')} value={note}
+                      onChange={setNote}/>
             <input ref={photo} type="file" accept="image/*" hidden onChange={event => {
                 const file = event.target.files?.[0];
                 if (file) setReceipt(URL.createObjectURL(file));

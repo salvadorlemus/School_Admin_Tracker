@@ -1,4 +1,4 @@
-import type {HTMLAttributes, ReactNode} from 'react';
+import {Fragment, type HTMLAttributes, type ReactNode} from 'react';
 
 /**
  * Small pieces that show something and do nothing: banners, chips, stats and progress bars. Each
@@ -82,6 +82,26 @@ export function BarColumn({value}: { value: number }) {
 }
 
 /**
+ * A confirmation box's facts, each on its own line beside its label, so dates and amounts don't run
+ * together in a sentence; then what happens, one line each.
+ */
+export function ConfirmFacts({rows, notes = []}: { rows: [ReactNode, ReactNode][]; notes?: ReactNode[] }) {
+    return (
+        <div className="stack-sm">
+            <dl className="dl">
+                {rows.map(([label, value], index) => (
+                    <Fragment key={index}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
+                    </Fragment>
+                ))}
+            </dl>
+            {notes.map((note, index) => <span key={index}>{note}</span>)}
+        </div>
+    );
+}
+
+/**
  * Short facts joined by " · ", each kept on one line: a long line wraps between them, never
  * leaving a number alone at the start of a line.
  */
@@ -90,7 +110,8 @@ export function Parts({items, className}: { items: ReactNode[]; className?: stri
         <span className={className ? `parts ${className}` : 'parts'}>
             {items.map((item, index) => (
                 // A long fact may wrap inside itself; a short one (a number, a date, a time) never splits.
-                <span key={index} className={typeof item === 'string' && item.length > 28 ? 'part part-long' : 'part'}>{index > 0 && '· '}{item}</span>
+                <span key={index}
+                      className={typeof item === 'string' && item.length > 28 ? 'part part-long' : 'part'}>{index > 0 && '· '}{item}</span>
             ))}
         </span>
     );
