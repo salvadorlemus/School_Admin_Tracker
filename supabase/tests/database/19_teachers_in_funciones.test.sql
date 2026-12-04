@@ -3,7 +3,7 @@
 -- evaluator's feedback is 160 characters at most.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(28);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -102,6 +102,15 @@ select is((select count(*)::int from showcase_performer where student_id = pg_te
 -- ---- Levels ----
 select throws_ok($$ select public.set_student_level(pg_temp.id('A'), pg_temp.id('p_peer'), 'advanced') $$, '42501', null,
     'a teacher can''t set the level of a student who isn''t theirs');
+-- Recording someone by hand in their own session doesn't make them the teacher's.
+select pg_temp.act_as(null);
+insert into session (id, school_id, class_id, room_id, starts_at, ends_at, teacher_id) values
+    ('00000000-0000-0000-0000-00000000e219', pg_temp.id('A'), '00000000-0000-0000-0000-00000000c019', '00000000-0000-0000-0000-00000000a019',
+     now() - interval '30 minutes', now() + interval '30 minutes', pg_temp.id('p_mine'));
+select pg_temp.act_as(pg_temp.id('u_mine'));
+select public.add_attendance('00000000-0000-0000-0000-00000000e219', array[pg_temp.id('p_peer')]);
+select throws_ok($$ select public.set_student_level(pg_temp.id('A'), pg_temp.id('p_peer'), 'advanced') $$, '42501', null,
+    'attendance a teacher recorded by hand themselves doesn''t make the student theirs');
 select lives_ok($$ select public.set_student_level(pg_temp.id('A'), pg_temp.id('p_student'), 'intermediate') $$, 'a teacher sets their student''s level');
 select throws_ok($$ select public.set_student_level(pg_temp.id('A'), pg_temp.id('p_student'), 'expert') $$, '22023', null, 'one of the three levels');
 select pg_temp.act_as(pg_temp.id('u_other'));

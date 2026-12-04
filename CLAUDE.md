@@ -405,8 +405,8 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    students, a student in as many bloques as needed, or more than once in one. A director changes a
    line-up, moves a solo to another bloque of the función, or takes a student out of a bloque or of
    the whole función (its bloques that haven't started). Teachers do the same for their own students
-   (`private.my_student`: in one of their classes, or at a session they gave in the 90 days before the
-   bloque), leaving other teachers' students' solos as they were; a director tells every active teacher
+   (`private.my_student`: in one of their classes, or checked in (or recorded by a director) at a
+   session they gave in the 90 days before the bloque; a teacher's own hand records don't count), leaving other teachers' students' solos as they were; a director tells every active teacher
    a función is ready for that (`notify_showcase_teachers`, an in-app notice, from the función's screen).
    Who evaluates a performer is never picked: it comes
    from attendance, the teachers who gave a session they came to in the 90 days before the slot (the
