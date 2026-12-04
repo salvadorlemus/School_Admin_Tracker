@@ -3,7 +3,7 @@
 -- evaluator's feedback is 160 characters at most.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(30);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -58,6 +58,10 @@ select pg_temp.act_as(pg_temp.id('u_dir'));
 insert into ids select 'show', public.save_showcase(pg_temp.id('A'), null, 'Muestra',
     jsonb_build_array(jsonb_build_object('day', pg_temp.today() + 10, 'start', '17:00', 'end', '18:30', 'place', 'Teatro', 'seats', 100)));
 insert into ids select 'slot', id from showcase_slot where showcase_id = pg_temp.id('show');
+select pg_temp.act_as(null);
+select is((select count(*)::int from notification where kind = 'showcase_new' and vars ->> 'showcase_id' = pg_temp.id('show')::text), 2,
+    'every active student hears about the new función');
+select pg_temp.act_as(pg_temp.id('u_dir'));
 select lives_ok($$ select public.save_showcase_performers(pg_temp.id('slot'), jsonb_build_array(jsonb_build_object('student_id', pg_temp.id('p_peer')))) $$,
     'a director puts the other teacher''s student in the bloque');
 insert into ids select 'solo_peer', id from showcase_performer where slot_id = pg_temp.id('slot');
@@ -129,6 +133,8 @@ select lives_ok($$ insert into payment_proof (id, school_id, student_id, method,
             pg_temp.id('A') || '/proofs/' || pg_temp.id('p_mine') || '/' || pg_temp.id('proof') || '.jpg', pg_temp.id('order')) $$,
     'and sends its screenshot');
 select is((select count(*)::int from ticket_order) + (select count(*)::int from payment_proof), 2, 'reading their purchase and their screenshot');
+select pg_temp.act_as(null);
+select is((select count(*)::int from notification where kind = 'proof_uploaded' and person_id = pg_temp.id('p_dir')), 1, 'the director hears a screenshot arrived');
 select pg_temp.act_as(pg_temp.id('u_dir'));
 select lives_ok($$ select public.decide_proof(pg_temp.id('proof'), true) $$, 'a director confirms it');
 select pg_temp.act_as(pg_temp.id('u_mine'));

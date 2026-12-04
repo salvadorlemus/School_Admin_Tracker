@@ -1521,6 +1521,8 @@
   "payments.paidNote": "This month is paid: the school confirmed your screenshot.",
   "payments.sentNote": "You've sent this month's screenshot; the school is checking it.",
   "personal.showcasePerformer": "Show: {name} performs on {when}.",
+  "personal.showcaseNew": "New show: {showcase}. Tap to see its blocks.",
+  "personal.proofUploaded": "{name} sent a screenshot to check.",
   "personal.showcaseLineups": "{showcase}: you can add your students to its blocks now. Tap to open it.",
   "showcase.teacherLineUp": "Add or change your students’ solos. Other teachers’ students show but don’t open. The day, times and place are the directors’.",
   "showcase.teacherProgramme": "Tap a block that hasn’t started to add your students.",

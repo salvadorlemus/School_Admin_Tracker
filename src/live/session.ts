@@ -5,6 +5,7 @@ import {supabase, supabaseReady} from '../lib/supabase';
 import {LIVE} from './state';
 import type {TextKey} from '../lib/texts';
 import {loadLive} from './load';
+import {startRefresh} from './refresh';
 
 /**
  * Signing in and out of the real app. One sign-in screen for everyone; after it, the person's
@@ -115,6 +116,7 @@ async function identify(user: User): Promise<void> {
 /** Loads what the person may see; the screens redraw (and start fresh) once it's in. */
 async function load(): Promise<void> {
     await loadLive();
+    startRefresh();
     if (LIVE.admin) await loadAdmin();
 }
 

@@ -292,8 +292,9 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    compressed on the phone and kept in the private bucket. Only the student, their guardian, their
    class's teacher and the school's directors can see it. Uploads are kept, never replaced or
    deleted: a new screenshot is added beside the old one. A director confirms (payment received) or
-   rejects each one, for every method, stamped with who and when. When a cash payment is confirmed,
-   the student gets a notice that the payment was saved; a rejected one is notified too. These files
+   rejects each one, for every method, stamped with who and when. When a payment is confirmed (any
+   method), the student gets a notice that it was saved; a rejected one is notified too. The
+   directors get a notice when a screenshot arrives to check (not TotalPass or Wellhub tokens). These files
    count toward the school's storage in the admin panel.
 11. **Payment notices**: every notice about a student's payments (cash saved, a rejected screenshot,
    going over the monthly plan, registration fee owed, payment reminders) is shown in the app and
@@ -420,7 +421,7 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    itself: one important post, at the top of the board, showing its days as they are now, until its
    last bloque's day is over (it follows the slots when they change); a director can add text to it,
    which posts it again and replaces the earlier post. A student deleted from the school (rule 20)
-   leaves its line-ups. A función's days have no classes: every calendar and list leaves that day's
+   leaves its line-ups. Every active student (or guardian) gets a notice when a función is created. A función's days have no classes: every calendar and list leaves that day's
    sessions out and says "No classes: it's a show day" above the función's card; a vacation day the
    same, "No classes: they were cancelled for the vacation", with a card giving the vacation's dates
    (the sessions themselves don't change), and those days are inoperable: the database refuses
@@ -913,7 +914,9 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
   from Supabase into the same shapes the prototype uses (`load.ts`), so the screens read it unchanged;
   the screens' changes are sent to the database (`actions.ts`) and everything reloads after each one
   (two rounds to the server: every table at once, then the database's computed answers at once; changes
-  close together share one reload),
+  close together share one reload). An open app also reloads when it comes back into view after a
+  minute or more away, and every ten minutes while in view (`src/live/refresh.ts`), so others' changes
+  reach it; hidden, it asks nothing,
   so a refused change comes back as it was (shown at the bottom; the database's own message, as it
   is, by the owner's choice). Every role is wired: the director's and teacher's screens and changes,
   the student's and guardian's (classes, enrolling, check-in, uploads, card, tickets, ratings), the

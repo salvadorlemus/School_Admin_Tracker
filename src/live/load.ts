@@ -33,6 +33,8 @@ const shortTitle = (body: string) => {
 const replace = <T, >(list: T[], items: T[]) => list.splice(0, list.length, ...items);
 
 let running: Promise<void> | null = null;
+/** When the last reload finished (ms): an app coming back into view reloads only when it's been a while. */
+export let lastLoaded = 0;
 let again = false;
 
 /**
@@ -49,6 +51,7 @@ export function loadLive(): Promise<void> {
             do {
                 again = false;
                 await loadOnce();
+                lastLoaded = Date.now();
             } while (again);
         } finally {
             running = null;
@@ -509,6 +512,8 @@ async function loadOnce(): Promise<void> {
             teacher_payday: 'personal.teacherPayday',
             showcase_performer: 'personal.showcasePerformer',
             showcase_lineups: 'personal.showcaseLineups',
+            showcase_new: 'personal.showcaseNew',
+            proof_uploaded: 'personal.proofUploaded',
             tickets_ready: 'personal.ticketsReady',
             reviews_ready: 'personal.reviewsReady',
             performance_results: 'personal.performanceResults',
