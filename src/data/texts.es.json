@@ -1521,6 +1521,8 @@
   "payments.paidNote": "Este mes ya está pagado: la dirección confirmó tu comprobante.",
   "payments.sentNote": "Ya enviaste el comprobante de este mes; la dirección lo está revisando.",
   "personal.showcasePerformer": "Función: {name} actúa el {when}.",
+  "personal.showcaseNew": "Nueva función: {showcase}. Toca para ver sus bloques.",
+  "personal.proofUploaded": "{name} envió un comprobante por revisar.",
   "personal.showcaseLineups": "{showcase}: ya puedes agregar a tus alumnos a los bloques. Toca para abrirla.",
   "showcase.teacherLineUp": "Agrega o cambia los solos de tus alumnos. Los de otros maestros se ven, pero no se abren. El día, el horario y el lugar los pone la dirección.",
   "showcase.teacherProgramme": "Toca un bloque que no ha empezado para agregar a tus alumnos.",
