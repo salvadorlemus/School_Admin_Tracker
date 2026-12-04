@@ -1,5 +1,14 @@
 import {useFileUrl} from '../live/files';
-import {Children, Fragment, isValidElement, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode} from 'react';
+import {
+    Children,
+    Fragment,
+    isValidElement,
+    useEffect,
+    useRef,
+    useState,
+    type InputHTMLAttributes,
+    type ReactNode
+} from 'react';
 import {t} from '../lib/texts';
 import {dayField, initials, time} from '../lib/format';
 import {useRouter} from '../lib/router';
@@ -78,8 +87,10 @@ function PickerField({kind, id, label, hint, value, defaultValue, onChange, min,
                 <span className="input picker-text" aria-hidden="true" data-empty={!shown || undefined}>
                     {shown ? (kind === 'date' ? dayField(shown) : time(shown)) : t(kind === 'date' ? 'common.pickDate' : 'common.pickTime')}
                 </span>
-                <span className="picker-icon" aria-hidden="true"><Icon name={kind === 'date' ? 'calendar' : 'clock'} size={18}/></span>
-                <input ref={input} id={id} className="picker-native" type={kind} value={shown} min={min} max={max} disabled={disabled}
+                <span className="picker-icon" aria-hidden="true"><Icon name={kind === 'date' ? 'calendar' : 'clock'}
+                                                                       size={18}/></span>
+                <input ref={input} id={id} className="picker-native" type={kind} value={shown} min={min} max={max}
+                       disabled={disabled}
                        aria-describedby={hint ? `${id}-hint` : undefined}
                        onChange={event => {
                            if (value === undefined) setOwn(event.target.value);
@@ -123,7 +134,8 @@ export function SearchField({id, label, value, onChange, beside}: {
         return (
             <>
                 <div className="search-open">
-                    <input id={id} className="input" type="search" aria-label={label} placeholder={label} value={value} autoFocus
+                    <input id={id} className="input" type="search" aria-label={label} placeholder={label} value={value}
+                           autoFocus
                            onChange={event => onChange(event.target.value)}/>
                     <button type="button" className="icon-btn" aria-label={t('common.closeSearch')} onClick={() => {
                         onChange('');
@@ -137,7 +149,8 @@ export function SearchField({id, label, value, onChange, beside}: {
     return (
         <div className="search-row">
             <div className="grow">{beside}</div>
-            <button type="button" className="icon-btn" aria-label={label} onClick={() => setOpen(true)}><Icon name="search"/></button>
+            <button type="button" className="icon-btn" aria-label={label} onClick={() => setOpen(true)}><Icon
+                name="search"/></button>
         </div>
     );
 }
@@ -159,7 +172,8 @@ export function MenuText({id, label, value, options, onChange}: {
         <span className="menu-text">
             <span className="menu-text-value">{options.find(option => option.value === value)?.label ?? ''}</span>
             <Icon name="chevron" size={14}/>
-            <select id={id} className="menu-text-native" aria-label={label} value={value} onChange={event => onChange(event.target.value)}>
+            <select id={id} className="menu-text-native" aria-label={label} value={value}
+                    onChange={event => onChange(event.target.value)}>
                 {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
         </span>
@@ -175,51 +189,30 @@ export function Skeleton({rows = 3, card}: { rows?: number; card?: boolean }) {
     );
 }
 
-/**
- * True for a moment after `key` changes (or on arriving, with `onMount`): what depends on it shows a
- * skeleton while it would be fetched. The prototype has no server, so it stands in for the wait (300 ms).
- */
-const LAST_KEYS = new Map<string, string>();
-
-export function useBriefLoading(scope: string, key: string, onMount = false): boolean {
-    // Screens remount on every history entry (a carousel's pick is in the URL), so the last key is
-    // remembered per scope outside the component.
-    // Read while rendering, written after (StrictMode renders twice: both renders must see the same).
-    const previous = LAST_KEYS.get(scope);
-    const [loading, setLoading] = useState(() => onMount || (previous !== undefined && previous !== key));
-    // A key change while mounted: state, not a ref, so StrictMode's second render sees it too.
-    const [last, setLast] = useState(key);
-    if (last !== key) {
-        setLast(key);
-        setLoading(true);
-    }
-    useEffect(() => {
-        LAST_KEYS.set(scope, key);
-    }, [scope, key]);
-    useEffect(() => {
-        if (!loading) return undefined;
-        const timer = window.setTimeout(() => setLoading(false), 300);
-        return () => window.clearTimeout(timer);
-    }, [loading, key]);
-    return loading;
-}
-
-export function TextArea({id, label, hint, defaultValue, value, rows = 3, onChange}: {
+export function TextArea({id, label, hint, defaultValue, value, rows = 3, maxLength, onChange}: {
     id: string;
     label: string;
     hint?: string;
     defaultValue?: string;
     value?: string;
     rows?: number;
+    /** A limit the database keeps too: the box stops there and counts what's left. */
+    maxLength?: number;
     onChange?: (value: string) => void;
 }) {
     return (
         <div className="field">
             <label className="label" htmlFor={id}>{label}</label>
             <textarea id={id} className="input" rows={rows} defaultValue={defaultValue} value={value}
-                      aria-describedby={hint ? `${id}-hint` : undefined}
+                      maxLength={maxLength}
+                      aria-describedby={hint || maxLength ? `${id}-hint` : undefined}
                       onChange={event => onChange?.(event.target.value)}/>
-            {hint && <span id={`${id}-hint`} className="hint">{hint}</span>}
+            {(hint || maxLength) && (
+                <span id={`${id}-hint`} className="hint row">
+                    <span>{hint}</span>
+                    {maxLength && <span className="num">{(value ?? '').length}/{maxLength}</span>}
+                </span>
+            )}
         </div>
     );
 }
@@ -259,7 +252,8 @@ export function SelectField({id, label, hint, options, value, defaultValue, onCh
     return (
         <div className="field">
             <label className="label" htmlFor={id}>{label}</label>
-            <select id={id} className="input" value={shown} disabled={disabled} aria-describedby={line ? `${id}-hint` : undefined}
+            <select id={id} className="input" value={shown} disabled={disabled}
+                    aria-describedby={line ? `${id}-hint` : undefined}
                     onChange={event => {
                         setPicked(event.target.value);
                         onChange?.(event.target.value === OTHER ? otherText : event.target.value);
@@ -391,15 +385,19 @@ export function PhotoPicker({name, size = 'md', label, onPicked, photo}: {
 
 export function Avatar({name, large, photo}: { name: string; large?: boolean; photo?: string }) {
     const url = useFileUrl(photo);
-    return <span className={large ? 'avatar avatar-lg' : 'avatar'} aria-hidden="true">{url ? <img src={url} alt=""/> : initials(name)}</span>;
+    return <span className={large ? 'avatar avatar-lg' : 'avatar'} aria-hidden="true">{url ?
+        <img src={url} alt=""/> : initials(name)}</span>;
 }
 
 /** A row in a list: a button when it opens something, plain otherwise. `fixed` keeps every row one height. */
 /** A fixed-height row shows two tags and "+N" for the rest (the person's file shows them all). */
 function fewChips(chips: ReactNode): ReactNode {
-    const items = Children.toArray(isValidElement<{ children?: ReactNode }>(chips) && chips.type === Fragment ? chips.props.children : chips);
+    const items = Children.toArray(isValidElement<{
+        children?: ReactNode
+    }>(chips) && chips.type === Fragment ? chips.props.children : chips);
     if (items.length <= 2) return items;
-    return <>{items.slice(0, 2)}<Chip tone="outline" aria-label={t('chip.moreN', {n: items.length - 2})}>+{items.length - 2}</Chip></>;
+    return <>{items.slice(0, 2)}<Chip tone="outline"
+                                      aria-label={t('chip.moreN', {n: items.length - 2})}>+{items.length - 2}</Chip></>;
 }
 
 export function ListRow({title, sub, left, right, chips, onClick, fixed, oneLineTitle, current, corner}: {
@@ -437,7 +435,8 @@ export function ListRow({title, sub, left, right, chips, onClick, fixed, oneLine
     return (
         <li>
             {onClick
-                ? <button type="button" className={css} aria-current={current || undefined} onClick={onClick}>{inner}</button>
+                ? <button type="button" className={css} aria-current={current || undefined}
+                          onClick={onClick}>{inner}</button>
                 : <div className={css}>{inner}</div>}
         </li>
     );
@@ -487,7 +486,10 @@ export function Carousel<T>({label, items, selected, onSelect, render, keyOf, on
         if (card && nearest.distance > 2) {
             window.clearTimeout(gliding.current);
             gliding.current = window.setTimeout(() => (gliding.current = 0), 450);
-            box.scrollTo({left: box.scrollLeft + card.getBoundingClientRect().left + card.offsetWidth / 2 - middle, behavior: 'smooth'});
+            box.scrollTo({
+                left: box.scrollLeft + card.getBoundingClientRect().left + card.offsetWidth / 2 - middle,
+                behavior: 'smooth'
+            });
         }
         if (nearest.index !== selected) {
             swiped.current = true;
@@ -515,7 +517,10 @@ export function Carousel<T>({label, items, selected, onSelect, render, keyOf, on
         const offset = card.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft;
         window.clearTimeout(gliding.current);
         gliding.current = window.setTimeout(() => (gliding.current = 0), 450);
-        box.scrollTo({left: offset - (box.clientWidth - card.offsetWidth) / 2, behavior: first.current ? 'auto' : 'smooth'});
+        box.scrollTo({
+            left: offset - (box.clientWidth - card.offsetWidth) / 2,
+            behavior: first.current ? 'auto' : 'smooth'
+        });
         first.current = false;
     }, [selected]);
     const cards = items.map((item, index) => (
@@ -562,7 +567,7 @@ export function Carousel<T>({label, items, selected, onSelect, render, keyOf, on
                          event.stopPropagation();
                          dragged.current = false;
                      }
-            }}>
+                 }}>
                 {cards}
             </div>
             {items.length > 1 && items.length <= 8 && (
@@ -571,7 +576,10 @@ export function Carousel<T>({label, items, selected, onSelect, render, keyOf, on
                 </div>
             )}
             {items.length > 8 && (
-                <p className="carousel-count small muted" aria-hidden="true">{t('carousel.count', {at: selected + 1, of: items.length})}</p>
+                <p className="carousel-count small muted" aria-hidden="true">{t('carousel.count', {
+                    at: selected + 1,
+                    of: items.length
+                })}</p>
             )}
         </>
     );

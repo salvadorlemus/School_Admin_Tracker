@@ -6,14 +6,63 @@ import {LIVE} from '../../live/state';
 import {currentSchool} from '../../state/school';
 import {useEffect, useLayoutEffect, useRef, useState, type ComponentType} from 'react';
 import {t} from '../../lib/texts';
-import {dayMonth, dayMonthYear, dayShort, listOf, money, personName, time, weekdayLetter, weekdayLong, weekdayShort} from '../../lib/format';
+import {
+    dayMonth,
+    dayMonthYear,
+    dayShort,
+    listOf,
+    money,
+    personName,
+    time,
+    weekdayLetter,
+    weekdayLong,
+    weekdayShort
+} from '../../lib/format';
 import {useRouter} from '../../lib/router';
-import {classById, CLASSES, schoolOfClass, STAFF_ME, TODAY, VACATION_DAYS, PRICES, PROOFS, ROOMS, roomName, SCHOOLS, studentById, TEACHERS, teacherSchools, type Price, type Room, roomsHere, studentsHere, pricesHere, packageLabel, PACKAGES, teacherName, ownAccountAge} from '../../mock/data';
+import {
+    classById,
+    CLASSES,
+    schoolOfClass,
+    STAFF_ME,
+    TODAY,
+    VACATION_DAYS,
+    PRICES,
+    PROOFS,
+    ROOMS,
+    roomName,
+    SCHOOLS,
+    studentById,
+    TEACHERS,
+    teacherSchools,
+    type Price,
+    type Room,
+    roomsHere,
+    studentsHere,
+    pricesHere,
+    packageLabel,
+    PACKAGES,
+    teacherName,
+    ownAccountAge
+} from '../../mock/data';
 import {DetailPane, MasterDetail, Screen, type FrameProps} from '../../ui/Screen';
 import {useWide} from '../../ui/media';
-import {Avatar, Check, DateField, EmailField, Empty, ListRow, MoneyField, NumberField, SearchField, Segmented, SelectField, TextField} from '../../ui/Fields';
+import {
+    Avatar,
+    Check,
+    DateField,
+    EmailField,
+    Empty,
+    ListRow,
+    MoneyField,
+    NumberField,
+    SearchField,
+    Segmented,
+    SelectField,
+    TextField
+} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
+import {LevelField} from '../shared/Level';
 import {DetailsCard, GrowthPausedBanner, ProofChip, StudentCardView, TermsChip, classWhen} from '../shared/pieces';
 import {NavRow} from '../shared/Common';
 import {paymentState, payRule, type PayRule, periodsOf, teacherPay} from '../../mock/pay';
@@ -25,13 +74,19 @@ const toPayLine = () => {
     if (!period) return '';
     const rows = TEACHERS.filter(teacher => teacher.status === 'active' && teacherSchools(teacher).includes(currentSchool()) && teacherPay(teacher.id, currentSchool(), period).amount > 0)
         .map(teacher => paymentState(teacher.id, currentSchool(), period.from));
-    return t('tpayRec.moreSub', {unpaid: rows.filter(state => state === 'unpaid').length, flagged: rows.filter(state => state === 'flagged').length});
+    return t('tpayRec.moreSub', {
+        unpaid: rows.filter(state => state === 'unpaid').length,
+        flagged: rows.filter(state => state === 'flagged').length
+    });
 };
 
 /** The school's next vacation days, or that none are marked. */
 const vacationsLine = () => {
     const ahead = VACATION_DAYS.filter(item => item.school === currentSchool() && item.date >= TODAY).map(item => item.date).sort();
-    return ahead.length ? t('vacation.moreSub', {dates: listOf(ahead.slice(0, 3).map(dayMonth)), n: ahead.length}) : t('vacation.moreNone');
+    return ahead.length ? t('vacation.moreSub', {
+        dates: listOf(ahead.slice(0, 3).map(dayMonth)),
+        n: ahead.length
+    }) : t('vacation.moreNone');
 };
 
 /** The next función's name and days, or how many there have been. */
@@ -41,10 +96,28 @@ const showcasesLine = () => {
 };
 
 const schemeName = (rule: PayRule) => t(rule.scheme === 'perSession' ? 'tpaySet.perSession' : rule.scheme === 'percent' ? 'tpaySet.percent' : 'tpaySet.tiers');
-import {archiveRoom, deactivateTeacher, ENDED_ENROLLMENTS, endEnrollment, futureSessionsIn, futureSessionsOf, publishTerms, reassignTeacher, schedulePrice, GROWN, SEEN, setStudentStatus, termsState, packageHolders, savePackage, removePackage, offerPackageAgain} from '../../mock/changes';
+import {
+    archiveRoom,
+    deactivateTeacher,
+    ENDED_ENROLLMENTS,
+    endEnrollment,
+    futureSessionsIn,
+    futureSessionsOf,
+    publishTerms,
+    reassignTeacher,
+    schedulePrice,
+    GROWN,
+    SEEN,
+    setStudentStatus,
+    termsState,
+    packageHolders,
+    savePackage,
+    removePackage,
+    offerPackageAgain
+} from '../../mock/changes';
 import {coversText, methodText, planText, priceLabel, showcaseWhen} from '../shared/labels';
 import {isOver, showcasesHere} from '../../mock/showcases';
-import {Banner, Chip, Progress} from '../../ui/Display';
+import {Banner, Chip, ConfirmFacts, Progress} from '../../ui/Display';
 import {REGISTER_SAMPLE} from '../../mock/samples';
 
 /** Director screens, part 2: students, the Más menu (classes, rooms, teachers, prices, terms, attendance, export). */
@@ -87,45 +160,52 @@ export function DirectorStudents() {
     const rows = (
         <>
             <SearchField id="ds-search" label={t('students.search')} value={query} onChange={setQuery} beside={<>
-            {onlyNew ? (
-                <Banner>
-                    <span className="strong">{t('dstu.newOnly', {n: list.length})}</span>
-                    <button type="button" className="btn btn-secondary btn-sm self-start"
-                            onClick={() => router.replace(router.withQuery('new', null))}>{t('dstu.seeAll')}</button>
-                </Banner>
-            ) : <Segmented label={t('dstu.status')} value={status}
-                       onChange={value => router.replace(router.withQuery('status', value === 'active' ? null : value))}
-                       options={[{value: 'active', label: t('dstu.active')}, {
-                           value: 'invited',
-                           label: t('dstu.invited')
-                       }, {value: 'inactive', label: t('dstu.inactive')}]}/>}
+                {onlyNew ? (
+                    <Banner>
+                        <span className="strong">{t('dstu.newOnly', {n: list.length})}</span>
+                        <button type="button" className="btn btn-secondary btn-sm self-start"
+                                onClick={() => router.replace(router.withQuery('new', null))}>{t('dstu.seeAll')}</button>
+                    </Banner>
+                ) : <Segmented label={t('dstu.status')} value={status}
+                               onChange={value => router.replace(router.withQuery('status', value === 'active' ? null : value))}
+                               options={[{value: 'active', label: t('dstu.active')}, {
+                                   value: 'invited',
+                                   label: t('dstu.invited')
+                               }, {value: 'inactive', label: t('dstu.inactive')}]}/>}
             </>}/>
             <div className="list-fill">
-            <ul className="list">
-                {list.map(student => (
-                    <ListRow key={student.id} left={<Avatar name={student.name}/>} title={personName(student.name)}
-                             sub={planText(student)}
-                             chips={<>
-                                 {student.newEnrollment && <Chip tone="confirmed">{t('chip.newEnrollment', {what: student.newEnrollment.what, when: dayMonth(student.newEnrollment.when)})}</Chip>}
-                                 {student.minor && <Chip>{t(student.ownAccount ? 'own.chip' : 'card.minor')}</Chip>}
-                                 {student.termsPending && <TermsChip/>}
-                                 {student.overPlan && <Chip tone="over">{t('chip.overPlan')}</Chip>}
-                                 {student.feeOwed && <Chip tone="rejected">{t('chip.feeOwed')}</Chip>}
-                                 {student.turns18 && <Chip>{t('chip.turns18', {when: dayMonth(student.turns18)})}</Chip>}
-                             </>}
-                             current={student.id === picked}
-                             onClick={() => wide ? router.replace(router.withQuery('pick', student.id)) : router.navigate(`/d/students/${student.id}`)}/>
-                ))}
-            </ul>
-            {list.length === 0 && <Empty>{t('students.none')}</Empty>}
+                <ul className="list">
+                    {list.map(student => (
+                        <ListRow key={student.id} left={<Avatar name={student.name}/>} title={personName(student.name)}
+                                 sub={planText(student)}
+                                 chips={<>
+                                     {student.newEnrollment && <Chip tone="confirmed">{t('chip.newEnrollment', {
+                                         what: student.newEnrollment.what,
+                                         when: dayMonth(student.newEnrollment.when)
+                                     })}</Chip>}
+                                     {student.minor && <Chip>{t(student.ownAccount ? 'own.chip' : 'card.minor')}</Chip>}
+                                     {student.termsPending && <TermsChip/>}
+                                     {student.overPlan && <Chip tone="over">{t('chip.overPlan')}</Chip>}
+                                     {student.feeOwed && <Chip tone="rejected">{t('chip.feeOwed')}</Chip>}
+                                     {student.turns18 &&
+                                         <Chip>{t('chip.turns18', {when: dayMonth(student.turns18)})}</Chip>}
+                                 </>}
+                                 current={student.id === picked}
+                                 onClick={() => wide ? router.replace(router.withQuery('pick', student.id)) : router.navigate(`/d/students/${student.id}`)}/>
+                    ))}
+                </ul>
+                {list.length === 0 && <Empty>{t('students.none')}</Empty>}
             </div>
         </>
     );
     return (
-        <Screen title={t('dstu.title')} subtitle={t('dstu.subtitle', {n: studentsHere().filter(student => student.status === 'active').length})} fixedList wide>
+        <Screen title={t('dstu.title')}
+                subtitle={t('dstu.subtitle', {n: studentsHere().filter(student => student.status === 'active').length})}
+                fixedList wide>
             {wide ? (
                 <MasterDetail list={rows}>
-                    {picked ? <StudentFile key={picked} id={picked} frame={DetailPane}/> : <section className="pane pane-empty"><Empty>{t('dstu.pickOne')}</Empty></section>}
+                    {picked ? <StudentFile key={picked} id={picked} frame={DetailPane}/> :
+                        <section className="pane pane-empty"><Empty>{t('dstu.pickOne')}</Empty></section>}
                 </MasterDetail>
             ) : rows}
         </Screen>
@@ -152,18 +232,30 @@ function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
     const proofs = PROOFS.filter(proof => proof.student === id && proof.school === currentSchool());
     const since = dayMonth(student.since ?? '2026-09-01');
     const classes = student.plan === 'package'
-        ? [{title: packageLabel(student.packageId ?? ''), sub: t('dstu.packageSub', {classes: t('dstu.anyClass'), from: since})}]
-        : student.plan === 'totalpass' || student.plan === 'wellhub' ? [{title: planText(student), sub: t('dstu.passSub', {from: since})}]
-        : student.plan === 'cash' && student.school ? [{title: planText(student), sub: t('dstu.visitSub', {from: since})}]
-        : student.plan.startsWith('package')
         ? [{
-            title: student.plan === 'package3' ? t('payments.package3') : t('payments.package2'),
-            sub: t('dstu.packageSub', {
-                classes: student.plan === 'package3' ? 'Telas intermedio · Aro aéreo · Trapecio' : 'Telas intermedio · Aro aéreo',
-                from: dayMonth('2026-09-01')
-            })
+            title: packageLabel(student.packageId ?? ''),
+            sub: t('dstu.packageSub', {classes: t('dstu.anyClass'), from: since})
         }]
-        : [{title: student.planLabel.split(' · ')[0], sub: t('dstu.enrollmentSub', {from: dayMonth(student.since ?? '2026-09-03')})}];
+        : student.plan === 'totalpass' || student.plan === 'wellhub' ? [{
+                title: planText(student),
+                sub: t('dstu.passSub', {from: since})
+            }]
+            : student.plan === 'cash' && student.school ? [{
+                    title: planText(student),
+                    sub: t('dstu.visitSub', {from: since})
+                }]
+                : student.plan.startsWith('package')
+                    ? [{
+                        title: student.plan === 'package3' ? t('payments.package3') : t('payments.package2'),
+                        sub: t('dstu.packageSub', {
+                            classes: student.plan === 'package3' ? 'Telas intermedio · Aro aéreo · Trapecio' : 'Telas intermedio · Aro aéreo',
+                            from: dayMonth('2026-09-01')
+                        })
+                    }]
+                    : [{
+                        title: student.planLabel.split(' · ')[0],
+                        sub: t('dstu.enrollmentSub', {from: dayMonth(student.since ?? '2026-09-03')})
+                    }];
     const endsOn = (title: string) => ENDED_ENROLLMENTS.get(`${id}:${title}`);
     // The end of the month already paid: their next payment day.
     const paidUntil = student.paymentDay === 30 ? '2026-11-30' : '2026-12-15';
@@ -177,32 +269,32 @@ function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
     }, [id, tab]);
     return (
         <Frame title={student.name} subtitle={planText(student)}
-                note={!inactive && open > 0 ? t('dstu.endFirst') : undefined}
-                footer={<>
-                    {inactive ? (
-                        <button type="button" className="btn btn-secondary" onClick={() => {
-                            setStudentStatus(id, 'active');
-                            redraw(n => n + 1);
-                            toast(t('dstu.reactivated'));
-                        }}>{t('dstu.reactivate')}</button>
-                    ) : (
-                        <button type="button" className="btn btn-secondary" disabled={open > 0} onClick={async () => {
-                            if (await confirm({
-                                title: t('dstu.deactivateTitle', {name: student.name}),
-                                body: t('dstu.deactivateBody'),
-                                confirm: t('dstu.deactivate'),
-                            })) {
-                                setStudentStatus(id, 'inactive');
-                                redraw(n => n + 1);
-                                toast(t('dstu.deactivated'));
-                            }
-                        }}>{t('dstu.deactivate')}</button>
-                    )}
-                    <button type="button" className="btn btn-danger-outline"
-                            onClick={() => router.navigate(`/d/students/${id}/delete`)}>
-                        <Icon name="trash"/>{t('dstu.delete')}
-                    </button>
-                </>}>
+               note={!inactive && open > 0 ? t('dstu.endFirst') : undefined}
+               footer={<>
+                   {inactive ? (
+                       <button type="button" className="btn btn-secondary" onClick={() => {
+                           setStudentStatus(id, 'active');
+                           redraw(n => n + 1);
+                           toast(t('dstu.reactivated'));
+                       }}>{t('dstu.reactivate')}</button>
+                   ) : (
+                       <button type="button" className="btn btn-secondary" disabled={open > 0} onClick={async () => {
+                           if (await confirm({
+                               title: t('dstu.deactivateTitle', {name: student.name}),
+                               body: t('dstu.deactivateBody'),
+                               confirm: t('dstu.deactivate'),
+                           })) {
+                               setStudentStatus(id, 'inactive');
+                               redraw(n => n + 1);
+                               toast(t('dstu.deactivated'));
+                           }
+                       }}>{t('dstu.deactivate')}</button>
+                   )}
+                   <button type="button" className="btn btn-danger-outline"
+                           onClick={() => router.navigate(`/d/students/${id}/delete`)}>
+                       <Icon name="trash"/>{t('dstu.delete')}
+                   </button>
+               </>}>
             {student.turns18 && (
                 <Banner>
                     <span className="strong">{t('dstu.turns18', {when: dayMonth(student.turns18)})}</span>
@@ -212,7 +304,10 @@ function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
                 </Banner>
             )}
             {inactive && <Banner>{t('dstu.inactiveBody')}</Banner>}
-            {student.newEnrollment && <Banner>{t('dstu.newEnrollment', {what: student.newEnrollment.what, when: dayMonth(student.newEnrollment.when)})}</Banner>}
+            {student.newEnrollment && <Banner>{t('dstu.newEnrollment', {
+                what: student.newEnrollment.what,
+                when: dayMonth(student.newEnrollment.when)
+            })}</Banner>}
             {student.termsPending && <Banner tone="terms">{t('dstu.termsPending')}</Banner>}
             {student.overPlan && <Banner tone="over">{t('dstu.overPlan', {count: student.overPlan})}</Banner>}
             {student.feeOwed && <Banner tone="error">{t('dstu.feeOwed', {amount: money(800)})}</Banner>}
@@ -226,6 +321,7 @@ function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
                 <>
                     <p className="small">{t('dstu.payDayLine', {day: student.paymentDay})}</p>
                     <OwnAccountPanel student={student} onChange={() => redraw(n => n + 1)}/>
+                    {student.status !== 'inactive' && <LevelField student={student}/>}
                     <StudentCardView student={student}/>
                 </>
             )}
@@ -234,19 +330,24 @@ function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
                     <ul className="list">
                         {classes.map(item => (
                             <ListRow key={item.title} title={item.title} sub={item.sub}
-                                     right={endsOn(item.title) ? <Chip>{t('dstu.endsOn', {when: dayMonth(endsOn(item.title) ?? '')})}</Chip> : <button type="button" className="btn btn-danger-outline btn-sm"
-                                                    onClick={async () => {
-                                                        if (await confirm({
-                                                            title: t('dstu.endTitle', {name: item.title}),
-                                                            body: t('dstu.endBody', {name: student.name.split(' ')[0], when: dayMonth(paidUntil)}),
-                                                            confirm: t('dstu.end'),
-                                                            danger: true
-                                                        })) {
-                                                            endEnrollment(id, item.title, paidUntil);
-                                                            redraw(n => n + 1);
-                                                            toast(t('dstu.ended'));
-                                                        }
-                                                    }}>{t('dstu.end')}</button>}/>
+                                     right={endsOn(item.title) ?
+                                         <Chip>{t('dstu.endsOn', {when: dayMonth(endsOn(item.title) ?? '')})}</Chip> :
+                                         <button type="button" className="btn btn-danger-outline btn-sm"
+                                                 onClick={async () => {
+                                                     if (await confirm({
+                                                         title: t('dstu.endTitle', {name: item.title}),
+                                                         body: t('dstu.endBody', {
+                                                             name: student.name.split(' ')[0],
+                                                             when: dayMonth(paidUntil)
+                                                         }),
+                                                         confirm: t('dstu.end'),
+                                                         danger: true
+                                                     })) {
+                                                         endEnrollment(id, item.title, paidUntil);
+                                                         redraw(n => n + 1);
+                                                         toast(t('dstu.ended'));
+                                                     }
+                                                 }}>{t('dstu.end')}</button>}/>
                         ))}
                     </ul>
                     <p className="hint">{t('dstu.selfEnrollHint')}</p>
@@ -344,35 +445,51 @@ export function Register() {
     const filled = Boolean(day) && name.trim().length > 1 && emailOk(email) && (!minorForm || kids.some(kid => kid.trim().length > 1))
         && (!teen || (guardianName.trim().length > 1 && (!guardianEmail.trim() || emailOk(guardianEmail)) && oldEnough));
     return (
-        <Screen title={t('reg.title')} back="/d/students" nav={false} note={paused ? t('billing.growthPaused') : day ? t('reg.termsNote') : t('reg.pickDay')}
+        <Screen title={t('reg.title')} back="/d/students" nav={false}
+                note={paused ? t('billing.growthPaused') : day ? t('reg.termsNote') : t('reg.pickDay')}
                 footer={<button type="button" className="btn btn-lg" disabled={paused || !filled || busy}
                                 onClick={async () => {
                                     if (LIVE.on) {
                                         setBusy(true);
                                         const problem = teen
-                                            ? await inviteOwnAccount(currentSchool(), {email, fullName: name, paymentDay: day === '15' ? 15 : 30}, {name: guardianName, email: guardianEmail})
-                                            : await invitePerson({school: currentSchool(), role: minorForm ? 'guardian' : 'student', email, fullName: name,
-                                                paymentDay: day === '15' ? 15 : 30, children: minorForm ? kids : []});
+                                            ? await inviteOwnAccount(currentSchool(), {
+                                                email,
+                                                fullName: name,
+                                                paymentDay: day === '15' ? 15 : 30
+                                            }, {name: guardianName, email: guardianEmail})
+                                            : await invitePerson({
+                                                school: currentSchool(),
+                                                role: minorForm ? 'guardian' : 'student',
+                                                email,
+                                                fullName: name,
+                                                paymentDay: day === '15' ? 15 : 30,
+                                                children: minorForm ? kids : []
+                                            });
                                         setBusy(false);
                                         if (problem) return toast(t('live.refused', {reason: problem}));
                                     }
                                     if (adult) GROWN.add(adult);
-                                                    const sent = new URLSearchParams({who, email: email.trim(), name: name.trim(), guardian: teen ? guardianEmail.trim() : ''});
+                                    const sent = new URLSearchParams({
+                                        who,
+                                        email: email.trim(),
+                                        name: name.trim(),
+                                        guardian: teen ? guardianEmail.trim() : ''
+                                    });
                                     if (adult) sent.set('adult', adult);
                                     router.replace(`/d/register/sent?${sent}`);
                                 }}>{t(busy ? 'upload.sending' : 'reg.send')}</button>}>
             {paused && <GrowthPausedBanner/>}
             {grown && <Banner>{t('reg.grownNote', {name: grown.name, when: dayMonth(grown.turns18 ?? TODAY)})}</Banner>}
             {!grown && <SelectField id="rg-who" label={t('reg.who')} value={who} onChange={setWho}
-                         options={[{value: 'minor', label: t('reg.minor'), hint: t('reg.minorHint')}, {
-                             value: 'teen',
-                             label: t('reg.teen'),
-                             hint: t('reg.teenHint', {age: ownAccountAge(currentSchool())})
-                         }, {
-                             value: 'adult',
-                             label: t('reg.adult'),
-                             hint: t('reg.adultHint')
-                         }]}/>}
+                                    options={[{value: 'minor', label: t('reg.minor'), hint: t('reg.minorHint')}, {
+                                        value: 'teen',
+                                        label: t('reg.teen'),
+                                        hint: t('reg.teenHint', {age: ownAccountAge(currentSchool())})
+                                    }, {
+                                        value: 'adult',
+                                        label: t('reg.adult'),
+                                        hint: t('reg.adultHint')
+                                    }]}/>}
             <SelectField id="rg-day" label={t('reg.payDay')} value={day} onChange={setDay}
                          placeholder={t('common.pick')}
                          options={[{value: '15', label: t('reg.day15')}, {value: '30', label: t('reg.day30')}]}
@@ -381,7 +498,7 @@ export function Register() {
                 <>
                     <h2 className="section-title">{t('reg.children')}</h2>
                     {kids.map((name, index) => (
-                        <div key={index} className="row align-end" >
+                        <div key={index} className="row align-end">
                             <div className="grow">
                                 <TextField id={`rg-kid-${index}`} label={t('reg.childN', {n: index + 1})} value={name}
                                            autoComplete="off"
@@ -398,21 +515,28 @@ export function Register() {
                     <button type="button" className="btn btn-secondary" onClick={() => setKids(list => [...list, ''])}>
                         <Icon name="plus"/>{t('reg.addChild')}</button>
                     <h2 className="section-title">{t('reg.guardian')}</h2>
-                    <TextField id="rg-gname" label={t('form.name')} value={guardianName} onChange={event => setGuardianName(event.target.value)} autoComplete="off"/>
-                    <EmailField id="rg-gemail" label={t('signIn.email')} value={guardianEmail} onChange={event => setGuardianEmail(event.target.value)}/>
+                    <TextField id="rg-gname" label={t('form.name')} value={guardianName}
+                               onChange={event => setGuardianName(event.target.value)} autoComplete="off"/>
+                    <EmailField id="rg-gemail" label={t('signIn.email')} value={guardianEmail}
+                                onChange={event => setGuardianEmail(event.target.value)}/>
                     <p className="hint">{t('reg.familyOnce')}</p>
                 </>
             ) : (
                 <>
                     {teen && <h2 className="section-title">{t('reg.teenSelf')}</h2>}
-                    <TextField id="rg-aname" label={t('form.name')} value={adultName} onChange={event => setAdultName(event.target.value)} autoComplete="off"/>
-                    <EmailField id="rg-aemail" label={t('signIn.email')} value={adultEmail} onChange={event => setAdultEmail(event.target.value)}/>
+                    <TextField id="rg-aname" label={t('form.name')} value={adultName}
+                               onChange={event => setAdultName(event.target.value)} autoComplete="off"/>
+                    <EmailField id="rg-aemail" label={t('signIn.email')} value={adultEmail}
+                                onChange={event => setAdultEmail(event.target.value)}/>
                     {teen && (
                         <>
-                            <Check id="rg-old" label={t('reg.teenAge', {age: ownAccountAge(currentSchool())})} checked={oldEnough} onChange={setOldEnough}/>
+                            <Check id="rg-old" label={t('reg.teenAge', {age: ownAccountAge(currentSchool())})}
+                                   checked={oldEnough} onChange={setOldEnough}/>
                             <h2 className="section-title">{t('reg.guardian')}</h2>
-                            <TextField id="rg-tgname" label={t('form.name')} value={guardianName} onChange={event => setGuardianName(event.target.value)} autoComplete="off"/>
-                            <EmailField id="rg-tgemail" label={t('reg.teenGuardianEmail')} value={guardianEmail} onChange={event => setGuardianEmail(event.target.value)}/>
+                            <TextField id="rg-tgname" label={t('form.name')} value={guardianName}
+                                       onChange={event => setGuardianName(event.target.value)} autoComplete="off"/>
+                            <EmailField id="rg-tgemail" label={t('reg.teenGuardianEmail')} value={guardianEmail}
+                                        onChange={event => setGuardianEmail(event.target.value)}/>
                             <p className="hint">{t('reg.teenConsent')}</p>
                         </>
                     )}
@@ -447,7 +571,8 @@ export function RegisterSent() {
             <div className="done">
                 <span className="avatar avatar-lg"><Icon name="mail" size={40}/></span>
                 <p className="big">{t(minor ? 'regSent.bodyMinor' : 'regSent.body', {email: router.query.get('email') ?? ''})}</p>
-                {teen && <p className="muted">{t(router.query.get('guardian') ? 'regSent.teenEmail' : 'regSent.teenPaper', {email: router.query.get('guardian') ?? ''})}</p>}
+                {teen &&
+                    <p className="muted">{t(router.query.get('guardian') ? 'regSent.teenEmail' : 'regSent.teenPaper', {email: router.query.get('guardian') ?? ''})}</p>}
                 <p className="muted">{t('regSent.same')}</p>
                 <p className="muted">{t('regSent.next')}</p>
             </div>
@@ -466,12 +591,18 @@ export function More() {
                 <NavRow label={t('more.rooms')}
                         sub={t('more.roomsSub', {n: roomsHere().filter(r => !r.archived).length})} to="/d/rooms"
                         icon="room"/>
-                <NavRow label={t('more.teachers')} sub={t('more.teachersSub', {n: TEACHERS.filter(teacher => teacher.status === 'active' && teacherSchools(teacher).includes(currentSchool())).length})} to="/d/teachers" icon="people"/>
-                <NavRow label={t('paymentMethods.title')} sub={t('paymentMethods.moreSub')} to="/d/payment-methods" icon="pay"/>
+                <NavRow label={t('more.teachers')}
+                        sub={t('more.teachersSub', {n: TEACHERS.filter(teacher => teacher.status === 'active' && teacherSchools(teacher).includes(currentSchool())).length})}
+                        to="/d/teachers" icon="people"/>
+                <NavRow label={t('paymentMethods.title')} sub={t('paymentMethods.moreSub')} to="/d/payment-methods"
+                        icon="pay"/>
                 <NavRow label={t('more.prices')} sub={t('more.pricesSub')} to="/d/prices" icon="pay"/>
                 <NavRow label={t('tpayRec.title')} sub={toPayLine()} to="/d/teacher-payments" icon="pay"/>
-                <NavRow label={t('more.payRule')} sub={schemeName(payRule(currentSchool()))} to="/d/teacher-pay" icon="chart"/>
-                <NavRow label={t('more.terms')} sub={t('todo.termsSub', {done: termsState().accepted, of: termsState().students})} to="/d/terms" icon="file"/>
+                <NavRow label={t('more.payRule')} sub={schemeName(payRule(currentSchool()))} to="/d/teacher-pay"
+                        icon="chart"/>
+                <NavRow label={t('more.terms')}
+                        sub={t('todo.termsSub', {done: termsState().accepted, of: termsState().students})} to="/d/terms"
+                        icon="file"/>
                 <OwnAccountAgeRow/>
                 <NavRow label={t('more.export')} sub={t('more.exportSub')} to="/d/export" icon="download"/>
             </ul>
@@ -484,8 +615,10 @@ export function More() {
             <ul className="list">
                 {/* Only for a director who teaches here: their students and pay. */}
                 {CLASSES.some(item => item.teacher === STAFF_ME.d && schoolOfClass(item) === currentSchool()) && <>
-                    <NavRow label={t('more.myStudents')} sub={t('more.myStudentsSub')} to="/d/my-students" icon="people"/>
-                    <NavRow label={t('more.myAttendance')} sub={t('more.myAttendanceSub')} to="/d/my-payments" icon="chart"/>
+                    <NavRow label={t('more.myStudents')} sub={t('more.myStudentsSub')} to="/d/my-students"
+                            icon="people"/>
+                    <NavRow label={t('more.myAttendance')} sub={t('more.myAttendanceSub')} to="/d/my-payments"
+                            icon="chart"/>
                 </>}
                 <NavRow label={t('account.title')} sub={t('more.accountSub')} to="/d/account" icon="user"/>
             </ul>
@@ -502,27 +635,42 @@ export function Rooms() {
     const tab = router.query.get('tab') === 'archived' ? 'archived' : 'active';
     const shown = ours.filter(r => r.name.toLowerCase().includes(query.trim().toLowerCase()));
     return (
-        <Screen title={t('more.rooms')} subtitle={many ? t('rooms.count', {n: ours.filter(r => !r.archived).length}) : undefined} back="/d/more" wide fixedList={many}
+        <Screen title={t('more.rooms')}
+                subtitle={many ? t('rooms.count', {n: ours.filter(r => !r.archived).length}) : undefined} back="/d/more"
+                wide fixedList={many}
                 footer={<button type="button" className="btn btn-lg" disabled={paused}
                                 title={paused ? t('billing.growthPaused') : undefined}
-                                onClick={() => router.navigate('/d/rooms/new')}><Icon name="plus"/>{t('rooms.add')}</button>}>
+                                onClick={() => router.navigate('/d/rooms/new')}><Icon name="plus"/>{t('rooms.add')}
+                </button>}>
             {paused && <GrowthPausedBanner/>}
             {many && <SearchField id="rm-search" label={t('list.search')} value={query} onChange={setQuery}
-                                  beside={<Segmented label={t('more.rooms')} value={tab} onChange={value => router.replace(router.withQuery('tab', value === 'active' ? null : value))}
-                                                     options={[{value: 'active', label: t('rooms.tabActive', {n: ours.filter(r => !r.archived).length})}, {value: 'archived', label: t('rooms.tabArchived', {n: ours.filter(r => r.archived).length})}]}/>}/>}
+                                  beside={<Segmented label={t('more.rooms')} value={tab}
+                                                     onChange={value => router.replace(router.withQuery('tab', value === 'active' ? null : value))}
+                                                     options={[{
+                                                         value: 'active',
+                                                         label: t('rooms.tabActive', {n: ours.filter(r => !r.archived).length})
+                                                     }, {
+                                                         value: 'archived',
+                                                         label: t('rooms.tabArchived', {n: ours.filter(r => r.archived).length})
+                                                     }]}/>}/>}
             <div className={many ? 'list-fill' : 'stack'}>
-            <ul className="list">
-                {shown.filter(r => !r.archived && (!many || tab === 'active')).map(r => (
-                    <ListRow key={r.id} title={r.name}
-                             sub={r.classesAtOnce ? t('rooms.capacity', {classes: r.classesAtOnce, students: r.students ?? 0}) : t('rooms.noCapacity')}
-                             onClick={() => router.navigate(`/d/rooms/${r.id}`)}/>
-                ))}
-            </ul>
-            {(!many || tab === 'active') && <p className="hint">{t('rooms.hint')}</p>}
-            {!many && <h2 className="section-title">{t('rooms.archived')}</h2>}
-            <ul className="list">
-                {shown.filter(r => r.archived && (!many || tab === 'archived')).map(r => <ListRow key={r.id} title={r.name} sub={t('rooms.archivedSub')}/>)}
-            </ul>
+                <ul className="list">
+                    {shown.filter(r => !r.archived && (!many || tab === 'active')).map(r => (
+                        <ListRow key={r.id} title={r.name}
+                                 sub={r.classesAtOnce ? t('rooms.capacity', {
+                                     classes: r.classesAtOnce,
+                                     students: r.students ?? 0
+                                 }) : t('rooms.noCapacity')}
+                                 onClick={() => router.navigate(`/d/rooms/${r.id}`)}/>
+                    ))}
+                </ul>
+                {(!many || tab === 'active') && <p className="hint">{t('rooms.hint')}</p>}
+                {!many && <h2 className="section-title">{t('rooms.archived')}</h2>}
+                <ul className="list">
+                    {shown.filter(r => r.archived && (!many || tab === 'archived')).map(r => <ListRow key={r.id}
+                                                                                                      title={r.name}
+                                                                                                      sub={t('rooms.archivedSub')}/>)}
+                </ul>
             </div>
         </Screen>
     );
@@ -541,7 +689,9 @@ export function RoomScreen({id}: { id: string }) {
     const paused = !room && directorGrowthPaused(currentSchool());
     const ahead = room ? futureSessionsIn(room.id) : [];
     const holding = [...new Set(ahead.map(session => session.classId))].map(classId => ({
-        item: classById(classId), first: ahead.find(session => session.classId === classId)?.date ?? TODAY, n: ahead.filter(session => session.classId === classId).length,
+        item: classById(classId),
+        first: ahead.find(session => session.classId === classId)?.date ?? TODAY,
+        n: ahead.filter(session => session.classId === classId).length,
     }));
     const [name, setName] = useState(room?.name ?? '');
     const [classes, setClasses] = useState(room?.classesAtOnce ? String(room.classesAtOnce) : '');
@@ -552,16 +702,28 @@ export function RoomScreen({id}: { id: string }) {
                 note={paused ? t('billing.growthPaused') : named ? undefined : t('rooms.needName')}
                 footer={<>
                     <button type="button" className="btn btn-lg" disabled={paused || !named} onClick={() => {
-                        const fields = {name: name.trim(), classesAtOnce: Number(classes) || undefined, students: Number(students) || undefined};
+                        const fields = {
+                            name: name.trim(),
+                            classesAtOnce: Number(classes) || undefined,
+                            students: Number(students) || undefined
+                        };
                         setup.saveRoom(room?.id, fields);
                         if (room) Object.assign(room, fields);
-                        else ROOMS.push({id: `room-${ROOMS.length + 1}`, school: currentSchool() === 'colibri' ? undefined : currentSchool(), futureSessions: 0, ...fields});
+                        else ROOMS.push({
+                            id: `room-${ROOMS.length + 1}`,
+                            school: currentSchool() === 'colibri' ? undefined : currentSchool(),
+                            futureSessions: 0, ...fields
+                        });
                         toast(t('form.saved'));
                         router.back('/d/rooms');
                     }}>{room ? t('form.saveChanges') : t('rooms.add')}</button>
                     {room && !room.archived && ahead.length === 0 && (
                         <button type="button" className="btn btn-secondary" onClick={async () => {
-                            if (await confirm({title: t('rooms.archiveTitle', {name: room.name}), body: t('rooms.archiveBody'), confirm: t('rooms.archive')})) {
+                            if (await confirm({
+                                title: t('rooms.archiveTitle', {name: room.name}),
+                                body: t('rooms.archiveBody'),
+                                confirm: t('rooms.archive')
+                            })) {
                                 archiveRoom(room.id);
                                 toast(t('rooms.archived1'));
                                 router.back('/d/rooms');
@@ -570,10 +732,13 @@ export function RoomScreen({id}: { id: string }) {
                     )}
                 </>}>
             {paused && <GrowthPausedBanner/>}
-            <TextField id="rm-name" label={t('rooms.name')} value={name} disabled={paused} onChange={event => setName(event.target.value)}/>
+            <TextField id="rm-name" label={t('rooms.name')} value={name} disabled={paused}
+                       onChange={event => setName(event.target.value)}/>
             <div className="two">
-                <NumberField id="rm-classes" label={t('rooms.classesAtOnce')} value={classes} disabled={paused} onChange={event => setClasses(event.target.value.replace(/\D/g, ''))}/>
-                <NumberField id="rm-students" label={t('rooms.students')} value={students} disabled={paused} onChange={event => setStudents(event.target.value.replace(/\D/g, ''))}/>
+                <NumberField id="rm-classes" label={t('rooms.classesAtOnce')} value={classes} disabled={paused}
+                             onChange={event => setClasses(event.target.value.replace(/\D/g, ''))}/>
+                <NumberField id="rm-students" label={t('rooms.students')} value={students} disabled={paused}
+                             onChange={event => setStudents(event.target.value.replace(/\D/g, ''))}/>
             </div>
             <p className="hint">{t('rooms.capacityHint')}</p>
             {room && ahead.length > 0 && (
@@ -582,7 +747,8 @@ export function RoomScreen({id}: { id: string }) {
                     <p className="small">{t('rooms.cantArchiveBody', {n: ahead.length})}</p>
                     <ul className="list">
                         {holding.map(({item, first, n}) => (
-                            <ListRow key={item.id} title={item.name} sub={t('rooms.holdingSub', {n, when: dayMonth(first)})}
+                            <ListRow key={item.id} title={item.name}
+                                     sub={t('rooms.holdingSub', {n, when: dayMonth(first)})}
                                      onClick={() => router.navigate(item.kind === 'weekly' ? `/d/activity/${item.id}?since=${first}` : `/d/activity/${item.id}`)}/>
                         ))}
                     </ul>
@@ -622,29 +788,42 @@ export function Teachers() {
     const rows = (
         <>
             {many && <SearchField id="tc-search" label={t('list.search')} value={query} onChange={setQuery}
-                                  beside={<Segmented label={t('dstu.status')} value={status} onChange={value => router.replace(router.withQuery('status', value === 'active' ? null : value))}
-                                                     options={[{value: 'active', label: t('teachers.tabActive', {n: counts.active})}, {value: 'invited', label: t('teachers.tabInvited', {n: counts.invited})}, {value: 'inactive', label: t('teachers.tabInactive', {n: counts.inactive})}]}/>}/>}
+                                  beside={<Segmented label={t('dstu.status')} value={status}
+                                                     onChange={value => router.replace(router.withQuery('status', value === 'active' ? null : value))}
+                                                     options={[{
+                                                         value: 'active',
+                                                         label: t('teachers.tabActive', {n: counts.active})
+                                                     }, {
+                                                         value: 'invited',
+                                                         label: t('teachers.tabInvited', {n: counts.invited})
+                                                     }, {
+                                                         value: 'inactive',
+                                                         label: t('teachers.tabInactive', {n: counts.inactive})
+                                                     }]}/>}/>}
             <div className="list-fill">
-            <ul className="list">
-                {shown.map(teacher => (
-                    <ListRow key={teacher.id} fixed left={<Avatar name={teacher.name}/>} title={personName(teacher.name)}
-                             sub={classesLine([...new Set(CLASSES.filter(c => c.teacher === teacher.id && schoolOfClass(c) === currentSchool()).map(c => c.name))]) || teacher.email}
-                             chips={<>
-                                 {teacher.director && <Chip>{t('teachers.director')}</Chip>}
-                                 {teacher.status === 'invited' && <Chip tone="uploaded">{t('teachers.invited')}</Chip>}
-                                 {teacher.status === 'inactive' && <Chip>{t('dstu.inactive')}</Chip>}
-                                 {teacher.emergency.length === 0 && teacher.status === 'active' &&
-                                     <Chip tone="warning">{t('teachers.noEmergency')}</Chip>}
-                             </>}
-                             current={teacher.id === picked}
-                             onClick={() => wide ? router.replace(router.withQuery('pick', teacher.id)) : router.navigate(`/d/teachers/${teacher.id}`)}/>
-                ))}
-            </ul>
+                <ul className="list">
+                    {shown.map(teacher => (
+                        <ListRow key={teacher.id} fixed left={<Avatar name={teacher.name}/>}
+                                 title={personName(teacher.name)}
+                                 sub={classesLine([...new Set(CLASSES.filter(c => c.teacher === teacher.id && schoolOfClass(c) === currentSchool()).map(c => c.name))]) || teacher.email}
+                                 chips={<>
+                                     {teacher.director && <Chip>{t('teachers.director')}</Chip>}
+                                     {teacher.status === 'invited' &&
+                                         <Chip tone="uploaded">{t('teachers.invited')}</Chip>}
+                                     {teacher.status === 'inactive' && <Chip>{t('dstu.inactive')}</Chip>}
+                                     {teacher.emergency.length === 0 && teacher.status === 'active' &&
+                                         <Chip tone="warning">{t('teachers.noEmergency')}</Chip>}
+                                 </>}
+                                 current={teacher.id === picked}
+                                 onClick={() => wide ? router.replace(router.withQuery('pick', teacher.id)) : router.navigate(`/d/teachers/${teacher.id}`)}/>
+                    ))}
+                </ul>
             </div>
         </>
     );
     return (
-        <Screen title={t('more.teachers')} subtitle={many ? t('teachers.count', {n: ours.length}) : undefined} back="/d/more" fixedList wide
+        <Screen title={t('more.teachers')} subtitle={many ? t('teachers.count', {n: ours.length}) : undefined}
+                back="/d/more" fixedList wide
                 footer={<button type="button" className="btn btn-lg" disabled={paused}
                                 title={paused ? t('billing.growthPaused') : undefined}
                                 onClick={() => invite.show()}>
@@ -653,7 +832,8 @@ export function Teachers() {
             {paused && <GrowthPausedBanner/>}
             {wide ? (
                 <MasterDetail list={rows}>
-                    {picked ? <TeacherFile key={picked} id={picked} frame={DetailPane}/> : <section className="pane pane-empty"><Empty>{t('teachers.pickOne')}</Empty></section>}
+                    {picked ? <TeacherFile key={picked} id={picked} frame={DetailPane}/> :
+                        <section className="pane pane-empty"><Empty>{t('teachers.pickOne')}</Empty></section>}
                 </MasterDetail>
             ) : rows}
             <Sheet open={invite.open} onClose={invite.close} title={t('teachers.invite')}
@@ -661,7 +841,12 @@ export function Teachers() {
                        {!ready && <p className="hint center">{t('teachers.inviteNeed')}</p>}
                        {paused && <p className="hint center">{t('billing.growthPaused')}</p>}
                        <button type="button" className="btn btn-lg" disabled={paused || !ready} onClick={async () => {
-                           const problem = LIVE.on ? await invitePerson({school: currentSchool(), role: 'teacher', email, fullName: name}) : null;
+                           const problem = LIVE.on ? await invitePerson({
+                               school: currentSchool(),
+                               role: 'teacher',
+                               email,
+                               fullName: name
+                           }) : null;
                            if (problem) return toast(t('live.refused', {reason: problem}));
                            toast(t('teachers.inviteSent'));
                            setName('');
@@ -669,8 +854,10 @@ export function Teachers() {
                            invite.close();
                        }}>{t('teachers.inviteSend')}</button>
                    </>}>
-                <TextField id="ti-name" label={t('form.name')} autoComplete="off" value={name} onChange={event => setName(event.target.value)}/>
-                <EmailField id="ti-email" label={t('signIn.email')} value={email} onChange={event => setEmail(event.target.value)}/>
+                <TextField id="ti-name" label={t('form.name')} autoComplete="off" value={name}
+                           onChange={event => setName(event.target.value)}/>
+                <EmailField id="ti-email" label={t('signIn.email')} value={email}
+                            onChange={event => setEmail(event.target.value)}/>
                 <p className="hint">{t('teachers.inviteHint')}</p>
             </Sheet>
         </Screen>
@@ -696,26 +883,27 @@ function TeacherFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
     const canLeave = teacher.status === 'active' && !teacher.director;
     return (
         <Frame title={teacher.name} subtitle={teacher.email}
-                note={canLeave && ahead.length > 0 ? t('teachers.reassignFirst') : undefined}
-                footer={canLeave ? (
-                    <button type="button" className="btn btn-secondary" disabled={ahead.length > 0} onClick={async () => {
-                        if (await confirm({
-                            title: t('teachers.deactivateTitle', {name: teacher.name}),
-                            body: t('teachers.deactivateBody'),
-                            confirm: t('dstu.deactivate'),
-                        })) {
-                            deactivateTeacher(id);
-                            redraw(n => n + 1);
-                            toast(t('dstu.deactivated'));
-                        }
-                    }}>{t('dstu.deactivate')}</button>
-                ) : teacher.status === 'inactive' ? (
-                    <button type="button" className="btn btn-secondary" onClick={() => {
-                        teacher.status = 'active';
-                        redraw(n => n + 1);
-                        toast(t('dstu.reactivated'));
-                    }}>{t('dstu.reactivate')}</button>
-                ) : undefined}>
+               note={canLeave && ahead.length > 0 ? t('teachers.reassignFirst') : undefined}
+               footer={canLeave ? (
+                   <button type="button" className="btn btn-secondary" disabled={ahead.length > 0}
+                           onClick={async () => {
+                               if (await confirm({
+                                   title: t('teachers.deactivateTitle', {name: teacher.name}),
+                                   body: t('teachers.deactivateBody'),
+                                   confirm: t('dstu.deactivate'),
+                               })) {
+                                   deactivateTeacher(id);
+                                   redraw(n => n + 1);
+                                   toast(t('dstu.deactivated'));
+                               }
+                           }}>{t('dstu.deactivate')}</button>
+               ) : teacher.status === 'inactive' ? (
+                   <button type="button" className="btn btn-secondary" onClick={() => {
+                       teacher.status = 'active';
+                       redraw(n => n + 1);
+                       toast(t('dstu.reactivated'));
+                   }}>{t('dstu.reactivate')}</button>
+               ) : undefined}>
             {teacher.status === 'invited' && (
                 <Banner>
                     <span>{t('teachers.invitedBody')}</span>
@@ -726,7 +914,8 @@ function TeacherFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
             {teacher.status === 'inactive' && <Banner>{t('teachers.inactiveBody')}</Banner>}
             {canLeave && ahead.length > 0 && (
                 <ul className="list">
-                    <NavRow label={t('teachers.reassign')} sub={t('teachers.aheadBody', {n: ahead.length})} to={`/d/teachers/${id}/reassign`} icon="swap"/>
+                    <NavRow label={t('teachers.reassign')} sub={t('teachers.aheadBody', {n: ahead.length})}
+                            to={`/d/teachers/${id}/reassign`} icon="swap"/>
                 </ul>
             )}
             <h2 className="section-title">{t('staff.card')}</h2>
@@ -745,7 +934,8 @@ function TeacherFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
             <p className="hint">{t('staff.directorHint')}</p>
             {teacher.status !== 'invited' && (
                 <ul className="list">
-                    <NavRow label={t('tpaySet.theirPay')} sub={schemeName(payRule(currentSchool()))} to={`/d/teachers/${id}/pay`} icon="chart"/>
+                    <NavRow label={t('tpaySet.theirPay')} sub={schemeName(payRule(currentSchool()))}
+                            to={`/d/teachers/${id}/pay`} icon="chart"/>
                 </ul>
             )}
             <h2 className="section-title">{t('teachers.classes')}</h2>
@@ -777,33 +967,38 @@ export function Reassign({id}: { id: string }) {
     const [since, setSince] = useState(TODAY);
     const missing = classes.filter(c => !to[c.id]).length;
     return (
-        <Screen title={t('teachers.reassign')} subtitle={personName(teacher.name)} back={`/d/teachers/${id}`} nav={false}
+        <Screen title={t('teachers.reassign')} subtitle={personName(teacher.name)} back={`/d/teachers/${id}`}
+                nav={false}
                 note={missing ? t('reassign.pickAll', {n: missing}) : t('sub.hint')}
-                footer={<button type="button" className="btn btn-lg" disabled={missing > 0 || !since} onClick={async () => {
-                    if (await confirm({
-                        title: t('reassign.confirmTitle'),
-                        body: t('reassign.confirmBody', {n: futureSessionsOf(id).filter(session => session.date >= since).length}),
-                        confirm: t('form.saveChanges')
-                    })) {
-                        reassignTeacher(id, to, since);
-                        toast(t('reassign.done'));
-                        router.back(`/d/teachers/${id}`);
-                    }
-                }}>{t('form.saveChanges')}</button>}>
+                footer={<button type="button" className="btn btn-lg" disabled={missing > 0 || !since}
+                                onClick={async () => {
+                                    if (await confirm({
+                                        title: t('reassign.confirmTitle'),
+                                        body: t('reassign.confirmBody', {n: futureSessionsOf(id).filter(session => session.date >= since).length}),
+                                        confirm: t('form.saveChanges')
+                                    })) {
+                                        reassignTeacher(id, to, since);
+                                        toast(t('reassign.done'));
+                                        router.back(`/d/teachers/${id}`);
+                                    }
+                                }}>{t('form.saveChanges')}</button>}>
             <p>{t('reassign.body')}</p>
             <DateField id="ra-from" label={t('reassign.since')} min={TODAY} value={since} onChange={setSince}/>
             {classes.map(c => (
                 <div key={c.id} className="card">
                     <span className="strong">{c.name}</span>
-                    <span className="small muted">{c.slots.map(s => `${weekdayShort(s.weekday)} ${time(s.start)}`).join(', ')}</span>
-                    <SelectField id={`ra-${c.id}`} label={t('sub.newTeacher')} value={to[c.id] ?? ''} placeholder={t('common.pick')}
+                    <span
+                        className="small muted">{c.slots.map(s => `${weekdayShort(s.weekday)} ${time(s.start)}`).join(', ')}</span>
+                    <SelectField id={`ra-${c.id}`} label={t('sub.newTeacher')} value={to[c.id] ?? ''}
+                                 placeholder={t('common.pick')}
                                  onChange={value => setTo(map => ({...map, [c.id]: value}))} options={others}/>
                 </div>
             ))}
             {covering.length > 0 && (
                 <div className="card">
                     <span className="strong">{t('reassign.covering', {n: covering.length})}</span>
-                    <span className="small">{covering.map(session => `${classById(session.classId).name}, ${dayMonth(session.date)}`).join(' · ')}</span>
+                    <span
+                        className="small">{covering.map(session => `${classById(session.classId).name}, ${dayMonth(session.date)}`).join(' · ')}</span>
                     <span className="small muted">{t('reassign.coveringBody')}</span>
                 </div>
             )}
@@ -837,7 +1032,8 @@ export function Prices() {
         <Screen title={t('more.prices')} back="/d/more" wide
                 footer={<button type="button" className="btn btn-lg" disabled={paused}
                                 title={paused ? t('billing.growthPaused') : undefined}
-                                onClick={() => router.navigate('/d/package/new')}><Icon name="plus"/>{t('pack.add')}</button>}>
+                                onClick={() => router.navigate('/d/package/new')}><Icon name="plus"/>{t('pack.add')}
+                </button>}>
             {paused && <GrowthPausedBanner/>}
             <Banner>{t('prices.intro')}</Banner>
             {PRICE_GROUPS.map(group => (
@@ -852,8 +1048,12 @@ export function Prices() {
                                      }) : t('prices.since', {when: dayMonthYear(p.from)})}
                                      right={<span className="big num">{money(p.amount)}</span>}
                                      chips={<>
-                                         {p.next && <Chip tone="important">{t('prices.nextChip', {amount: money(p.next.amount), when: dayMonthYear(p.next.from)})}</Chip>}
-                                         {PACKAGES.find(pack => pack.id === p.id)?.retired && <Chip>{t('pack.retiredChip')}</Chip>}
+                                         {p.next && <Chip tone="important">{t('prices.nextChip', {
+                                             amount: money(p.next.amount),
+                                             when: dayMonthYear(p.next.from)
+                                         })}</Chip>}
+                                         {PACKAGES.find(pack => pack.id === p.id)?.retired &&
+                                             <Chip>{t('pack.retiredChip')}</Chip>}
                                      </>}
                                      onClick={() => p.kind === 'package' ? router.navigate(`/d/package/${p.id}`) : sheet.show(p.id)}/>
                         ))}
@@ -864,7 +1064,15 @@ export function Prices() {
                    footer={<>
                        {!amount && <p className="hint center">{t('prices.needAmount')}</p>}
                        <button type="button" className="btn btn-lg" disabled={!amount || !from} onClick={async () => {
-                           if (await confirm({title: t('prices.confirmTitleWhat', {amount: money(Number(amount)), when: dayMonthYear(from)}), body: t('prices.confirmBody'), confirm: t('prices.confirmButton')})) {
+                           if (await confirm({
+                               title: t('prices.confirmTitleWhat'),
+                               body: <ConfirmFacts rows={[
+                                   [price ? label(price) : t('prices.newAmount'),
+                                       <span className="num">{money(Number(amount))}</span>],
+                                   [t('prices.from'), dayMonthYear(from)],
+                               ]} notes={[t('prices.confirmBody')]}/>,
+                               confirm: t('prices.confirmButton')
+                           })) {
                                if (price) schedulePrice(price.id, Number(amount), from);
                                toast(t('prices.saved'));
                                setAmount('');
@@ -878,8 +1086,12 @@ export function Prices() {
                             amount: money(price.amount),
                             when: dayMonthYear(price.from)
                         })}</p>
-                        <MoneyField id="pr-amount" label={t('prices.newAmount')} value={amount} onChange={event => setAmount(event.target.value.replace(/\D/g, ''))}/>
-                        {price.next && <Banner tone="important" small>{t('prices.nextBody', {amount: money(price.next.amount), when: dayMonthYear(price.next.from)})}</Banner>}
+                        <MoneyField id="pr-amount" label={t('prices.newAmount')} value={amount}
+                                    onChange={event => setAmount(event.target.value.replace(/\D/g, ''))}/>
+                        {price.next && <Banner tone="important" small>{t('prices.nextBody', {
+                            amount: money(price.next.amount),
+                            when: dayMonthYear(price.next.from)
+                        })}</Banner>}
                         <DateField id="pr-from" label={t('prices.from')} min={TODAY} value={from} onChange={setFrom}/>
                         {price.kind === 'fee' && (
                             <TextField id="pr-months" label={t('prices.months')} inputMode="numeric" pattern="[0-9]*"
@@ -891,7 +1103,8 @@ export function Prices() {
                         </Banner>
                         <h3 className="section-title">{t('prices.history')}</h3>
                         <ul className="list">
-                            <ListRow title={money(price.amount)} sub={t('prices.since', {when: dayMonthYear(price.from)})}
+                            <ListRow title={money(price.amount)}
+                                     sub={t('prices.since', {when: dayMonthYear(price.from)})}
                                      right={<Chip tone="confirmed">{t('prices.now')}</Chip>}/>
                             {price.history.map(h => <ListRow key={h.from} title={money(h.amount)}
                                                              sub={t('prices.since', {when: dayMonthYear(h.from)})}/>)}
@@ -936,31 +1149,60 @@ export function PackageForm({id}: { id: string }) {
     const missing = !name.trim() ? t('pack.needName') : !(Number(perWeek) > 0) ? t('pack.needPerWeek') : covers.length === 0 ? t('pack.needClasses') : !pack && !(Number(amount) > 0) ? t('pack.needPrice') : undefined;
     const allOn = covers.length === classes.length;
     return (
-        <Screen title={pack ? priceLabel(price ?? {id, kind: 'package', label: name, amount: 0, from: TODAY, history: []}) : t('pack.add')} back="/d/prices" nav={false}
+        <Screen title={pack ? priceLabel(price ?? {
+            id,
+            kind: 'package',
+            label: name,
+            amount: 0,
+            from: TODAY,
+            history: []
+        }) : t('pack.add')} back="/d/prices" nav={false}
                 note={paused ? t('billing.growthPaused') : missing}
                 footer={<>
                     <button type="button" className="btn btn-lg" disabled={paused || !ready} onClick={async () => {
                         const fields = {label: name.trim(), perWeek: Number(perWeek), classes: covers};
                         if (pack) {
-                            if (holders.length && !await confirm({title: t('pack.confirmEdit'), body: t('pack.confirmEditBody', {n: holders.length}), confirm: t('form.saveChanges')})) return;
+                            if (holders.length && !await confirm({
+                                title: t('pack.confirmEdit'),
+                                body: t('pack.confirmEditBody', {n: holders.length}),
+                                confirm: t('form.saveChanges')
+                            })) return;
                             savePackage(fields, pack.id);
                         } else {
-                            if (!await confirm({title: t('pack.confirmNew', {amount: money(Number(amount))}), body: t('pack.confirmNewBody'), confirm: t('pack.add')})) return;
+                            if (!await confirm({
+                                title: t('pack.confirmNew', {name: name.trim()}),
+                                body: <ConfirmFacts rows={[
+                                    [t('pack.price'), <span className="num">{money(Number(amount))}</span>],
+                                    [t('pack.perWeek'), <span className="num">{perWeek}</span>],
+                                ]} notes={[t('pack.confirmNewBody')]}/>,
+                                confirm: t('pack.add')
+                            })) return;
                             savePackage(fields, undefined, Number(amount));
                         }
                         toast(t('form.saved'));
                         router.back('/d/prices');
                     }}>{pack ? t('form.saveChanges') : t('pack.add')}</button>
                     {pack && !pack.retired && (
-                        <button type="button" className={holders.length ? 'btn btn-secondary' : 'btn btn-danger-outline'} onClick={async () => {
-                            if (await confirm(holders.length
-                                ? {title: t('pack.retireTitle'), body: t('pack.retireBody', {n: holders.length}), confirm: t('pack.retire')}
-                                : {title: t('pack.deleteTitle'), body: t('pack.deleteBody'), confirm: t('pack.delete'), danger: true})) {
-                                removePackage(pack.id);
-                                toast(t(holders.length ? 'pack.retired' : 'pack.deleted'));
-                                router.back('/d/prices');
-                            }
-                        }}>{t(holders.length ? 'pack.retire' : 'pack.delete')}</button>
+                        <button type="button"
+                                className={holders.length ? 'btn btn-secondary' : 'btn btn-danger-outline'}
+                                onClick={async () => {
+                                    if (await confirm(holders.length
+                                        ? {
+                                            title: t('pack.retireTitle'),
+                                            body: t('pack.retireBody', {n: holders.length}),
+                                            confirm: t('pack.retire')
+                                        }
+                                        : {
+                                            title: t('pack.deleteTitle'),
+                                            body: t('pack.deleteBody'),
+                                            confirm: t('pack.delete'),
+                                            danger: true
+                                        })) {
+                                        removePackage(pack.id);
+                                        toast(t(holders.length ? 'pack.retired' : 'pack.deleted'));
+                                        router.back('/d/prices');
+                                    }
+                                }}>{t(holders.length ? 'pack.retire' : 'pack.delete')}</button>
                     )}
                     {pack?.retired && (
                         <button type="button" className="btn btn-secondary" onClick={() => {
@@ -972,18 +1214,24 @@ export function PackageForm({id}: { id: string }) {
                 </>}>
             {paused && <GrowthPausedBanner/>}
             {pack?.retired && <Banner>{t('pack.retiredBody', {n: holders.length})}</Banner>}
-            <TextField id="pk-name" label={t('pack.name')} value={name} disabled={paused} onChange={event => setName(event.target.value)} placeholder={t('pack.namePlaceholder')}/>
-            <NumberField id="pk-week" label={t('pack.perWeek')} value={perWeek} disabled={paused} onChange={event => setPerWeek(event.target.value.replace(/\D/g, ''))} hint={t('pack.perWeekHint')}/>
+            <TextField id="pk-name" label={t('pack.name')} value={name} disabled={paused}
+                       onChange={event => setName(event.target.value)} placeholder={t('pack.namePlaceholder')}/>
+            <NumberField id="pk-week" label={t('pack.perWeek')} value={perWeek} disabled={paused}
+                         onChange={event => setPerWeek(event.target.value.replace(/\D/g, ''))}
+                         hint={t('pack.perWeekHint')}/>
             {pack && price ? (
-                <ListRow title={t('pack.price')} sub={t('pack.priceWhere')} right={<span className="big num">{money(price.amount)}</span>}
+                <ListRow title={t('pack.price')} sub={t('pack.priceWhere')}
+                         right={<span className="big num">{money(price.amount)}</span>}
                          onClick={() => router.navigate(`/d/prices?sheet=price&item=${pack.id}`)}/>
             ) : (
-                <MoneyField id="pk-price" label={t('pack.priceMonth')} value={amount} disabled={paused} onChange={event => setAmount(event.target.value.replace(/\D/g, ''))}/>
+                <MoneyField id="pk-price" label={t('pack.priceMonth')} value={amount} disabled={paused}
+                            onChange={event => setAmount(event.target.value.replace(/\D/g, ''))}/>
             )}
             {pack && <p className="small muted">{t('pack.holders', {n: holders.length})}</p>}
             <div className="section-head">
                 <h2 className="section-title">{t('pack.covers', {n: covers.length, of: classes.length})}</h2>
-                <button type="button" className="btn btn-secondary btn-sm" disabled={paused} onClick={() => setCovers(allOn ? [] : classes.map(item => item.id))}>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={paused}
+                        onClick={() => setCovers(allOn ? [] : classes.map(item => item.id))}>
                     {t(allOn ? 'pack.none' : 'pack.all')}</button>
             </div>
             <div className="day-filter">
@@ -999,7 +1247,8 @@ export function PackageForm({id}: { id: string }) {
                 </div>
             </div>
             {visibleClasses.map(item => (
-                <Check key={item.id} id={`pk-${item.id}`} label={item.name} hint={`${teacherName(item.teacher)} · ${classWhen(item)}`}
+                <Check key={item.id} id={`pk-${item.id}`} label={item.name}
+                       hint={`${teacherName(item.teacher)} · ${classWhen(item)}`}
                        checked={covers.includes(item.id)}
                        disabled={paused}
                        onChange={on => setCovers(list => on ? [...list, item.id] : list.filter(other => other !== item.id))}/>
@@ -1021,19 +1270,28 @@ export function Terms() {
     const [, redraw] = useState(0);
     return (
         <Screen title={t('more.terms')} back="/d/more"
-                footer={<button type="button" className="btn btn-lg" onClick={() => input.current?.click()}><Icon name="upload"/>{t('dterms.upload')}</button>}>
+                footer={<button type="button" className="btn btn-lg" onClick={() => input.current?.click()}><Icon
+                    name="upload"/>{t('dterms.upload')}</button>}>
             <div className="card">
-                <div className="row"><span className="big">{t('terms.version', {n: termsState().version})}</span><Chip tone="confirmed">{t('dterms.current')}</Chip></div>
+                <div className="row"><span className="big">{t('terms.version', {n: termsState().version})}</span><Chip
+                    tone="confirmed">{t('dterms.current')}</Chip></div>
                 <span className="small muted">{t('dterms.uploaded', {when: dayMonthYear(termsState().uploaded)})}</span>
                 <Progress value={termsState().accepted} max={termsState().students}/>
-                <span className="small">{t('todo.termsSub', {done: termsState().accepted, of: termsState().students})}</span>
+                <span className="small">{t('todo.termsSub', {
+                    done: termsState().accepted,
+                    of: termsState().students
+                })}</span>
             </div>
             <input ref={input} type="file" accept="application/pdf" hidden onChange={async event => {
                 const file = event.target.files?.[0];
                 if (!file) return;
                 const ok = await confirm({
                     title: t('dterms.confirmTitle'),
-                    body: t('dterms.confirmBodyFile', {n: termsState().students, file: file.name, version: termsState().version + 1}),
+                    body: t('dterms.confirmBodyFile', {
+                        n: termsState().students,
+                        file: file.name,
+                        version: termsState().version + 1
+                    }),
                     confirm: t('dterms.confirmButton')
                 });
                 event.target.value = '';
@@ -1050,7 +1308,8 @@ export function Terms() {
                 {(showAll ? waiting : waiting.slice(0, 2)).map(name => (
                     <ListRow key={name} left={<Avatar name={name}/>} title={personName(name)} right={<TermsChip/>}/>
                 ))}
-                {!showAll && waiting.length > 2 && <ListRow title={t('dterms.andMore', {n: waiting.length - 2})} onClick={() => setShowAll(true)}/>}
+                {!showAll && waiting.length > 2 &&
+                    <ListRow title={t('dterms.andMore', {n: waiting.length - 2})} onClick={() => setShowAll(true)}/>}
             </ul>
             {showAll && (
                 <button type="button" className="btn btn-secondary btn-sm self-center" aria-controls="terms-waiting"
@@ -1058,7 +1317,9 @@ export function Terms() {
             )}
             <h2 className="section-title">{t('dterms.versions')}</h2>
             <ul className="list">
-                {termsState().earlier.map(item => <ListRow key={item.version} title={t('terms.version', {n: item.version})} sub={dayMonthYear(item.uploaded)}/>)}
+                {termsState().earlier.map(item => <ListRow key={item.version}
+                                                           title={t('terms.version', {n: item.version})}
+                                                           sub={dayMonthYear(item.uploaded)}/>)}
             </ul>
         </Screen>
     );
@@ -1074,18 +1335,24 @@ export function Export() {
     const [busy, setBusy] = useState(false);
     return (
         <Screen note={t('export.logged')} title={t('more.export')} back="/d/more"
-                footer={<button type="button" className="btn btn-lg" disabled={busy || !(people || classes || pay)} onClick={async () => {
-                    if (health && !(await confirm({
-                        title: t('export.healthTitle'),
-                        body: t('export.healthBody'),
-                        confirm: t('export.healthConfirm'),
-                        danger: true
-                    }))) return;
-                    setBusy(true);
-                    const refused = await exportSchool(currentSchool(), {people, classes, payments: pay, health: health && people});
-                    setBusy(false);
-                    toast(refused ? t('live.refused', {reason: refused}) : t('export.done'));
-                }}><Icon name="download"/>{t(busy ? 'export.started' : 'export.button')}</button>}>
+                footer={<button type="button" className="btn btn-lg" disabled={busy || !(people || classes || pay)}
+                                onClick={async () => {
+                                    if (health && !(await confirm({
+                                        title: t('export.healthTitle'),
+                                        body: t('export.healthBody'),
+                                        confirm: t('export.healthConfirm'),
+                                        danger: true
+                                    }))) return;
+                                    setBusy(true);
+                                    const refused = await exportSchool(currentSchool(), {
+                                        people,
+                                        classes,
+                                        payments: pay,
+                                        health: health && people
+                                    });
+                                    setBusy(false);
+                                    toast(refused ? t('live.refused', {reason: refused}) : t('export.done'));
+                                }}><Icon name="download"/>{t(busy ? 'export.started' : 'export.button')}</button>}>
             <p>{t('export.body', {school: SCHOOLS[currentSchool()].name})}</p>
             <div className="card">
                 <Check id="ex-people" label={t('export.people')} checked={people} onChange={setPeople}/>

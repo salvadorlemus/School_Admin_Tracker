@@ -3,7 +3,7 @@
 **Lyra** (`lyra.kokoasoft.com`) is an app for art schools, starting with aerial dance studios (silks,
 hoop, trapeze, pole): register students and teachers, define classes and their schedules, link
 students to the classes they take, and track attendance and payments. Several schools share one app;
-each sees only its own people and records. **Status (v1.17.0)**: every role's screens run on the live
+each sees only its own people and records. **Status (v1.18.0)**: every role's screens run on the live
 Supabase database (`src/live/`), with Helios as the first school; on any other address the same
 screens still run as the clickable prototype with invented data (`src/mock/`), which the real site
 (`VITE_APP_HOST`, `VITE_ADMIN_HOST`) never shows. The data model and rules below are what the
@@ -90,7 +90,8 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
 - `membership`: a person's role in a school (director, teacher, student, guardian) and status
   (invited, active, inactive). One person can hold several, in several schools (a director who
   teaches is director and teacher; a student can take classes in two schools). A student's
-  membership also holds whether they're a minor (set by the director) and their payment day.
+  membership also holds whether they're a minor (set by the director), their payment day, and their
+  `level` (beginner, intermediate, advanced; set by their teachers or a director, `set_student_level`).
 - `guardian_link`: which minors a guardian answers for, in a school (a guardian can have several).
 - `student_card`: per student per school: photo, name, birth date (the age is calculated, never
   stored), health conditions, active or deactivated, and the "everything I wrote is true"
@@ -403,7 +404,11 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    own theme (the children's bloque too), and each bloque's line-up: solos by the school's active
    students, a student in as many bloques as needed, or more than once in one. A director changes a
    line-up, moves a solo to another bloque of the función, or takes a student out of a bloque or of
-   the whole función (its bloques that haven't started). Who evaluates a performer is never picked: it comes
+   the whole función (its bloques that haven't started). Teachers do the same for their own students
+   (`private.my_student`: in one of their classes, or at a session they gave in the 90 days before the
+   bloque), leaving other teachers' students' solos as they were; a director tells every active teacher
+   a función is ready for that (`notify_showcase_teachers`, an in-app notice, from the función's screen).
+   Who evaluates a performer is never picked: it comes
    from attendance, the teachers who gave a session they came to in the 90 days before the slot (the
    substitute, for one they covered), however many they are; a student with no classes in that time
    (new at the school) has theirs picked by the director, which saving requires. Two performances at
@@ -425,7 +430,7 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    sets (included; the school's date decides). Each ticket is one person in one bloque, with its own
    six-character code (no I, O, 0 or 1) and a QR of it (`LYRA-T:CODE`); a purchase of four makes four,
    so whoever arrives shows their own, and a screenshot of a ticket is enough. Sales are recorded,
-   never processed: a student (or guardian, under a child) buys in the app, after a confirmation that
+   never processed: a student (or guardian, under a child), or a teacher under their own name, buys in the app, after a confirmation that
    says exactly what is paid and that there are no refunds, and the purchase waits for its payment
    screenshot (`payment_proof` covering `tickets`, the usual review); confirming it issues the tickets
    and tells the buyer (emailed). The buyer never drops a purchase: once a screenshot is sent it waits for the director, and only a rejected one is sent again; a director can drop one with nothing paid. Nothing is refunded. A director
@@ -450,8 +455,9 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    after its last bloque), a student (the guardian, for each child) rates each teacher they came to at
    least 80% of their classes with in one of the three calendar months before it (enrolled classes:
    that teacher's sessions of them; a package: its sessions a week over the month), once, from 1 to 10
-   on ten things: attendance, punctuality, explaining the exercises, attention in class, listening to
-   doubts, respect, their safety, clear corrections, their progress and the class's atmosphere
+   on eleven things: attendance, punctuality, explaining the exercises, attention in class, listening to
+   doubts, respect, their safety, clear corrections, their progress, the class's atmosphere and whether
+   the exercises are at their level (`difficulty`; ratings made before it have no average for it)
    (`rate_teacher`, the scores as one object). Nobody at the school reads who answered: the table is read only by whoever
    answered, and `teacher_review_results` gives averages and the number of answers, once rating
    closes, to the teacher (their own) and the directors (every teacher's), with no minimum. A daily
@@ -460,17 +466,21 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    teacher's My schedule shows a card while theirs show, and the directors' Today a to-do (cleared
    once they open the función).
 28. **Evaluating performances**: each school sets its evaluation criteria (`evaluation_criterion`:
-   eleven defaults the app names in each language, `key` (technique, artistic expression,
-   musicality, clean movements, stage presence, strength and control, flexibility, posture and
-   alignment, safety on the apparatus, remembering the sequence, costume and character), plus its own typed ones, `name`; removing one
+   ten defaults the app names in each language, `key` (technique, artistic expression,
+   musicality, clean movements, stage presence, strength and control, flexibility, safety on the
+   apparatus, remembering the sequence, costume and character; posture and alignment left them and was
+   archived), plus its own typed ones, `name`; removing one
    archives it, past evaluations keep it). A solo's evaluators (rule 25) score every current criterion
-   from 1 to 10, and may write feedback for the student, from when its bloque starts until a week
-   after, changing it until then (`evaluate_performance`). Nobody at the school sees who scored what:
-   scores are read by the evaluator and the directors only; once the función's last bloque has
-   closed, everyone at the school sees the ranking (`performance_ranking`: per student, the average
-   of all their solos, ties sharing a place), and each student (or guardian) their own averages per
-   criterion and the feedback (`my_performance_results`, without who wrote it), unless a director hid
-   it (`hide_feedback`). The performers (or guardians) get an in-app notice when results are ready.
+   from 1 to 10 (the form shows the student's level), and may write feedback for the student (160
+   characters), from when its bloque starts until the función's last day is over (school's time), changing
+   it until then (`evaluate_performance`). Nobody at the school sees who scored what: scores are read by
+   the evaluator and the directors only. The directors see the ranking as the scores come in, so they
+   can give prizes on the last day; from the day after, everyone at the school sees it, never before
+   (`performance_ranking`: per student, the average of all their solos, placed within their level,
+   ties sharing a place; the screens show the best five of each level, bloques mixing levels), and each
+   student (or guardian) their own averages per criterion and the feedback (`my_performance_results`,
+   without who wrote it), unless a director hid it (`hide_feedback`). The performers (or guardians)
+   get an in-app notice when results are ready.
 29. **Minors with their own account** (`membership.own_account`): from the age each school sets
    (`school.own_account_age`, 14 unless changed), a director registers a minor with their own login
    (`invite_own_account`: the minor's email and their guardian's name, and the guardian's email or
@@ -674,8 +684,8 @@ keeps to the sessions they give, each opening its Session.
   from a date (saved once every class has one); the sessions they covered go back to their
   teacher. A deactivated teacher can be reactivated.
 - **Payments**: screenshots to confirm or reject, one after another (deciding one opens the next),
-  each with the date and time it was sent, to match the bank deposit, and the amount against the
-  plan's price (marked when they differ), shown before the picture; rejecting picks the reason from a
+  each with the date and time it was sent, to match the bank deposit, and the amount (the price the
+  plan was taken at, never typed by the student, so there's nothing to compare it with), shown before the picture; rejecting picks the reason from a
   dropdown (the usual ones, or "Other…" to write it), which is what the student reads;
   registration fees, who's due or overdue.
 - **Pay teachers**: a closed period (text with ▾) with each teacher's calculated pay and where its
@@ -866,8 +876,8 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
   value being entered in a form stays a labelled dropdown; a list's filter is kept in the URL, so
   back from a row finds it still applied; tabs that switch views stay as tabs. Carousels select the card that
   reaches the middle while swiping (or the one tapped), and the screen follows the selected card at once (what
-  it fetches shows a skeleton of its shape meanwhile; anything loaded from the server does, and the
-  prototype stands in for the wait); tapping the
+  it fetches from the server shows a skeleton of its shape meanwhile; what's already loaded shows at
+  once, never behind a made-up pause); tapping the
   selected card again opens it (its class, its session), which the card says at its bottom right,
   with no separate button; the cards keep one size (each line stays on one line, tags are short words, with an icon where it helps (♡ Salud, Términos, $ Pago),
   and a fixed-height row shows two tags and "+N", the file showing all, long names end in
@@ -901,7 +911,9 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
   something first (reading the whole PDF, ticking a box, typing a name) stay off until it's done.
 - **The live app** (`src/live/`): signing in with a real login loads what that person may see
   from Supabase into the same shapes the prototype uses (`load.ts`), so the screens read it unchanged;
-  the screens' changes are sent to the database (`actions.ts`) and everything reloads after each one,
+  the screens' changes are sent to the database (`actions.ts`) and everything reloads after each one
+  (two rounds to the server: every table at once, then the database's computed answers at once; changes
+  close together share one reload),
   so a refused change comes back as it was (shown at the bottom; the database's own message, as it
   is, by the owner's choice). Every role is wired: the director's and teacher's screens and changes,
   the student's and guardian's (classes, enrolling, check-in, uploads, card, tickets, ratings), the

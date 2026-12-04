@@ -4,7 +4,7 @@
 -- classes, where nobody records attendance.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(22);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -66,7 +66,7 @@ insert into showcase_performer (id, slot_id, school_id, student_id, piece) value
 insert into ids values ('solo1', '00000000-0000-0000-0000-000000000701'), ('solo2', '00000000-0000-0000-0000-000000000702');
 
 -- ---- Criteria ----
-select is((select count(*)::int from evaluation_criterion where school_id = pg_temp.id('A') and archived_at is null), 11, 'a school starts with the eleven default criteria');
+select is((select count(*)::int from evaluation_criterion where school_id = pg_temp.id('A') and archived_at is null), 10, 'a school starts with the ten default criteria (posture and alignment left them)');
 select pg_temp.act_as(pg_temp.id('u_t'));
 select throws_ok($$ select public.save_evaluation_criteria(pg_temp.id('A'), '[{"name": "Vestuario"}]') $$, '42501', null, 'only a director sets them');
 select pg_temp.act_as(pg_temp.id('u_dir'));
@@ -92,16 +92,23 @@ select lives_ok($$ select public.evaluate_performance(pg_temp.id('solo1'), pg_te
 select public.evaluate_performance(pg_temp.id('solo2'), pg_temp.scores(6));
 select pg_temp.act_as(pg_temp.id('u_s1'));
 select is((select count(*)::int from performance_evaluation), 0, 'a student never reads the evaluations themselves');
-select is((select count(*)::int from public.performance_ranking(pg_temp.id('show'))), 0, 'no ranking while evaluations are open');
+select is((select count(*)::int from public.performance_ranking(pg_temp.id('show'))), 0, 'no ranking for students while evaluations are open');
+select pg_temp.act_as(pg_temp.id('u_dir'));
+select is((select count(*)::int from public.performance_ranking(pg_temp.id('show'))), 2, 'the directors see it as the scores come in, for the prizes on the last day');
 
--- ---- A week later: closed ----
+-- ---- The day after the función: closed ----
 select pg_temp.act_as(null);
-update showcase_slot set starts_at = now() - interval '8 days', ends_at = now() - interval '8 days' + interval '1 hour' where id = '00000000-0000-0000-0000-0000000007d1';
+update showcase_slot set starts_at = now() - interval '2 days', ends_at = now() - interval '2 days' + interval '1 hour' where id = '00000000-0000-0000-0000-0000000007d1';
 select pg_temp.act_as(pg_temp.id('u_t'));
-select throws_ok($$ select public.evaluate_performance(pg_temp.id('solo1'), pg_temp.scores(1)) $$, '22023', null, 'closed a week after the bloque starts');
+select throws_ok($$ select public.evaluate_performance(pg_temp.id('solo1'), pg_temp.scores(1)) $$, '22023', null, 'closed once the función''s last day is over');
 select pg_temp.act_as(pg_temp.id('u_s2'));
 select is((select array_agg(full_name || ':' || place order by place) from public.performance_ranking(pg_temp.id('show'))), array['u_s1:1', 'u_s2:2'],
     'then everyone at the school sees the ranking, per student');
+select pg_temp.act_as(null);
+update membership set level = 'beginner' where person_id = pg_temp.id('p_s2') and role = 'student';
+select pg_temp.act_as(pg_temp.id('u_s2'));
+select is((select array_agg(full_name || ':' || place || ':' || coalesce(level, '-') order by full_name) from public.performance_ranking(pg_temp.id('show'))),
+    array['u_s1:1:-', 'u_s2:1:beginner'], 'placed within each level: bloques mix levels');
 select pg_temp.act_as(pg_temp.id('u_s1'));
 select is((select (count(*)::int, min(average), max(feedback[1])) from public.my_performance_results(pg_temp.id('show'), pg_temp.id('p_s1'))),
     (3, 9.0::numeric, 'Muy buen trabajo en las subidas'::text), 'the student reads their scores per criterion and the feedback, without who wrote it');
@@ -119,7 +126,7 @@ select private.notify_performance_results();
 select is((select count(*)::int from notification where kind = 'performance_results' and person_id = pg_temp.id('p_s1')), 1, 'the student hears the results are ready, once');
 
 -- ---- Days without classes ----
-select ok(private.no_classes(pg_temp.id('A'), ((now() - interval '8 days') at time zone 'America/Mexico_City')::date), 'a función''s day has no classes');
+select ok(private.no_classes(pg_temp.id('A'), ((now() - interval '2 days') at time zone 'America/Mexico_City')::date), 'a función''s day has no classes');
 insert into school_vacation (school_id, vacation_date, created_by)
 values (pg_temp.id('A'), ((now() + interval '2 days') at time zone 'America/Mexico_City')::date, pg_temp.id('p_dir'));
 select throws_ok($$ insert into attendance (school_id, session_id, person_id, method) values (pg_temp.id('A'), '00000000-0000-0000-0000-0000000007e2', pg_temp.id('p_s1'), 'teacher') $$,

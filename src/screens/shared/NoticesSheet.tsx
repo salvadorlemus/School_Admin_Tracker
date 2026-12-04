@@ -65,20 +65,32 @@ export function NoticesSheet({role, open, onClose, keepNav}: {
                </>}>
             {personal.length > 0 && <h3 className="section-title">{t('notices.forYou')}</h3>}
             <ul className="list">
-                {personal.map(item => (
-                    <li key={item.id} className="list-row">
-                        <span className="grow">
-                            <span className={item.unread ? 'strong' : undefined}>{t(item.text, noticeVars(item.vars))}</span>
-                            <span className="list-row-sub">{dayMonth(item.date)}</span>
-                        </span>
-                        {(several || item.unread) && (
-                            <span className="stack-sm notice-corner">
-                                {several && <SchoolChip school={item.school}/>}
-                                {item.unread && <Chip tone="outline">{t('notices.new')}</Chip>}
+                {personal.map(item => {
+                    const content = (
+                        <>
+                            <span className="grow">
+                                <span className={item.unread ? 'strong' : undefined}>{t(item.text, noticeVars(item.vars))}</span>
+                                <span className="list-row-sub">{dayMonth(item.date)}</span>
                             </span>
-                        )}
-                    </li>
-                ))}
+                            {(several || item.unread) && (
+                                <span className="stack-sm notice-corner">
+                                    {several && <SchoolChip school={item.school}/>}
+                                    {item.unread && <Chip tone="outline">{t('notices.new')}</Chip>}
+                                </span>
+                            )}
+                        </>
+                    );
+                    // A notice about a función opens it.
+                    const showcaseId = 'showcaseId' in item ? item.showcaseId : undefined;
+                    const to = showcaseId ? (role === 'd' ? `/d/showcases/${showcaseId}` : `/${role}/showcase/${showcaseId}`) : undefined;
+                    return (
+                        <li key={item.id}>
+                            {to
+                                ? <button type="button" className="list-row" onClick={() => router.navigate(to)}>{content}<span className="chev"><Icon name="chevron" size={18}/></span></button>
+                                : <div className="list-row">{content}</div>}
+                        </li>
+                    );
+                })}
             </ul>
             {schools.length > 2 && (
                 <h3 className="section-title heading-pick">

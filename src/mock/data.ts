@@ -531,6 +531,9 @@ export function vacationSpan(school: SchoolId, date: string): { from: string; to
 
 export type PlanKind = 'package3' | 'package2' | 'package' | 'monthly' | 'totalpass' | 'wellhub' | 'cash';
 
+export const STUDENT_LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
+export type StudentLevel = typeof STUDENT_LEVELS[number];
+
 export interface Student {
     id: string;
     /** Colibrí when not given. */
@@ -557,6 +560,8 @@ export interface Student {
     /** An enrollment the director hasn't looked at yet: the class and when the student enrolled. */
     newEnrollment?: { what: string; when: string };
     status: 'active' | 'invited' | 'inactive';
+    /** Set by their teachers (or a director): beginner, intermediate or advanced. */
+    level?: StudentLevel;
     health?: string;
     emergency: { name: string; relation: string; phone: string }[];
     pickup?: string[];
@@ -835,6 +840,12 @@ if (STRESS) {
 
 export const studentById = (id: string) => (LIVE.on ? LIVE_STUDENTS : [...STUDENTS, ...AMBAR_STUDENTS, ...HELIOS_STUDENTS]).find(student => student.id === id) ?? (LIVE.on ? LIVE_STUDENTS[0] : STUDENTS[0]);
 
+/** A ticket buyer's or screenshot sender's name: a student, or a teacher who bought their own tickets. */
+export const buyerName = (id: string) => findStudent(id)?.name ?? TEACHERS.find(teacher => teacher.id === id)?.name ?? studentById(id).name;
+
+/** A student by id, or nothing (a teacher's id, say), where studentById's fallback would mislead. */
+export const findStudent = (id: string) => (LIVE.on ? LIVE_STUDENTS : [...STUDENTS, ...AMBAR_STUDENTS, ...HELIOS_STUDENTS]).find(student => student.id === id);
+
 /** A school's students; the sample's unmarked ones are Colibrí's. */
 export const studentsOf = (school: SchoolId): Student[] => LIVE.on ? LIVE_STUDENTS.filter(student => student.school === school)
     : school === 'helios' ? HELIOS_STUDENTS : school === 'ambar' ? AMBAR_STUDENTS : STUDENTS;
@@ -1094,6 +1105,8 @@ export const BOARD: Notice[] = [
 export interface Personal {
     id: string;
     text: TextKey;
+    /** The función it's about: tapping the notice opens it. */
+    showcaseId?: string;
     vars?: Record<string, string>;
     date: string;
     unread?: boolean;
@@ -1105,6 +1118,7 @@ export const PERSONAL: Record<'s' | 'g' | 't' | 'd', Personal[]> = {
         {
             id: 'ps-showcase',
             text: 'personal.showcasePerformer',
+            showcaseId: 'sc-colibri',
             vars: {name: 'Sofía', when: '2026-12-12 17:00'},
             date: '2026-11-23',
             unread: true,

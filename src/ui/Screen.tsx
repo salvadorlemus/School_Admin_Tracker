@@ -1,4 +1,4 @@
-import {useLayoutEffect, useRef, useState, type ReactNode} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import {recallScroll, rememberScroll, useRouter} from '../lib/router';
 import {t, type TextKey} from '../lib/texts';
 import {Icon, type IconName} from './Icon';
@@ -99,6 +99,18 @@ export function Screen({title, subtitle, titleLine, back, onBack, nav = true, fo
     const isTab = items.some(item => item.path === router.path);
     const scroll = useRef<HTMLDivElement>(null);
     const [scrolled, setScrolled] = useState(false);
+    // More below the fold: phones show no scrollbar, so a fade at the bottom says the list goes on.
+    const [moreBelow, setMoreBelow] = useState(false);
+    const measure = () => {
+        const element = fixedList ? scroll.current?.querySelector<HTMLElement>('.list-fill') : scroll.current;
+        if (element) setMoreBelow(element.scrollHeight - element.scrollTop - element.clientHeight > 8);
+    };
+    // After every render (content changes: a day picked, a list filtered) and when the window resizes.
+    useEffect(measure);
+    useEffect(() => {
+        window.addEventListener('resize', measure);
+        return () => window.removeEventListener('resize', measure);
+    }, []);
     const notices = useSheetRoute('notices');
     const card = useSheetRoute('card');
     const school = useCurrentSchool();
@@ -196,9 +208,11 @@ export function Screen({title, subtitle, titleLine, back, onBack, nav = true, fo
                 if (fixedList ? !target.classList.contains('list-fill') : target !== event.currentTarget) return;
                 rememberScroll(router.key, router.path, target.scrollTop);
                 setScrolled(target.scrollTop > 0);
+                measure();
             }}>
                 {children}
             </div>
+            <div className="scroll-more" data-on={moreBelow} aria-hidden="true"/>
             {(footer || note) && (
                 <div className="footer">
                     {note && <p className="hint center">{note}</p>}

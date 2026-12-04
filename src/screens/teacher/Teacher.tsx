@@ -1,3 +1,4 @@
+import {LevelField} from '../shared/Level';
 import {saveStaffCard} from '../../live/cards';
 import {showcasesOn} from '../../mock/showcases';
 import {ShowcaseDayCards} from '../shared/ShowcaseView';
@@ -458,6 +459,7 @@ export function StudentCard({id}: { id: string }) {
     const student = studentById(id);
     return (
         <Screen title={t('card.titleOf')} subtitle={student.name} back="/t/students" nav={false}>
+            <LevelField student={student}/>
             <StudentCardView student={student}/>
             <p className="hint">{t('card.teacherHint')}</p>
         </Screen>
@@ -517,7 +519,6 @@ export function TeacherPayments() {
                             <dt>{t('review.state')}</dt>
                             <dd><ProofChip state={open.state}/></dd>
                         </dl>
-                        <p className="hint">{t('tpay.onlyDirector')}</p>
                     </>
                 )}
             </Sheet>

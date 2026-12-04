@@ -13,7 +13,7 @@ import {dayLong, dayMonth, dayShort, listOf, money, personName, time, timeRange}
 import {useRouter} from '../../lib/router';
 import {classById, classesOf, FAMILY, PRICES, PROOFS, SCHOOLS, schoolOfClass, sessionById, SESSIONS, SOFIA_SCHOOLS, studentById, TODAY, GUARDIAN_KIDS, methodsFor, type Proof, type SchoolId, ME, GUARDIAN_SCHOOLS} from '../../mock/data';
 import {Screen, roleOf} from '../../ui/Screen';
-import {Carousel, Check, EmailField, MenuText, Option, PhoneField, SelectField, Skeleton, TextField, useBriefLoading, useQueryIndex} from '../../ui/Fields';
+import {Carousel, Check, EmailField, MenuText, Option, PhoneField, SelectField, TextField, useQueryIndex} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {ProofChip, SchoolChip, SessionBody, SessionCard} from '../shared/pieces';
@@ -131,7 +131,6 @@ function GuardianHomeBody() {
     const upcoming = SESSIONS.filter(session => classesOf(kid.id).includes(session.classId) && session.date > TODAY && hasClasses(session)).slice(0, 4);
     const [next, setNext] = useQueryIndex('next', upcoming.length);
     const classSheet = useSheetRoute('class');
-    const loading = useBriefLoading('guardian-kid', kid.id);
     return (
         <>
             <h2 className="section-title">{t('home.yourKids')}</h2>
@@ -158,7 +157,7 @@ function GuardianHomeBody() {
                               </>
                           );
                       }}/>
-            {loading ? <><Skeleton rows={2} card/><Skeleton rows={3} card/></> : <>
+            <>
             {due && (
                 <button type="button" className="card card-accent" onClick={() => router.navigate(`/g/upload?plan=${due.key}`)}>
                     <span className="row"><span className="strong">{due.title}</span></span>
@@ -178,7 +177,7 @@ function GuardianHomeBody() {
                               openLabel={() => t('home.openClass')}/>
                 </>
             )}
-            </>}
+            </>
             <ClassSheet id={classSheet.item} student={kid.id} open={classSheet.open} onClose={classSheet.close}/>
         </>
     );
@@ -419,7 +418,6 @@ export function Payments() {
     const proofs = plan ? PROOFS.filter(plan.proofs) : [];
     // Needed while nothing valid covers it: a fee owed, nothing sent yet, or a rejected screenshot.
     const needed = plan ? Boolean(plan.owed) || !plan.state || plan.state === 'rejected' : false;
-    const loading = useBriefLoading('payments', plan?.key ?? '');
     // Nothing to pay yet: a new student, before they choose a class.
     if (!plan) return <Screen title={t('payments.title')}><p className="empty">{t('payments.nothing')}</p></Screen>;
     return (
@@ -456,7 +454,7 @@ export function Payments() {
                           </>
                       )}/>
             <h2 className="section-title">{t('payments.screenshots')}</h2>
-            {loading ? <Skeleton rows={4} card/> : proofs.length === 0 ? <p className="empty">{t('payments.noneYet')}</p> : (
+            {proofs.length === 0 ? <p className="empty">{t('payments.noneYet')}</p> : (
                 <ul className="list">
                     {proofs.map(proof => (
                         <ListRow key={proof.id} title={coversText(proof.covers)}

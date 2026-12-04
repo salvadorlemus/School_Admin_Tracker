@@ -328,6 +328,8 @@ export const HELIOS_STUDENTS: Student[] = ROWS.map((row, index) => {
         since: row.since ?? '2026-0' + (1 + hash(row.id) % 8) + '-0' + (1 + hash(row.name) % 9),
         status: row.until && row.until < '2026-11-26' ? 'inactive' : 'active',
         left: row.until,
+        // Levels their teachers set: the advanced showcase's performers, and a mix for the rest (some none yet).
+        level: ['h-fernanda', 'h-carolina', 'h-natalia'].includes(row.id) ? 'advanced' : minor ? undefined : (['beginner', 'intermediate', undefined] as const)[hash(row.id) % 3],
         termsPending: TERMS_PENDING.has(row.id) || undefined,
         overPlan: row.id === OVER_PLAN.student ? OVER_PLAN.count : undefined,
         // Camila joined this week: the director hasn't seen the enrollment, and the fee isn't paid yet.

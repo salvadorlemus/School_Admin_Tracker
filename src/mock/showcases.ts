@@ -1,5 +1,6 @@
-import {attendanceOf, BOARD, classById, NOW, SESSIONS, setShowcaseDays, studentById, TODAY, type SchoolId} from './data';
+import {attendanceOf, BOARD, classById, classStudents, CLASSES, NOW, PERSONAL, SESSIONS, setShowcaseDays, studentById, studentsHere, TODAY, type SchoolId} from './data';
 import {addDays} from '../lib/format';
+import {perRender} from '../lib/frameCache';
 import {currentSchool} from '../state/school';
 import {setup} from '../live/actions';
 import {LIVE} from '../live/state';
@@ -50,6 +51,8 @@ export interface Showcase {
     presaleUntil?: string;
     /** The fee for coming in to a later bloque once one's own is over (none: nobody comes in late). */
     lateFee?: number;
+    /** When a director last told the teachers it's ready for their students. */
+    teachersNotified?: string;
 }
 
 const slot = (id: string, date: string, start: string, end: string, place: string, seats: number | undefined, theme: string,
@@ -122,10 +125,21 @@ export const performerName = (performer: Performer) => studentById(performer.stu
  */
 export function attendanceEvaluators(student: string, slotDate: string): string[] {
     const from = addDays(slotDate, -90);
-    return [...new Set(SESSIONS.filter(session => session.date >= from && session.date < slotDate && session.status !== 'cancelled'
-        && (attendanceOf(session) ?? []).some(row => row.student === student))
-        .map(session => session.substitute ?? session.teacher ?? classById(session.classId).teacher))];
+    return [...new Set((sessionsAttended().get(student) ?? []).filter(item => item.date >= from && item.date < slotDate).map(item => item.teacher))];
 }
+
+/** Each student's sessions attended (not cancelled), with who gave them: indexed once per render instead of scanned per solo. */
+const sessionsAttended = () => perRender('sessions-attended', () => {
+    const index = new Map<string, { date: string; teacher: string }[]>();
+    for (const session of SESSIONS) {
+        if (session.status === 'cancelled') continue;
+        const rows = attendanceOf(session);
+        if (!rows?.length) continue;
+        const teacher = session.substitute ?? session.teacher ?? classById(session.classId).teacher;
+        for (const row of rows) index.set(row.student, [...(index.get(row.student) ?? []), {date: session.date, teacher}]);
+    }
+    return index;
+});
 
 /** Who evaluates a performer: from attendance, or the teachers picked for a new student. */
 export const evaluatorsOf = (performer: Performer, slotDate: string): string[] =>
@@ -277,6 +291,37 @@ export async function saveSlot(showcaseId: string, item: ShowcaseSlot): Promise<
         if (saved) saved.performers = item.performers;
     }
     return null;
+}
+
+/** A director tells the school's teachers the función is ready for their students (in the app). */
+export async function notifyTeachers(showcase: Showcase): Promise<string | null> {
+    const problem = await setup.notifyShowcaseTeachers(showcase.id);
+    if (problem || LIVE.on) return problem;
+    PERSONAL.t.unshift({id: `lineups-${Date.now()}`, school: showcase.school, date: TODAY, unread: true, text: 'personal.showcaseLineups', showcaseId: showcase.id, vars: {showcase: showcase.name}});
+    showcase.teachersNotified = TODAY;
+    return null;
+}
+
+/** A teacher's save: only the bloque's line-up (its day, times and place are the directors'). */
+export async function saveLineUp(showcaseId: string, slotId: string, performers: Performer[]): Promise<string | null> {
+    const problem = await setup.saveShowcasePerformers(slotId, performers);
+    if (problem || LIVE.on) return problem;
+    const slot = showcaseById(showcaseId)?.slots.find(item => item.id === slotId);
+    if (slot) slot.performers = performers;
+    return null;
+}
+
+/**
+ * A teacher's own students for a bloque, the ones whose solos they can add and change: in one of their
+ * classes, or at a session they gave in the 90 days before it (the ones they evaluate). The database
+ * checks the same.
+ */
+export function teacherStudents(teacher: string, slotDate: string): Set<string> {
+    return perRender(`teacher-students:${teacher}:${slotDate}`, () => {
+        const taught = CLASSES.filter(item => item.teacher === teacher).flatMap(item => classStudents(item.id));
+        const came = studentsHere().filter(student => attendanceEvaluators(student.id, slotDate).includes(teacher)).map(student => student.id);
+        return new Set([...taught, ...came]);
+    });
 }
 
 export async function removeSlot(showcaseId: string, slotId: string): Promise<string | null> {

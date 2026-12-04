@@ -1,8 +1,8 @@
 import {useState} from 'react';
 import {t} from '../../lib/texts';
-import {dayLong, dayShort, personName, timeRange} from '../../lib/format';
+import {addDays, dayLong, dayShort, personName, timeRange} from '../../lib/format';
 import {useEntryState, useRouter} from '../../lib/router';
-import {BOARD_READERS, STAFF_ME, studentById, teacherName, TODAY, type SchoolId} from '../../mock/data';
+import {BOARD_READERS, STAFF_ME, STUDENT_LEVELS, studentById, teacherName, TODAY, type SchoolId, type StudentLevel} from '../../mock/data';
 import {performerName, showcasesHere, type Showcase} from '../../mock/showcases';
 import {
     criteriaOf,
@@ -26,8 +26,9 @@ import {
 import {currentSchool} from '../../state/school';
 import {SCALE} from './Reviews';
 import {ShowcaseCard} from './pieces';
+import {levelText} from './Level';
 import {Screen} from '../../ui/Screen';
-import {Empty, ListRow, Segmented, TextArea, TextField} from '../../ui/Fields';
+import {Empty, ListRow, MenuText, Segmented, TextArea, TextField} from '../../ui/Fields';
 import {Banner, Chip, Parts} from '../../ui/Display';
 import {Icon} from '../../ui/Icon';
 import {useConfirm, useToast} from '../../ui/Layers';
@@ -90,6 +91,7 @@ export function EvaluatePerformance({id, performerId}: { id: string; performerId
         return <Screen title={t('eval.title')} back={back} nav={false}><Empty>{t('eval.closed')}</Empty></Screen>;
     }
     const criteria = criteriaOf(found.showcase.school);
+    const level = studentById(found.performer.student).level;
     const missing = criteria.filter(item => !scores[item.id]).length;
     return (
         <Screen title={personName(performerName(found.performer))}
@@ -106,6 +108,10 @@ export function EvaluatePerformance({id, performerId}: { id: string; performerId
                     }}>{t('form.saveChanges')}</button>
                 </>}>
             {problem && <Banner tone="error" role="alert">{problem}</Banner>}
+            <p className="row-start small">
+                <span>{t('level.title')}:</span>
+                <span className="strong">{level ? levelText(level) : t('level.none')}</span>
+            </p>
             <p className="small">{t('eval.anonymous', {when: dayLong(evaluationsClose(found.showcase))})}</p>
             {criteria.map(item => (
                 <section key={item.id} className="stack-sm">
@@ -116,23 +122,40 @@ export function EvaluatePerformance({id, performerId}: { id: string; performerId
                 </section>
             ))}
             <p className="hint">{t('reviews.scale')}</p>
-            <TextArea id="eval-feedback" label={t('eval.feedback')} hint={t('eval.feedbackHint')} value={feedback} onChange={setFeedback} rows={4}/>
+            <TextArea id="eval-feedback" label={t('eval.feedback')} hint={t('eval.feedbackHint')} value={feedback} onChange={setFeedback} rows={4} maxLength={160}/>
         </Screen>
     );
 }
 
+/** The levels in the order their places show, the students without one last. */
+const LEVEL_ORDER = [...STUDENT_LEVELS].reverse();
+/** How many places each level shows: the best five, for the prizes. */
+const TOP = 5;
+
 /**
- * The ranking once the función's evaluations have closed, for everyone at the school: each student by
- * the average of their solos. The reader's own (or their children's) are marked.
+ * The best five of each level (bloques mix levels, and each level has its prizes), by the average of
+ * their solos: for everyone at the school once the función's evaluations have closed, and for the
+ * directors (`live`) as the scores come in. The reader's own (or their children's) are marked.
  */
-export function RankingSection({showcase, mine = []}: { showcase: Showcase; mine?: string[] }) {
-    const rows = ranking(showcase, studentShort);
+export function RankingSection({showcase, mine = [], live = false}: { showcase: Showcase; mine?: string[]; live?: boolean }) {
+    const router = useRouter();
+    const rows = ranking(showcase, studentShort, live);
     if (rows.length === 0) return null;
+    // One level at a time, picked from the heading ("Los mejores · Avanzado ▾"), kept in the URL.
+    const levels = [...LEVEL_ORDER, undefined].filter(level => rows.some(row => row.level === level));
+    const key = (level: StudentLevel | undefined) => level ?? 'none';
+    const level = levels.find(item => key(item) === router.query.get('level')) ?? levels[0];
+    const shown = rows.filter(row => row.level === level && row.place <= TOP);
     return (
         <>
-            <h2 className="section-title">{t('eval.ranking')}</h2>
+            <h2 className="section-title heading-pick">{t('eval.best')}
+                <MenuText id="ranking-level" label={t('level.title')} value={key(level)}
+                          options={levels.map(item => ({value: key(item), label: item ? levelText(item) : t('level.none')}))}
+                          onChange={value => router.replace(router.withQuery('level', value))}/>
+            </h2>
+            {live && <p className="small">{t('eval.liveRanking', {when: dayLong(addDays(evaluationsClose(showcase), 1))})}</p>}
             <ol className="list">
-                {rows.map(row => (
+                {shown.map(row => (
                     <li key={row.student} className={mine.includes(row.student) ? 'list-row list-row-mine' : 'list-row'}>
                         <span className="rank num">{row.place}</span>
                         <span className="grow list-row-title">{personName(row.name)}</span>
@@ -189,8 +212,9 @@ export function ResultsCard({role}: { role: 's' | 'g' }) {
 }
 
 /**
- * The directors' view on a función: while evaluations are open, how far they are; once closed, the
- * ranking and every piece of feedback with who wrote it, each of which they can hide from the student.
+ * The directors' view on a función: while evaluations are open, how far they are; and from its first
+ * bloque, the ranking as it comes in (prizes are given on the last day) and every piece of feedback
+ * with who wrote it, each of which they can hide before the students read it.
  */
 export function DirectorEvaluations({showcase}: { showcase: Showcase }) {
     const confirm = useConfirm();
@@ -200,16 +224,9 @@ export function DirectorEvaluations({showcase}: { showcase: Showcase }) {
     // Nothing to show before its first bloque starts.
     if (!showcase.slots.some(slot => slot.date <= TODAY)) return null;
     const performers = new Set(showcase.slots.flatMap(slot => slot.performers.map(performer => performer.id)));
-    if (!evaluationsClosed(showcase)) {
-        const progress = evaluationProgress(showcase);
-        if (progress.of === 0) return null;
-        return (
-            <>
-                <h2 className="section-title">{t('eval.title')}</h2>
-                <p className="small">{t('eval.progress', {done: progress.done, of: progress.of, when: dayLong(evaluationsClose(showcase))})}</p>
-            </>
-        );
-    }
+    const open = !evaluationsClosed(showcase);
+    const progress = evaluationProgress(showcase);
+    if (open && progress.of === 0) return null;
     const notes = EVALUATIONS.filter(item => performers.has(item.performerId) && item.feedback);
     const toggle = async (item: Evaluation) => {
         if (!await confirm(item.hidden
@@ -222,13 +239,20 @@ export function DirectorEvaluations({showcase}: { showcase: Showcase }) {
     };
     return (
         <>
-            <RankingSection showcase={showcase}/>
+            {open && (
+                <>
+                    <h2 className="section-title">{t('eval.title')}</h2>
+                    <p className="small">{t('eval.progress', {done: progress.done, of: progress.of, when: dayLong(evaluationsClose(showcase))})}</p>
+                </>
+            )}
+            <RankingSection showcase={showcase} live={open}/>
             {problem && <Banner tone="error" role="alert">{problem}</Banner>}
             {notes.length > 0 && (
                 <>
                     <h2 className="section-title">{t('eval.feedbackTitle')}</h2>
                     <p className="small">{t('eval.feedbackHow')}</p>
-                    <ul className="list">
+                    {/* A long list scrolls in its own box, so the screen below it stays in reach. */}
+                    <ul className="list list-max-5">
                         {notes.map(item => {
                             const found = performerById(item.performerId);
                             return (

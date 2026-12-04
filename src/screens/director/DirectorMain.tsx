@@ -22,15 +22,69 @@ import {
     weekdayShort
 } from '../../lib/format';
 import {useRouter} from '../../lib/router';
-import {classById, CLASSES, hasClasses, noClasses, isVacationDate, PRICES, schoolOfClass, schoolOfSession, PROOFS, REVIEWED, roomName, SCHOOLS, sessionById, SESSIONS, sessionsOn, studentById,
-    teacherName, TEACHERS, TODAY, NOW, STRESS, STUDENTS, type SchoolClass, type Session, teacherSchools, isPass, roomsHere, studentsHere, pricesHere, type Student, STAFF_ME} from '../../mock/data';
+import {
+    classById,
+    CLASSES,
+    hasClasses,
+    noClasses,
+    isVacationDate,
+    schoolOfClass,
+    schoolOfSession,
+    PROOFS,
+    REVIEWED,
+    roomName,
+    SCHOOLS,
+    sessionById,
+    SESSIONS,
+    sessionsOn,
+    buyerName, findStudent, studentById,
+    teacherName,
+    TEACHERS,
+    TODAY,
+    NOW,
+    STRESS,
+    STUDENTS,
+    type SchoolClass,
+    type Session,
+    teacherSchools,
+    isPass,
+    roomsHere,
+    studentsHere,
+    pricesHere,
+    type Student,
+    STAFF_ME
+} from '../../mock/data';
 import {Screen} from '../../ui/Screen';
 import {useWide} from '../../ui/media';
-import {Avatar, Carousel, Check, DateField, Empty, ListRow, NumberField, SearchField, Segmented, SelectField, TextField, TimeField, useQueryIndex} from '../../ui/Fields';
+import {
+    Avatar,
+    Carousel,
+    Check,
+    DateField,
+    Empty,
+    ListRow,
+    NumberField,
+    SearchField,
+    Segmented,
+    SelectField,
+    TextField,
+    TimeField,
+    useQueryIndex,
+} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {resultsToDo} from '../shared/Reviews';
-import {DoneMessage, DotLegend, GrowthPausedBanner, NoClassesBanner, ProofChip, SessionCard, SessionBody, sessionDot, ShowcaseCard} from '../shared/pieces';
+import {
+    DoneMessage,
+    DotLegend,
+    GrowthPausedBanner,
+    NoClassesBanner,
+    ProofChip,
+    SessionCard,
+    SessionBody,
+    sessionDot,
+    ShowcaseCard
+} from '../shared/pieces';
 import {billingOf, directorGrowthPaused, proofReviewPressure} from '../../mock/admin';
 import {byOldest, isDefaultMethod, schoolMethods, waitingOverADay, type PaymentMethod} from '../../mock/data';
 import {savePaymentMethods} from '../../mock/changes';
@@ -38,7 +92,22 @@ import {trackEvent} from '../../lib/analytics';
 import {SummaryView} from './Insights';
 import {paymentState, payRule, periodsOf, teacherPay} from '../../mock/pay';
 import {coversText, methodText, planText} from '../shared/labels';
-import {cancelSession, changeTeacher, createClass, decideProof, FEES_DONE, GROWN, SEEN, termsState, editClass, endClass, giveToSubstitute, moveSession, teacherOf, type ClassFields} from '../../mock/changes';
+import {
+    cancelSession,
+    changeTeacher,
+    createClass,
+    decideProof,
+    FEES_DONE,
+    GROWN,
+    SEEN,
+    termsState,
+    editClass,
+    endClass,
+    giveToSubstitute,
+    moveSession,
+    teacherOf,
+    type ClassFields
+} from '../../mock/changes';
 import {Banner, Chip, Progress, Parts} from '../../ui/Display';
 import {NEW_SCHOOL, SAMPLE_IDS} from '../../mock/samples';
 
@@ -72,25 +141,96 @@ export function Dashboard() {
     const flaggedPay = payStates.filter(row => row.state === 'flagged');
     const unpaidPay = payStates.filter(row => row.state === 'unpaid');
     const todos: { title: string; sub: string; to: string; chip?: JSX.Element }[] = [
-        ...(pendingProofs.length ? [{title: t('todo.proofs', {n: pendingProofs.length}), sub: oldestPendingProof
-            ? t('todo.proofOldest', {name: personName(studentById(oldestPendingProof.student).name), when: dayMonth(oldestPendingProof.sent)})
-            : '', to: `/d/payments/review/${oldestPendingProof?.id ?? pendingProofs[0].id}`, chip: <Chip tone="uploaded">{pendingProofs.length}</Chip>}] : []),
-        ...(flaggedPay.length ? [{title: t('todo.payFlagged', {n: flaggedPay.length}), sub: flaggedPay.map(row => personName(row.teacher.name)).join(' · '), to: `/d/teachers/${flaggedPay[0].teacher.id}/pay?period=${lastClosed?.from}`}] : []),
-        ...(unpaidPay.length ? [{title: t('todo.payTeachers', {n: unpaidPay.length}), sub: lastClosed ? t('pay.periodPaid', {from: Number(lastClosed.from.slice(8)), to: dayMonth(lastClosed.to), payday: dayMonth(lastClosed.payday)}) : '', to: '/d/teacher-payments'}] : []),
-        ...(!colibri || FEES_DONE.has('hector') ? [] : [{title: t('todo.fee', {n: 1}), sub: `Héctor Navarro · ${money(800)}`, to: '/d/payments?tab=fees'}]),
-        ...(!colibri || SEEN.has('over:regina') ? [] : [{title: t('todo.overPlan', {n: 1}), sub: t('todo.overPlanSub', {name: personName(studentById(SAMPLE_IDS.overPlan).name), count: '5 / 4'}), to: '/d/students/regina'}]),
+        ...(pendingProofs.length ? [{
+            title: t('todo.proofs', {n: pendingProofs.length}),
+            sub: oldestPendingProof
+                ? t('todo.proofOldest', {
+                    name: personName(studentById(oldestPendingProof.student).name),
+                    when: dayMonth(oldestPendingProof.sent)
+                })
+                : '',
+            to: `/d/payments/review/${oldestPendingProof?.id ?? pendingProofs[0].id}`,
+            chip: <Chip tone="uploaded">{pendingProofs.length}</Chip>
+        }] : []),
+        ...(flaggedPay.length ? [{
+            title: t('todo.payFlagged', {n: flaggedPay.length}),
+            sub: flaggedPay.map(row => personName(row.teacher.name)).join(' · '),
+            to: `/d/teachers/${flaggedPay[0].teacher.id}/pay?period=${lastClosed?.from}`
+        }] : []),
+        ...(unpaidPay.length ? [{
+            title: t('todo.payTeachers', {n: unpaidPay.length}),
+            sub: lastClosed ? t('pay.periodPaid', {
+                from: Number(lastClosed.from.slice(8)),
+                to: dayMonth(lastClosed.to),
+                payday: dayMonth(lastClosed.payday)
+            }) : '',
+            to: '/d/teacher-payments'
+        }] : []),
+        ...(!colibri || FEES_DONE.has('hector') ? [] : [{
+            title: t('todo.fee', {n: 1}),
+            sub: `Héctor Navarro · ${money(800)}`,
+            to: '/d/payments?tab=fees'
+        }]),
+        ...(!colibri || SEEN.has('over:regina') ? [] : [{
+            title: t('todo.overPlan', {n: 1}),
+            sub: t('todo.overPlanSub', {name: personName(studentById(SAMPLE_IDS.overPlan).name), count: '5 / 4'}),
+            to: '/d/students/regina'
+        }]),
         // The other schools' to-dos come from their own records.
-        ...(!colibri && feesOwed.length ? [{title: t('todo.fee', {n: feesOwed.length}), sub: `${feesOwed.map(s => personName(s.name)).join(' · ')} · ${money(fee)}`, to: '/d/payments?tab=fees'}] : []),
-        ...(colibri ? [] : here.filter(s => s.overPlan && !SEEN.has(`over:${s.id}`)).map(s => ({title: t('todo.overPlan', {n: 1}), sub: t('todo.overPlanSub', {name: personName(s.name), count: s.overPlan ?? ''}), to: `/d/students/${s.id}`}))),
-        ...(!colibri || SEEN.has('card:sofia') ? [] : [{title: t('todo.cardChanged', {n: 1}), sub: t('todo.cardChangedSub', {name: personName(studentById(SAMPLE_IDS.cardChanged).name), when: dayMonth('2026-11-24')}), to: '/d/students/sofia?tab=log'}]),
-        ...[...GROWN].map(id => ({title: t('todo.deleteMinor', {name: personName(studentById(id).name)}), sub: t('todo.deleteMinorSub'), to: `/d/students/${id}/delete`})),
-        ...(!colibri || GROWN.has('emilio') ? [] : [{title: t('todo.turns18', {n: 1}), sub: t('todo.turns18Sub', {name: personName(studentById(SAMPLE_IDS.turns18).name), when: dayMonth('2026-11-29')}), to: '/d/students/emilio'}]),
-        ...(newOnes.length ? [{title: t('todo.newEnrollments', {n: newOnes.length}), sub: t('todo.newEnrollmentsSub', {names: newOnes.map(s => `${personName(s.name)} (${s.newEnrollment?.what})`).join(' · ')}), to: '/d/students?new=1'}] : []),
+        ...(!colibri && feesOwed.length ? [{
+            title: t('todo.fee', {n: feesOwed.length}),
+            sub: `${feesOwed.map(s => personName(s.name)).join(' · ')} · ${money(fee)}`,
+            to: '/d/payments?tab=fees'
+        }] : []),
+        ...(colibri ? [] : here.filter(s => s.overPlan && !SEEN.has(`over:${s.id}`)).map(s => ({
+            title: t('todo.overPlan', {n: 1}),
+            sub: t('todo.overPlanSub', {name: personName(s.name), count: s.overPlan ?? ''}),
+            to: `/d/students/${s.id}`
+        }))),
+        ...(!colibri || SEEN.has('card:sofia') ? [] : [{
+            title: t('todo.cardChanged', {n: 1}),
+            sub: t('todo.cardChangedSub', {
+                name: personName(studentById(SAMPLE_IDS.cardChanged).name),
+                when: dayMonth('2026-11-24')
+            }),
+            to: '/d/students/sofia?tab=log'
+        }]),
+        ...[...GROWN].map(id => ({
+            title: t('todo.deleteMinor', {name: personName(studentById(id).name)}),
+            sub: t('todo.deleteMinorSub'),
+            to: `/d/students/${id}/delete`
+        })),
+        ...(!colibri || GROWN.has('emilio') ? [] : [{
+            title: t('todo.turns18', {n: 1}),
+            sub: t('todo.turns18Sub', {
+                name: personName(studentById(SAMPLE_IDS.turns18).name),
+                when: dayMonth('2026-11-29')
+            }),
+            to: '/d/students/emilio'
+        }]),
+        ...(newOnes.length ? [{
+            title: t('todo.newEnrollments', {n: newOnes.length}),
+            sub: t('todo.newEnrollmentsSub', {names: newOnes.map(s => `${personName(s.name)} (${s.newEnrollment?.what})`).join(' · ')}),
+            to: '/d/students?new=1'
+        }] : []),
         ...resultsToDo(),
-        ...(termsState().waiting.length ? [{title: t('todo.terms', {n: termsState().version}), sub: t('todo.termsSub', {done: termsState().accepted, of: termsState().students}), to: '/d/terms', chip: <Chip tone="terms">{termsState().waiting.length}</Chip>}] : []),
+        ...(termsState().waiting.length ? [{
+            title: t('todo.terms', {n: termsState().version}),
+            sub: t('todo.termsSub', {done: termsState().accepted, of: termsState().students}),
+            to: '/d/terms',
+            chip: <Chip tone="terms">{termsState().waiting.length}</Chip>
+        }] : []),
         ...(STRESS && colibri ? STUDENTS.filter(student => student.id.startsWith('st')).filter(student => !SEEN.has(`${Number(student.id.slice(2)) % 2 ? 'card' : 'new'}:${student.id}`)).map(student => Number(student.id.slice(2)) % 2
-            ? {title: t('todo.cardChanged', {n: 1}), sub: t('todo.cardChangedSub', {name: personName(student.name), when: dayMonth('2026-11-25')}), to: `/d/students/${student.id}?tab=log`}
-            : {title: t('todo.newEnrollments', {n: 1}), sub: t('todo.newEnrollmentsSub', {names: personName(student.name)}), to: `/d/students/${student.id}`}) : []),
+            ? {
+                title: t('todo.cardChanged', {n: 1}),
+                sub: t('todo.cardChangedSub', {name: personName(student.name), when: dayMonth('2026-11-25')}),
+                to: `/d/students/${student.id}?tab=log`
+            }
+            : {
+                title: t('todo.newEnrollments', {n: 1}),
+                sub: t('todo.newEnrollmentsSub', {names: personName(student.name)}),
+                to: `/d/students/${student.id}`
+            }) : []),
     ];
     // A wide desktop window shows every session of the day as a tile, beside the to-dos.
     const wide = useWide();
@@ -113,75 +253,94 @@ export function Dashboard() {
             )}
             {billingDue && (
                 <Banner tone={platformBilling.billing === 'late' ? 'error' : 'warning'}>
-                    <span className="strong">{platformBilling.billing === 'late' ? t('billing.overdueTitle') : t('billing.dueSoonTitle')}</span>
+                    <span
+                        className="strong">{platformBilling.billing === 'late' ? t('billing.overdueTitle') : t('billing.dueSoonTitle')}</span>
                     <span className="small">{billingDue}</span>
                 </Banner>
             )}
-            <Segmented label={t('dash.title')} value={view} onChange={value => router.replace(router.withQuery('view', value === 'today' ? null : value))}
-                       options={[{value: 'today', label: t('dash.viewToday')}, {value: 'summary', label: t('dash.viewSummary')}]}/>
+            <Segmented label={t('dash.title')} value={view}
+                       onChange={value => router.replace(router.withQuery('view', value === 'today' ? null : value))}
+                       options={[{value: 'today', label: t('dash.viewToday')}, {
+                           value: 'summary',
+                           label: t('dash.viewSummary')
+                       }]}/>
             {view === 'summary' ? <SummaryView/> : (
-            <>
-            {/* A función day: checking and selling tickets one tap away, not under More. */}
-            {showcasesOn(TODAY).map(({showcase, slots}) => (
-                <article key={showcase.id} className="card card-showcase">
-                    <button type="button" className="card-link" onClick={() => router.navigate(`/d/showcases/${showcase.id}?tab=tickets`)}>
-                        <span className="small"><Icon name="star" size={12}/> {t('dash.showcaseToday')}</span>
-                        <span className="strong">{showcase.name}</span>
-                        <span className="small">{`${timeRange(slots[0].start, slots.at(-1)?.end ?? slots[0].end)} · ${t('showcase.slotsCount', {n: slots.length})}`}</span>
-                    </button>
-                    {showcase.ticketPrice !== undefined && (
-                        <div className="btn-row">
-                            <button type="button" className="btn" onClick={() => router.navigate(`/d/showcases/${showcase.id}/door`)}>
-                                <Icon name="scan"/>{t('tickets.scan')}</button>
-                            <button type="button" className="btn btn-secondary"
-                                    onClick={() => router.navigate(`/d/showcases/${showcase.id}?${new URLSearchParams({tab: 'tickets', sheet: 'sell'})}`)}>
-                                <Icon name="plus"/>{t('btn.sell')}</button>
-                        </div>
-                    )}
-                </article>
-            ))}
-            <div className="columns">
-            <section className="column">
-            <div className="section-head">
-                <h2 className="section-title">{t('dash.today', {n: today.length})}</h2>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => router.navigate('/d/calendar')}>{t('dash.calendar')}</button>
-            </div>
-            {wide ? (
-                <div className="tile-grid">
-                    {today.map(session => (
-                        <button key={session.id} type="button" className="carousel-card"
-                                onClick={() => router.navigate(`/d/session/${session.id}`)}>
-                            <SessionBody session={session} extra={sessionExtra(session)}/>
-                        </button>
+                <>
+                    {/* A función day: checking and selling tickets one tap away, not under More. */}
+                    {showcasesOn(TODAY).map(({showcase, slots}) => (
+                        <article key={showcase.id} className="card card-showcase">
+                            <button type="button" className="card-link"
+                                    onClick={() => router.navigate(`/d/showcases/${showcase.id}?tab=tickets`)}>
+                                <span className="small"><Icon name="star" size={12}/> {t('dash.showcaseToday')}</span>
+                                <span className="strong">{showcase.name}</span>
+                                <span
+                                    className="small">{`${timeRange(slots[0].start, slots.at(-1)?.end ?? slots[0].end)} · ${t('showcase.slotsCount', {n: slots.length})}`}</span>
+                            </button>
+                            {showcase.ticketPrice !== undefined && (
+                                <div className="btn-row">
+                                    <button type="button" className="btn"
+                                            onClick={() => router.navigate(`/d/showcases/${showcase.id}/door`)}>
+                                        <Icon name="scan"/>{t('tickets.scan')}</button>
+                                    <button type="button" className="btn btn-secondary"
+                                            onClick={() => router.navigate(`/d/showcases/${showcase.id}?${new URLSearchParams({
+                                                tab: 'tickets',
+                                                sheet: 'sell'
+                                            })}`)}>
+                                        <Icon name="plus"/>{t('btn.sell')}</button>
+                                </div>
+                            )}
+                        </article>
                     ))}
-                </div>
-            ) : (
-                <Carousel label={t('dash.today', {n: today.length})} items={today} selected={picked} onSelect={setPicked} keyOf={session => session.id}
-                          onOpen={index => router.navigate(`/d/session/${today[index].id}`)} openLabel={() => t('dash.openSession')}
-                          render={session => <SessionBody session={session} extra={sessionExtra(session)}/>}/>
-            )}
-            </section>
-            <section className="column">
-            <h2 className="section-title">{t('dash.todoN', {n: todos.length})}</h2>
-            <ul className="list">
-                {todos.slice(0, FEW).map((todo, index) => (
-                    <ListRow key={index} fixed title={todo.title} sub={todo.sub} right={todo.chip} onClick={() => router.navigate(todo.to)}/>
-                ))}
-                {todos.length > FEW && (
-                    <ListRow title={t('dash.moreTodos', {n: todos.length - FEW})} onClick={() => allTodos.show()}/>
-                )}
-            </ul>
-            </section>
-            </div>
-            <Sheet open={allTodos.open} onClose={allTodos.close} title={t('dash.todoN', {n: todos.length})} tall>
-                <p className="hint">{t('dash.todosHow')}</p>
-                <ul className="list">
-                    {todos.map((todo, index) => (
-                        <ListRow key={index} fixed title={todo.title} sub={todo.sub} right={todo.chip} onClick={() => router.navigate(todo.to)}/>
-                    ))}
-                </ul>
-            </Sheet>
-            </>
+                    <div className="columns">
+                        <section className="column">
+                            <div className="section-head">
+                                <h2 className="section-title">{t('dash.today', {n: today.length})}</h2>
+                                <button type="button" className="btn btn-secondary btn-sm"
+                                        onClick={() => router.navigate('/d/calendar')}>{t('dash.calendar')}</button>
+                            </div>
+                            {wide ? (
+                                <div className="tile-grid">
+                                    {today.map(session => (
+                                        <button key={session.id} type="button" className="carousel-card"
+                                                onClick={() => router.navigate(`/d/session/${session.id}`)}>
+                                            <SessionBody session={session} extra={sessionExtra(session)}/>
+                                        </button>
+                                    ))}
+                                </div>
+                            ) : (
+                                <Carousel label={t('dash.today', {n: today.length})} items={today} selected={picked}
+                                          onSelect={setPicked} keyOf={session => session.id}
+                                          onOpen={index => router.navigate(`/d/session/${today[index].id}`)}
+                                          openLabel={() => t('dash.openSession')}
+                                          render={session => <SessionBody session={session}
+                                                                          extra={sessionExtra(session)}/>}/>
+                            )}
+                        </section>
+                        <section className="column">
+                            <h2 className="section-title">{t('dash.todoN', {n: todos.length})}</h2>
+                            <ul className="list">
+                                {todos.slice(0, FEW).map((todo, index) => (
+                                    <ListRow key={index} fixed title={todo.title} sub={todo.sub} right={todo.chip}
+                                             onClick={() => router.navigate(todo.to)}/>
+                                ))}
+                                {todos.length > FEW && (
+                                    <ListRow title={t('dash.moreTodos', {n: todos.length - FEW})}
+                                             onClick={() => allTodos.show()}/>
+                                )}
+                            </ul>
+                        </section>
+                    </div>
+                    <Sheet open={allTodos.open} onClose={allTodos.close} title={t('dash.todoN', {n: todos.length})}
+                           tall>
+                        <p className="hint">{t('dash.todosHow')}</p>
+                        <ul className="list">
+                            {todos.map((todo, index) => (
+                                <ListRow key={index} fixed title={todo.title} sub={todo.sub} right={todo.chip}
+                                         onClick={() => router.navigate(todo.to)}/>
+                            ))}
+                        </ul>
+                    </Sheet>
+                </>
             )}
         </Screen>
     );
@@ -220,12 +379,16 @@ export function PaymentMethods() {
                 <Check key={method.key} id={`pm-${method.key}`} label={methodText(school, method.key)}
                        checked={method.enabled}
                        disabled={isDefaultMethod(method.key)}
-                       onChange={enabled => setMethods(list => list.map(item => item.key === method.key ? {...item, enabled} : item))}
+                       onChange={enabled => setMethods(list => list.map(item => item.key === method.key ? {
+                           ...item,
+                           enabled
+                       } : item))}
                        hint={isDefaultMethod(method.key) ? t('paymentMethods.defaultHint') : undefined}/>
             ))}
             <h2 className="section-title">{t('paymentMethods.other')}</h2>
             <TextField id="pm-custom" label={t('paymentMethods.customName')} value={custom}
-                       onChange={event => setCustom(event.target.value)} placeholder={t('paymentMethods.customPlaceholder')}/>
+                       onChange={event => setCustom(event.target.value)}
+                       placeholder={t('paymentMethods.customPlaceholder')}/>
             <button type="button" className="btn btn-secondary" disabled={custom.trim().length < 2} onClick={add}>
                 <Icon name="plus"/>{t('paymentMethods.add')}
             </button>
@@ -254,19 +417,24 @@ export function Setup() {
     const done = steps.filter(step => step.done).length;
     const next = steps.findIndex(step => !step.done);
     return (
-        <Screen title={t('setup.title')} subtitle={fresh ? NEW_SCHOOL : SCHOOLS[currentSchool()].name} back="/d/home" nav={false}
+        <Screen title={t('setup.title')} subtitle={fresh ? NEW_SCHOOL : SCHOOLS[currentSchool()].name} back="/d/home"
+                nav={false}
                 footer={next >= 0
-                    ? <button type="button" className="btn btn-lg" onClick={() => router.navigate(steps[next].to)}>{t('setup.next', {step: steps[next].title})}</button>
-                    : <button type="button" className="btn btn-lg" onClick={() => router.back('/d/home')}>{t('setup.toDashboard')}</button>}>
+                    ? <button type="button" className="btn btn-lg"
+                              onClick={() => router.navigate(steps[next].to)}>{t('setup.next', {step: steps[next].title})}</button>
+                    : <button type="button" className="btn btn-lg"
+                              onClick={() => router.back('/d/home')}>{t('setup.toDashboard')}</button>}>
             <div className="card">
-                <div className="row"><span className="strong">{t('setup.progress', {done, of: steps.length})}</span></div>
+                <div className="row"><span className="strong">{t('setup.progress', {done, of: steps.length})}</span>
+                </div>
                 <Progress value={done} max={steps.length}/>
                 <span className="small muted">{t('setup.body')}</span>
             </div>
             <ul className="list">
                 {steps.map((step, index) => (
                     <ListRow key={step.to} title={step.title} sub={step.sub}
-                             left={<span className={step.done ? 'avatar avatar-ok' : 'avatar'}>{step.done ? <Icon name="check" size={18}/> : index + 1}</span>}
+                             left={<span className={step.done ? 'avatar avatar-ok' : 'avatar'}>{step.done ?
+                                 <Icon name="check" size={18}/> : index + 1}</span>}
                              right={index === next ? <Chip tone="outline">{t('setup.now')}</Chip> : undefined}
                              onClick={() => router.navigate(step.to)}/>
                 ))}
@@ -284,7 +452,8 @@ export function Calendar() {
         <Screen title={t('cal.title')} subtitle={SCHOOLS[currentSchool()].name} wide
                 footer={tab === 'plan' ? (
                     <div className="btn-row">
-                        <button type="button" className="btn btn-secondary btn-lg" disabled={directorGrowthPaused(currentSchool())}
+                        <button type="button" className="btn btn-secondary btn-lg"
+                                disabled={directorGrowthPaused(currentSchool())}
                                 title={directorGrowthPaused(currentSchool()) ? t('billing.growthPaused') : undefined}
                                 onClick={() => router.navigate('/d/activity/new?kind=free')}>
                             <Icon name="plus"/>{t('plan.addFreeShort')}
@@ -299,7 +468,7 @@ export function Calendar() {
             <Segmented label={t('cal.view')} value={tab}
                        onChange={value => router.replace(router.withQuery('tab', value === 'month' ? null : value))}
                        options={[{value: 'month', label: t('cal.month')}, {value: 'plan', label: t('cal.plan')}]}/>
-            {tab === 'month' ? <MonthView/>: <PlanView/>}
+            {tab === 'month' ? <MonthView/> : <PlanView/>}
         </Screen>
     );
 }
@@ -329,16 +498,19 @@ function MonthView() {
             <>
                 <NoClassesBanner school={currentSchool()} date={date}/>
                 {showcasesOn(date).map(({showcase, slots}) => (
-                    <ShowcaseCard key={showcase.id} label={t('showcase.chip')} name={showcase.name} sub={`${timeRange(slots[0].start, slots.at(-1)?.end ?? slots[0].end)} · ${t('showcase.slotsCount', {n: slots.length})}`}
+                    <ShowcaseCard key={showcase.id} label={t('showcase.chip')} name={showcase.name}
+                                  sub={`${timeRange(slots[0].start, slots.at(-1)?.end ?? slots[0].end)} · ${t('showcase.slotsCount', {n: slots.length})}`}
                                   onClick={() => router.navigate(`/d/showcases/${showcase.id}`)}/>
                 ))}
-                {list.length === 0 && showcasesOn(date).length === 0 && !noClasses(currentSchool(), date) && <Empty>{t('cal.noSessions')}</Empty>}
+                {list.length === 0 && showcasesOn(date).length === 0 && !noClasses(currentSchool(), date) &&
+                    <Empty>{t('cal.noSessions')}</Empty>}
                 {list.map(session => (
                     <SessionCard key={session.id} session={session} onClick={() => sheet.show(session.id)}
                                  extra={(isPast(session) && session.status !== 'cancelled') || isMine(session) ? (
                                      <span className="wrap">
                                          {isMine(session) && <Chip tone="outline">{t('cal.yours')}</Chip>}
-                                         {isPast(session) && session.status !== 'cancelled' && <Chip>{t('cal.past')}</Chip>}
+                                         {isPast(session) && session.status !== 'cancelled' &&
+                                             <Chip>{t('cal.past')}</Chip>}
                                      </span>
                                  ) : undefined}/>
                 ))}
@@ -349,49 +521,54 @@ function MonthView() {
     return (
         <div className="columns">
             <section className="column">
-            <div className="row">
+                <div className="row">
                 <span className="month-nav">
-                    <button type="button" className="icon-btn" aria-label={t('schedule.prevMonth')} disabled={first <= monthRange().min}
+                    <button type="button" className="icon-btn" aria-label={t('schedule.prevMonth')}
+                            disabled={first <= monthRange().min}
                             onClick={() => goMonth(shiftMonth(first, -1))}><Icon name="back"/></button>
                     <span className="big">{monthYear(first)}</span>
-                    <button type="button" className="icon-btn" aria-label={t('schedule.nextMonth')} disabled={first >= monthRange().max}
+                    <button type="button" className="icon-btn" aria-label={t('schedule.nextMonth')}
+                            disabled={first >= monthRange().max}
                             onClick={() => goMonth(shiftMonth(first, 1))}><Icon name="chevron"/></button>
                 </span>
-                <button type="button" className="chip-toggle" aria-pressed={onlyMine} aria-label={t('cal.mine')} title={t('cal.mine')}
-                        onClick={() => router.replace(router.withQuery('mine', onlyMine ? null : '1'))}>
-                    {t('cal.mineShort')}
-                </button>
-            </div>
+                    <button type="button" className="chip-toggle" aria-pressed={onlyMine} aria-label={t('cal.mine')}
+                            title={t('cal.mine')}
+                            onClick={() => router.replace(router.withQuery('mine', onlyMine ? null : '1'))}>
+                        {t('cal.mineShort')}
+                    </button>
+                </div>
 
 
-            <div className="month" role="group" aria-label={monthYear(first)}>
-                {[1, 2, 3, 4, 5, 6, 7].map(w => <span key={w} className="month-head" aria-hidden="true">{weekdayShort(w).slice(0, 2)}</span>)}
-                {cells.map(date => {
-                    const sessions = on(date);
-                    const out = !date.startsWith(first.slice(0, 7));
-                    const vacation = isVacationDate(currentSchool(), date);
-                    return (
-                        <button key={date} type="button" aria-pressed={date === day} data-out={out} data-today={date === TODAY}
-                                data-vacation={vacation || undefined}
-                                aria-label={`${dayLong(date)}: ${t('cal.nSessions', {n: sessions.length})}${vacation ? `, ${t('legend.vacation')}` : ''}`}
-                                onClick={() => router.replace(router.withQuery('day', date))}>
-                            {Number(date.slice(8))}
-                            <span className="dots">
+                <div className="month" role="group" aria-label={monthYear(first)}>
+                    {[1, 2, 3, 4, 5, 6, 7].map(w => <span key={w} className="month-head"
+                                                          aria-hidden="true">{weekdayShort(w).slice(0, 2)}</span>)}
+                    {cells.map(date => {
+                        const sessions = on(date);
+                        const out = !date.startsWith(first.slice(0, 7));
+                        const vacation = isVacationDate(currentSchool(), date);
+                        return (
+                            <button key={date} type="button" aria-pressed={date === day} data-out={out}
+                                    data-today={date === TODAY}
+                                    data-vacation={vacation || undefined}
+                                    aria-label={`${dayLong(date)}: ${t('cal.nSessions', {n: sessions.length})}${vacation ? `, ${t('legend.vacation')}` : ''}`}
+                                    onClick={() => router.replace(router.withQuery('day', date))}>
+                                {Number(date.slice(8))}
+                                <span className="dots">
                                 {vacation && <i data-kind="vacation"/>}
-                                {showcasesOn(date).length > 0 && <i data-kind="showcase"/>}
-                                {sessions.slice(0, 4).map(session => (
-                                    <i key={session.id} data-kind={sessionDot(session)}/>
-                                ))}
+                                    {showcasesOn(date).length > 0 && <i data-kind="showcase"/>}
+                                    {sessions.slice(0, 4).map(session => (
+                                        <i key={session.id} data-kind={sessionDot(session)}/>
+                                    ))}
                             </span>
-                        </button>
-                    );
-                })}
-            </div>
-            <DotLegend showcase/>
+                            </button>
+                        );
+                    })}
+                </div>
+                <DotLegend showcase/>
             </section>
             <section className="column">
-            <h2 className="section-title">{dayLong(day)}</h2>
-            {dayBody(day)}
+                <h2 className="section-title">{dayLong(day)}</h2>
+                {dayBody(day)}
             </section>
             <Sheet open={sheet.open} onClose={sheet.close} title={open ? classById(open.classId).name : ''}>
                 {open && (
@@ -405,30 +582,44 @@ function MonthView() {
                             <>
                                 <p className="hint">{t('cal.pastHint')}</p>
                                 <ul className="list">
-                                    <ListRow left={<Icon name="people"/>} title={t('cal.attendance')} sub={t('cal.attendanceSub')} onClick={() => router.navigate(`/d/session/${open.id}`)}/>
+                                    <ListRow left={<Icon name="people"/>} title={t('cal.attendance')}
+                                             sub={t('cal.attendanceSub')}
+                                             onClick={() => router.navigate(`/d/session/${open.id}`)}/>
                                 </ul>
                             </>
                         ) : (
                             <>
                                 <ul className="list">
-                                    <ListRow left={<Icon name="qr"/>} title={t('cal.openSession')} sub={t('cal.sessionSub')} onClick={() => router.navigate(`/d/session/${open.id}`)}/>
+                                    <ListRow left={<Icon name="qr"/>} title={t('cal.openSession')}
+                                             sub={t('cal.sessionSub')}
+                                             onClick={() => router.navigate(`/d/session/${open.id}`)}/>
                                 </ul>
                                 {/* Once or from now on: the two ways a director thinks of a change, each with its own rows. */}
                                 <h3 className="section-title">{t('cal.onlyThis', {when: dayMonth(open.date)})}</h3>
                                 <ul className="list">
-                                    <ListRow left={<Icon name="clock"/>} title={t('cal.move')} sub={t('cal.moveSub')} onClick={() => router.navigate(`/d/move/${open.id}`)}/>
-                                    <ListRow left={<Icon name="swap"/>} title={t('cal.substitute')} sub={t('cal.substituteSub')} onClick={() => router.navigate(`/d/substitute/${open.id}`)}/>
-                                    <ListRow left={<span className="text-danger"><Icon name="close"/></span>} title={<span className="text-danger">{t('cal.cancel')}</span>} sub={t('cal.cancelSub')} onClick={() => router.navigate(`/d/cancel/${open.id}`)}/>
+                                    <ListRow left={<Icon name="clock"/>} title={t('cal.move')} sub={t('cal.moveSub')}
+                                             onClick={() => router.navigate(`/d/move/${open.id}`)}/>
+                                    <ListRow left={<Icon name="swap"/>} title={t('cal.substitute')}
+                                             sub={t('cal.substituteSub')}
+                                             onClick={() => router.navigate(`/d/substitute/${open.id}`)}/>
+                                    <ListRow left={<span className="text-danger"><Icon name="close"/></span>}
+                                             title={<span className="text-danger">{t('cal.cancel')}</span>}
+                                             sub={t('cal.cancelSub')}
+                                             onClick={() => router.navigate(`/d/cancel/${open.id}`)}/>
                                 </ul>
                                 {classById(open.classId).kind === 'weekly' && (
                                     <>
                                         <h3 className="section-title">{t('cal.fromThis', {when: dayMonth(open.date)})}</h3>
                                         <ul className="list">
-                                            <ListRow left={<Icon name="repeat"/>} title={t('cal.editPattern')} sub={t('cal.editPatternSub')}
+                                            <ListRow left={<Icon name="repeat"/>} title={t('cal.editPattern')}
+                                                     sub={t('cal.editPatternSub')}
                                                      onClick={() => router.navigate(`/d/activity/${open.classId}?since=${open.date}`)}/>
-                                            <ListRow left={<Icon name="people"/>} title={t('cal.newTeacher')} sub={t('cal.newTeacherSub')}
+                                            <ListRow left={<Icon name="people"/>} title={t('cal.newTeacher')}
+                                                     sub={t('cal.newTeacherSub')}
                                                      onClick={() => router.navigate(`/d/substitute/${open.id}?all=1`)}/>
-                                            <ListRow left={<span className="text-danger"><Icon name="trash"/></span>} title={<span className="text-danger">{t('cal.endClass')}</span>} sub={t('cal.endClassSub')}
+                                            <ListRow left={<span className="text-danger"><Icon name="trash"/></span>}
+                                                     title={<span className="text-danger">{t('cal.endClass')}</span>}
+                                                     sub={t('cal.endClassSub')}
                                                      onClick={() => router.navigate(`/d/activity/${open.classId}/end?last=${open.date}&via=cal`)}/>
                                         </ul>
                                     </>
@@ -457,14 +648,18 @@ function PlanView() {
             <p className="small">{t('plan.intro')}</p>
             {ours.length > 15 && (
                 <SearchField id="plan-search" label={t('plan.search')} value={query} onChange={setQuery}
-                             beside={<span className="small muted">{t('plan.count', {n: weekly.filter(item => !onlyDay || item.slots.some(slot => slot.weekday === onlyDay)).length, of: ours.length})}</span>}/>
+                             beside={<span className="small muted">{t('plan.count', {
+                                 n: weekly.filter(item => !onlyDay || item.slots.some(slot => slot.weekday === onlyDay)).length,
+                                 of: ours.length
+                             })}</span>}/>
             )}
             {many && (
                 <div className="day-filter">
                     <span className="small muted">{t('dayFilter.label')}</span>
                     <div className="day-row" role="group" aria-label={t('dayFilter.label')}>
                         {[1, 2, 3, 4, 5, 6, 7].map(weekday => (
-                            <button key={weekday} type="button" className="day-toggle" aria-pressed={onlyDay === weekday} aria-label={weekdayLong(weekday)}
+                            <button key={weekday} type="button" className="day-toggle"
+                                    aria-pressed={onlyDay === weekday} aria-label={weekdayLong(weekday)}
                                     onClick={() => router.replace(router.withQuery('wd', onlyDay === weekday ? null : String(weekday)))}>
                                 {weekdayLetter(weekday)}
                             </button>
@@ -483,12 +678,12 @@ function PlanView() {
                     <section key={weekday} className="stack">
                         <h2 className="section-title">{weekdayLong(weekday)}</h2>
                         <div className="card-grid">
-                        {slots.map(({item, slot}) => {
-                            const overCapacity = weekday === 6 && slot.room === 's1' && item.id === 'retrato';
-                            return (
-                                <div key={item.id + slot.start} className="card">
-                                    <button type="button" className="list-row list-row-bare" 
-                                            onClick={() => router.navigate(`/d/activity/${item.id}`)}>
+                            {slots.map(({item, slot}) => {
+                                const overCapacity = weekday === 6 && slot.room === 's1' && item.id === 'retrato';
+                                return (
+                                    <div key={item.id + slot.start} className="card">
+                                        <button type="button" className="list-row list-row-bare"
+                                                onClick={() => router.navigate(`/d/activity/${item.id}`)}>
                                         <span className="grow">
                                             <span className="big">{item.name}</span>
                                             <span
@@ -500,35 +695,40 @@ function PlanView() {
                                                 until: dayMonth(item.until)
                                             })}</span>
                                         </span>
-                                        <span className="chev"><Icon name="chevron" size={18}/></span>
-                                    </button>
-                                    <span className="wrap">
-                                        {overCapacity && <Chip tone="warning"><Icon name="alert" size={12}/>{t('plan.capacityChip')}</Chip>}
-                                        {item.ending && <Chip tone="cancelled">{t('plan.ends', {when: dayMonth(item.until)})}</Chip>}
-                                        {item.from > TODAY && <Chip>{t('plan.startsOn', {when: dayMonth(item.from)})}</Chip>}
-                                        {item.inPackages && <Chip>{t('classes.inPackages')}</Chip>}
-                                        {item.monthly && <Chip>{t('classes.monthly', {amount: money(item.monthly.price)})}</Chip>}
-                                        {item.perVisit && <Chip>{t('classes.perVisit')}</Chip>}
+                                            <span className="chev"><Icon name="chevron" size={18}/></span>
+                                        </button>
+                                        <span className="wrap">
+                                        {overCapacity &&
+                                            <Chip tone="warning"><Icon name="alert" size={12}/>{t('plan.capacityChip')}
+                                            </Chip>}
+                                            {item.ending && <Chip
+                                                tone="cancelled">{t('plan.ends', {when: dayMonth(item.until)})}</Chip>}
+                                            {item.from > TODAY &&
+                                                <Chip>{t('plan.startsOn', {when: dayMonth(item.from)})}</Chip>}
+                                            {item.inPackages && <Chip>{t('classes.inPackages')}</Chip>}
+                                            {item.monthly &&
+                                                <Chip>{t('classes.monthly', {amount: money(item.monthly.price)})}</Chip>}
+                                            {item.perVisit && <Chip>{t('classes.perVisit')}</Chip>}
                                     </span>
-                                    <button type="button" className="btn btn-secondary btn-sm self-start"
-                                            disabled={directorGrowthPaused(currentSchool())}
-                                            onClick={() => router.navigate(`/d/activity/new?from=${item.id}`)}>
-                                        <Icon name="copy" size={18}/>{t('plan.duplicate')}
-                                    </button>
-                                </div>
-                            );
-                        })}
+                                        <button type="button" className="btn btn-secondary btn-sm self-start"
+                                                disabled={directorGrowthPaused(currentSchool())}
+                                                onClick={() => router.navigate(`/d/activity/new?from=${item.id}`)}>
+                                            <Icon name="copy" size={18}/>{t('plan.duplicate')}
+                                        </button>
+                                    </div>
+                                );
+                            })}
                         </div>
                     </section>
                 );
             })}
             <h2 className="section-title">{t('plan.freeHours')}</h2>
             <div className="card-grid">
-            {free.map(session => (
-                <SessionCard key={session.id} session={session} showDate
-                             onClick={() => router.navigate(`/d/activity/${session.classId}`)}
-                             extra={<span className="small">{t('plan.booked', {n: 3, of: 4})}</span>}/>
-            ))}
+                {free.map(session => (
+                    <SessionCard key={session.id} session={session} showDate
+                                 onClick={() => router.navigate(`/d/activity/${session.classId}`)}
+                                 extra={<span className="small">{t('plan.booked', {n: 3, of: 4})}</span>}/>
+                ))}
             </div>
         </>
     );
@@ -568,7 +768,11 @@ export function ActivityForm({id}: { id: string }) {
     const [end, setEnd] = useState(isGrabado ? '15:30' : source?.slots[0]?.end ?? '');
     const [room, setRoom] = useState(source?.slots[0]?.room ?? '');
     const [max, setMax] = useState(source?.max ? String(source.max) : '');
-    const [pays, setPays] = useState({pkg: Boolean(source?.inPackages), monthly: Boolean(source?.monthly), visit: Boolean(source?.perVisit)});
+    const [pays, setPays] = useState({
+        pkg: Boolean(source?.inPackages),
+        monthly: Boolean(source?.monthly),
+        visit: Boolean(source?.perVisit)
+    });
     const capacity = days.includes(6) && room === 's1' && start >= '13:00' && start < '15:00';
     // Editing: the name is the first field, so the title says what's being done and the subtitle which one.
     const title = editing ? t(kind === 'free' ? 'activity.editFreeTitle' : 'activity.editTitle') : after ? t('activity.replaceTitle') : copyOf ? t('activity.copyTitle') : t(kind === 'free' ? 'activity.newFreeTitle' : 'activity.newTitle');
@@ -584,41 +788,63 @@ export function ActivityForm({id}: { id: string }) {
     ].filter(Boolean) as string[];
 
     return (
-        <Screen title={title} subtitle={editing ? source?.name : after ? t('activity.replaceSub', {name: source?.name ?? ''}) : copyOf ? t(kind === 'free' ? 'activity.free' : 'activity.weekly') : undefined} back="/d/calendar?tab=plan" nav={false}
+        <Screen title={title}
+                subtitle={editing ? source?.name : after ? t('activity.replaceSub', {name: source?.name ?? ''}) : copyOf ? t(kind === 'free' ? 'activity.free' : 'activity.weekly') : undefined}
+                back="/d/calendar?tab=plan" nav={false}
                 note={missing.length ? t('activity.missing', {list: listOf(missing)}) : undefined}
                 footer={<>
-                    <button type="button" className="btn btn-lg" disabled={paused || missing.length > 0} onClick={async () => {
-                        if (editing && !(await confirm({
-                            title: t('activity.saveTitle'),
-                            body: kind === 'weekly' ? t('activity.saveBody', {when: dayMonth(since), n: source?.students ?? 0}) : t('activity.saveBodyFree'),
-                            confirm: t('form.saveChanges'),
-                        }))) return;
-                        if (kind === 'weekly') {
-                            const fields: ClassFields = {
-                                name: name.trim(), teacher, from, until, max: Number(max), inPackages: pays.pkg, perVisit: pays.visit,
-                                monthly: pays.monthly ? source?.monthly : undefined,
-                                slots: [...days].sort().map(weekday => ({weekday, start, end, room})),
-                            };
-                            if (editing) editClass(id, fields, since);
-                            else createClass(fields, after && notify ? copyOf ?? undefined : undefined);
-                        }
-                        toast(t(after && notify ? 'activity.savedNotified' : 'activity.saved', {n: source?.students ?? 0}));
-                        if (after) router.leave(1, '/d/calendar?tab=plan');
-                        else router.back('/d/calendar?tab=plan');
-                    }}>{editing ? t('form.saveChanges') : t(kind === 'free' ? 'activity.createFree' : 'activity.create')}</button>
+                    <button type="button" className="btn btn-lg" disabled={paused || missing.length > 0}
+                            onClick={async () => {
+                                if (editing && !(await confirm({
+                                    title: t('activity.saveTitle'),
+                                    body: kind === 'weekly' ? t('activity.saveBody', {
+                                        when: dayMonth(since),
+                                        n: source?.students ?? 0
+                                    }) : t('activity.saveBodyFree'),
+                                    confirm: t('form.saveChanges'),
+                                }))) return;
+                                if (kind === 'weekly') {
+                                    const fields: ClassFields = {
+                                        name: name.trim(),
+                                        teacher,
+                                        from,
+                                        until,
+                                        max: Number(max),
+                                        inPackages: pays.pkg,
+                                        perVisit: pays.visit,
+                                        monthly: pays.monthly ? source?.monthly : undefined,
+                                        slots: [...days].sort().map(weekday => ({weekday, start, end, room})),
+                                    };
+                                    if (editing) editClass(id, fields, since);
+                                    else createClass(fields, after && notify ? copyOf ?? undefined : undefined);
+                                }
+                                toast(t(after && notify ? 'activity.savedNotified' : 'activity.saved', {n: source?.students ?? 0}));
+                                if (after) router.leave(1, '/d/calendar?tab=plan');
+                                else router.back('/d/calendar?tab=plan');
+                            }}>{editing ? t('form.saveChanges') : t(kind === 'free' ? 'activity.createFree' : 'activity.create')}</button>
                     {editing && kind === 'weekly' && (
-                        <button type="button" className="btn btn-danger-outline" onClick={() => router.navigate(`/d/activity/${id}/end`)}>{t('btn.endClass')}</button>
+                        <button type="button" className="btn btn-danger-outline"
+                                onClick={() => router.navigate(`/d/activity/${id}/end`)}>{t('btn.endClass')}</button>
                     )}
                 </>}>
             {paused && <GrowthPausedBanner/>}
-            {copyOf && <Banner>{after ? t('activity.replaceNote', {name: source?.name ?? '', when: dayMonth(after)}) : t('activity.copyNote', {name: source?.name ?? ''})}</Banner>}
+            {copyOf && <Banner>{after ? t('activity.replaceNote', {
+                name: source?.name ?? '',
+                when: dayMonth(after)
+            }) : t('activity.copyNote', {name: source?.name ?? ''})}</Banner>}
             {upcoming.length > 0 && (
-                <SelectField id="ac-since" label={t('activity.since')} value={since} onChange={setSince} hint={t('activity.sinceHint')}
+                <SelectField id="ac-since" label={t('activity.since')} value={since} onChange={setSince}
+                             hint={t('activity.sinceHint')}
                              options={upcoming.map(date => ({value: date, label: dayLong(date)}))}/>
             )}
-            <TextField id="ac-name" label={t('activity.name')} value={name} disabled={paused} onChange={event => setName(event.target.value)}/>
-            <SelectField id="ac-teacher" label={t('activity.teacher')} value={teacher} disabled={paused} onChange={setTeacher} placeholder={t('common.pick')}
-                         options={TEACHERS.filter(item => item.status === 'active' && (item.schools ?? ['colibri']).includes(currentSchool())).map(item => ({value: item.id, label: item.name}))}/>
+            <TextField id="ac-name" label={t('activity.name')} value={name} disabled={paused}
+                       onChange={event => setName(event.target.value)}/>
+            <SelectField id="ac-teacher" label={t('activity.teacher')} value={teacher} disabled={paused}
+                         onChange={setTeacher} placeholder={t('common.pick')}
+                         options={TEACHERS.filter(item => item.status === 'active' && (item.schools ?? ['colibri']).includes(currentSchool())).map(item => ({
+                             value: item.id,
+                             label: item.name
+                         }))}/>
             {kind === 'weekly' ? (
                 <>
                     <div className="field">
@@ -627,7 +853,8 @@ export function ActivityForm({id}: { id: string }) {
                             {[1, 2, 3, 4, 5, 6, 7].map(weekday => {
                                 const on = days.includes(weekday);
                                 return (
-                                    <button key={weekday} type="button" className="day-toggle" aria-pressed={on} disabled={paused} aria-label={weekdayLong(weekday)}
+                                    <button key={weekday} type="button" className="day-toggle" aria-pressed={on}
+                                            disabled={paused} aria-label={weekdayLong(weekday)}
                                             onClick={() => setDays(list => on ? list.filter(d => d !== weekday) : [...list, weekday])}>
                                         {weekdayLetter(weekday)}
                                     </button>
@@ -637,9 +864,11 @@ export function ActivityForm({id}: { id: string }) {
                         <span className="hint">{t('activity.daysHint')}</span>
                     </div>
                     <div className="two">
-                        <DateField id="ac-from" label={t('activity.from')} disabled={paused || started} hint={started ? t('activity.startedHint') : undefined}
+                        <DateField id="ac-from" label={t('activity.from')} disabled={paused || started}
+                                   hint={started ? t('activity.startedHint') : undefined}
                                    value={from} onChange={setFrom}/>
-                        <DateField id="ac-until" label={t('activity.until')} disabled={paused} hint={editing ? t('activity.untilHint') : undefined}
+                        <DateField id="ac-until" label={t('activity.until')} disabled={paused}
+                                   hint={editing ? t('activity.untilHint') : undefined}
                                    value={until} onChange={setUntil}/>
                     </div>
                 </>
@@ -647,34 +876,51 @@ export function ActivityForm({id}: { id: string }) {
                 <DateField id="ac-date" label={t('activity.date')} defaultValue="2026-11-27" disabled={paused}/>
             )}
             <div className="two">
-                <TimeField id="ac-start" label={t('activity.start')} value={start} disabled={paused} onChange={setStart}/>
+                <TimeField id="ac-start" label={t('activity.start')} value={start} disabled={paused}
+                           onChange={setStart}/>
                 <TimeField id="ac-end" label={t('activity.end')} value={end} disabled={paused} onChange={setEnd}/>
             </div>
-            <SelectField id="ac-room" label={t('activity.room')} value={room} disabled={paused} onChange={setRoom} placeholder={t('common.pick')}
+            <SelectField id="ac-room" label={t('activity.room')} value={room} disabled={paused} onChange={setRoom}
+                         placeholder={t('common.pick')}
                          options={roomsHere().filter(r => !r.archived).map(r => ({value: r.id, label: r.name}))}/>
             {capacity && (
                 <Banner tone="warning" role="status">
-                    <span className="strong row-start"><Icon name="alert" size={18}/>{t('activity.capacityTitle')}</span>
-                    <span>{t('activity.capacityBody', {room: roomName(SAMPLE_IDS.capacityRoom), n: 32, max: 30, other: classById(SAMPLE_IDS.capacityOther).name})}</span>
+                    <span className="strong row-start"><Icon name="alert"
+                                                             size={18}/>{t('activity.capacityTitle')}</span>
+                    <span>{t('activity.capacityBody', {
+                        room: roomName(SAMPLE_IDS.capacityRoom),
+                        n: 32,
+                        max: 30,
+                        other: classById(SAMPLE_IDS.capacityOther).name
+                    })}</span>
                     <span className="small">{t('activity.capacityCan')}</span>
                 </Banner>
             )}
             <h2 className="section-title">{t('activity.students')}</h2>
-            <NumberField id="ac-max" label={t(kind === 'free' ? 'activity.maxFree' : 'activity.max')} value={max} disabled={paused} onChange={event => setMax(event.target.value)}
+            <NumberField id="ac-max" label={t(kind === 'free' ? 'activity.maxFree' : 'activity.max')} value={max}
+                         disabled={paused} onChange={event => setMax(event.target.value)}
                          hint={t(kind === 'free' ? 'activity.maxFreeHint' : 'activity.maxHint')}/>
-            {source && editing && <p className="small">{t(kind === 'free' ? 'activity.bookedN' : 'activity.enrolledN', {n: source.students})}{source.inPackages ? ` · ${t('activity.packageNote')}` : ''}</p>}
+            {source && editing &&
+                <p className="small">{t(kind === 'free' ? 'activity.bookedN' : 'activity.enrolledN', {n: source.students})}{source.inPackages ? ` · ${t('activity.packageNote')}` : ''}</p>}
             <p className="hint">{t('activity.selfEnroll')}</p>
             {after && source && source.students > 0 && (
-                <Check id="ac-notify" label={t('activity.notifyOld', {n: source.students, name: source.name})} checked={notify} disabled={paused} onChange={setNotify}
+                <Check id="ac-notify" label={t('activity.notifyOld', {n: source.students, name: source.name})}
+                       checked={notify} disabled={paused} onChange={setNotify}
                        hint={t('activity.notifyOldHint')}/>
             )}
             {kind === 'weekly' && (
                 <>
                     <h2 className="section-title">{t('activity.howPaid')}</h2>
-                    <Check id="ac-pkg" label={t('activity.inPackages')} checked={pays.pkg} disabled={paused} onChange={pkg => setPays({...pays, pkg})}/>
-                    <Check id="ac-monthly" label={t('activity.monthly')} checked={pays.monthly} disabled={paused} onChange={monthly => setPays({...pays, monthly})}
-                           hint={source?.monthly ? t('activity.monthlyPrice', {amount: money(source.monthly.price), n: source.monthly.sessions}) : undefined}/>
-                    <Check id="ac-visit" label={t('activity.perVisit')} checked={pays.visit} disabled={paused} onChange={visit => setPays({...pays, visit})}/>
+                    <Check id="ac-pkg" label={t('activity.inPackages')} checked={pays.pkg} disabled={paused}
+                           onChange={pkg => setPays({...pays, pkg})}/>
+                    <Check id="ac-monthly" label={t('activity.monthly')} checked={pays.monthly} disabled={paused}
+                           onChange={monthly => setPays({...pays, monthly})}
+                           hint={source?.monthly ? t('activity.monthlyPrice', {
+                               amount: money(source.monthly.price),
+                               n: source.monthly.sessions
+                           }) : undefined}/>
+                    <Check id="ac-visit" label={t('activity.perVisit')} checked={pays.visit} disabled={paused}
+                           onChange={visit => setPays({...pays, visit})}/>
                     <p className="hint">{t('activity.pricesHint')}</p>
                 </>
             )}
@@ -714,7 +960,10 @@ export function MoveSession({id}: { id: string }) {
                 footer={<button type="button" className="btn btn-lg" disabled={!valid} onClick={async () => {
                     if (await confirm({
                         title: t('move.confirmTitle'),
-                        body: t('move.confirmBody', {when: `${dayMonth(date)} · ${timeRange(start, end)}`, n: session.expected ?? 0}),
+                        body: t('move.confirmBody', {
+                            when: `${dayMonth(date)} · ${timeRange(start, end)}`,
+                            n: session.expected ?? 0
+                        }),
                         confirm: t('move.button'),
                     })) {
                         moveSession(id, {date, start, end, room});
@@ -785,16 +1034,26 @@ export function Substitute({id}: { id: string }) {
     // This session's own teacher (it may differ from the class's now, after a change of teacher).
     const regular = all ? item.teacher : teacherOf(session);
     const others = TEACHERS.filter(teacher => teacher.status === 'active' && teacher.id !== regular && teacher.id !== session.substitute
-        && (teacher.schools ?? ['colibri']).includes(currentSchool())).map(teacher => ({value: teacher.id, label: personName(teacher.name)}));
+        && (teacher.schools ?? ['colibri']).includes(currentSchool())).map(teacher => ({
+        value: teacher.id,
+        label: personName(teacher.name)
+    }));
     // Already given to a substitute: the session's teacher is offered first, to take it back.
-    const options = !all && session.substitute ? [{value: regular, label: t('sub.backTo', {name: teacherName(regular)})}, ...others] : others;
+    const options = !all && session.substitute ? [{
+        value: regular,
+        label: t('sub.backTo', {name: teacherName(regular)})
+    }, ...others] : others;
     return (
-        <Screen title={t(all ? 'sub.allTitle' : 'sub.title')} subtitle={all ? item.name : undefined} back="/d/calendar" nav={false}
+        <Screen title={t(all ? 'sub.allTitle' : 'sub.title')} subtitle={all ? item.name : undefined} back="/d/calendar"
+                nav={false}
                 note={who ? t('sub.hint') : t('sub.pickWho')}
                 footer={<button type="button" className="btn btn-lg" disabled={!who} onClick={async () => {
                     if (await confirm({
                         title: t(all ? 'sub.confirmAll' : 'sub.confirmOne'),
-                        body: all ? t('sub.confirmAllBody', {name: teacherName(who), when: dayMonth(from)}) : t('sub.confirmBody'),
+                        body: all ? t('sub.confirmAllBody', {
+                            name: teacherName(who),
+                            when: dayMonth(from)
+                        }) : t('sub.confirmBody'),
                         confirm: t('form.saveChanges'),
                     })) {
                         if (all) changeTeacher(item.id, who, from);
@@ -804,17 +1063,25 @@ export function Substitute({id}: { id: string }) {
                     }
                 }}>{t('form.saveChanges')}</button>}>
             {all ? (
-                <p>{t('sub.nowAll', {name: teacherName(item.teacher), slots: listOf(item.slots.map(slot => `${weekdayShort(slot.weekday)} ${time(slot.start)}`))})}</p>
+                <p>{t('sub.nowAll', {
+                    name: teacherName(item.teacher),
+                    slots: listOf(item.slots.map(slot => `${weekdayShort(slot.weekday)} ${time(slot.start)}`))
+                })}</p>
             ) : (
                 <>
                     <SessionCard session={session} showDate/>
-                    <p>{session.substitute ? t('sub.nowSub', {name: teacherName(session.substitute), teacher: teacherName(regular)}) : t('sub.now', {name: teacherName(regular)})}</p>
+                    <p>{session.substitute ? t('sub.nowSub', {
+                        name: teacherName(session.substitute),
+                        teacher: teacherName(regular)
+                    }) : t('sub.now', {name: teacherName(regular)})}</p>
                 </>
             )}
-            <SelectField id="sub-who" label={t(all ? 'sub.newTeacher' : 'sub.who')} value={who} onChange={setWho} placeholder={t('common.pick')}
+            <SelectField id="sub-who" label={t(all ? 'sub.newTeacher' : 'sub.who')} value={who} onChange={setWho}
+                         placeholder={t('common.pick')}
                          options={options}/>
             {all && (
-                <SelectField id="sub-from" label={t('sub.from')} value={from} onChange={setFrom} hint={t('sub.fromHint', {name: teacherName(item.teacher)})}
+                <SelectField id="sub-from" label={t('sub.from')} value={from} onChange={setFrom}
+                             hint={t('sub.fromHint', {name: teacherName(item.teacher)})}
                              options={dates.map(date => ({value: date, label: dayLong(date)}))}/>
             )}
             <p className="hint">{t(all ? 'sub.allHint' : 'sub.oneHint')}</p>
@@ -834,10 +1101,16 @@ export function EndClass({id}: { id: string }) {
     const [last, setLast] = useState(router.query.get('last') ?? '');
     const via = router.query.get('via');
     return (
-        <Screen title={t('end.title')} subtitle={item.name} back={via === 'cal' ? '/d/calendar' : `/d/activity/${id}`} nav={false}
+        <Screen title={t('end.title')} subtitle={item.name} back={via === 'cal' ? '/d/calendar' : `/d/activity/${id}`}
+                nav={false}
                 note={last ? t('end.hint') : t('end.pick')}
                 footer={<button type="button" className="btn btn-danger btn-lg" disabled={!last} onClick={async () => {
-                    if (await confirm({title: t('end.confirmTitle', {name: item.name}), body: t('end.confirmBody', {when: dayMonth(last)}), confirm: t('end.button'), danger: true})) {
+                    if (await confirm({
+                        title: t('end.confirmTitle', {name: item.name}),
+                        body: t('end.confirmBody', {when: dayMonth(last)}),
+                        confirm: t('end.button'),
+                        danger: true
+                    })) {
                         endClass(id, last);
                         const done = `/d/activity/${id}/ended?last=${last}${via ? `&via=${via}` : ''}`;
                         // From the class's form, the form goes too: back from done lands on Plan.
@@ -845,18 +1118,23 @@ export function EndClass({id}: { id: string }) {
                         else router.leave(1, done);
                     }
                 }}>{t('end.button')}</button>}>
-            <p className="muted">{t('sub.nowAll', {name: teacherName(item.teacher), slots: listOf(item.slots.map(slot => `${weekdayShort(slot.weekday)} ${time(slot.start)}`))})}</p>
-            <SelectField id="end-last" label={t('end.last')} value={last} onChange={setLast} placeholder={t('common.pick')}
+            <p className="muted">{t('sub.nowAll', {
+                name: teacherName(item.teacher),
+                slots: listOf(item.slots.map(slot => `${weekdayShort(slot.weekday)} ${time(slot.start)}`))
+            })}</p>
+            <SelectField id="end-last" label={t('end.last')} value={last} onChange={setLast}
+                         placeholder={t('common.pick')}
                          options={dates.map(date => ({value: date, label: dayLong(date)}))}/>
             <h2 className="section-title">{t('end.what')}</h2>
-            <ul className="stack plain-list" >
+            <ul className="stack plain-list">
                 <li>{t('end.enrollments', {n: item.students})}</li>
                 {item.inPackages && <li>{t('end.packages')}</li>}
                 <li>{t('end.board')}</li>
                 <li>{t('end.kept')}</li>
             </ul>
             <ul className="list">
-                <ListRow left={<Icon name="repeat"/>} title={t('cal.editPattern')} sub={t('end.onlyChangeShort')} onClick={() => router.replace(`/d/activity/${id}`)}/>
+                <ListRow left={<Icon name="repeat"/>} title={t('cal.editPattern')} sub={t('end.onlyChangeShort')}
+                         onClick={() => router.replace(`/d/activity/${id}`)}/>
             </ul>
         </Screen>
     );
@@ -871,10 +1149,13 @@ export function ClassEnded({id}: { id: string }) {
     return (
         <Screen title={t('end.title')} back={exit} nav={false}
                 footer={<>
-                    <button type="button" className="btn btn-lg" onClick={() => router.replace(`/d/activity/new?from=${id}&after=${last}`)}>{t('end.replace')}</button>
-                    <button type="button" className="btn btn-secondary btn-lg" onClick={() => router.leave(1, exit)}>{t('common.done')}</button>
+                    <button type="button" className="btn btn-lg"
+                            onClick={() => router.replace(`/d/activity/new?from=${id}&after=${last}`)}>{t('end.replace')}</button>
+                    <button type="button" className="btn btn-secondary btn-lg"
+                            onClick={() => router.leave(1, exit)}>{t('common.done')}</button>
                 </>}>
-            <DoneMessage title={t('end.doneTitle', {name: item.name, when: dayMonth(last)})} body={t('end.doneBody', {n: item.students})} confetti={false}/>
+            <DoneMessage title={t('end.doneTitle', {name: item.name, when: dayMonth(last)})}
+                         body={t('end.doneBody', {n: item.students})} confetti={false}/>
         </Screen>
     );
 }
@@ -905,13 +1186,13 @@ export function DirectorPayments() {
                     {pending.length === 0 && <Empty>{t('dpay.allDone')}</Empty>}
                     <ul className="list">
                         {pending.map(proof => (
-                            <ListRow key={proof.id} left={<Avatar name={studentById(proof.student).name}/>}
-                                     title={personName(studentById(proof.student).name)}
-                                     sub={<Parts items={[coversText(proof.covers), `${dayMonth(proof.sent)} ${time(proof.sentAt)}`]}/>}
+                            <ListRow key={proof.id} left={<Avatar name={buyerName(proof.student)}/>}
+                                     title={personName(buyerName(proof.student))}
+                                     sub={<Parts
+                                         items={[coversText(proof.covers), `${dayMonth(proof.sent)} ${time(proof.sentAt)}`]}/>}
                                      chips={waitingOverADay(proof)
                                          ? <Chip tone="warning">{t('review.waitingOver24h')}</Chip>
                                          : undefined}
-                                     right={<ProofChip state="uploaded"/>}
                                      onClick={() => router.navigate(`/d/payments/review/${proof.id}`)}/>
                         ))}
                     </ul>
@@ -981,11 +1262,18 @@ function SchoolDues({tab, redraw}: { tab: string; redraw: () => void }) {
             <ul className="list">
                 {owing.map(student => (
                     <ListRow key={student.id} left={<Avatar name={student.name}/>} title={personName(student.name)}
-                             sub={student.since && student.since >= addDays(TODAY, -31) ? t('dpay.feeNewSub', {when: dayMonth(student.since), amount: money(fee)}) : t('dpay.feeSub', {amount: money(fee)})}
+                             sub={student.since && student.since >= addDays(TODAY, -31) ? t('dpay.feeNewSub', {
+                                 when: dayMonth(student.since),
+                                 amount: money(fee)
+                             }) : t('dpay.feeSub', {amount: money(fee)})}
                              right={FEES_DONE.has(student.id)
                                  ? <Chip tone="confirmed">{t('dpay.feeDone')}</Chip>
                                  : <button type="button" className="btn btn-secondary btn-sm" onClick={async () => {
-                                     if (await confirm({title: t('dpay.feeConfirm', {name: personName(student.name)}), body: t('dpay.feeConfirmBody'), confirm: t('dpay.markDone')})) {
+                                     if (await confirm({
+                                         title: t('dpay.feeConfirm', {name: personName(student.name)}),
+                                         body: t('dpay.feeConfirmBody'),
+                                         confirm: t('dpay.markDone')
+                                     })) {
                                          FEES_DONE.add(student.id);
                                          live.markFeeDone(student.id);
                                          redraw();
@@ -1005,7 +1293,8 @@ function SchoolDues({tab, redraw}: { tab: string; redraw: () => void }) {
     const upcoming = monthly.filter(student => dueOf(student) >= TODAY);
     const overdue = monthly.filter(student => dueOf(student) < TODAY && stateOf(student) !== 'uploaded');
     const row = (student: Student, right: JSX.Element) => (
-        <ListRow key={student.id} left={<Avatar name={student.name}/>} title={personName(student.name)} sub={planText(student)} right={right}
+        <ListRow key={student.id} left={<Avatar name={student.name}/>} title={personName(student.name)}
+                 sub={planText(student)} right={right}
                  onClick={() => router.navigate(`/d/students/${student.id}?tab=pay`)}/>
     );
     const days = (student: Student) => Math.round((Date.parse(TODAY) - Date.parse(dueOf(student))) / 86400000);
@@ -1017,7 +1306,8 @@ function SchoolDues({tab, redraw}: { tab: string; redraw: () => void }) {
                     <ul className="list">
                         {upcoming.filter(student => dueOf(student) === due).map(student => {
                             const state = stateOf(student);
-                            return row(student, state ? <ProofChip state={state}/> : <Chip>{t('dpay.nothingYet')}</Chip>);
+                            return row(student, state ? <ProofChip state={state}/> :
+                                <Chip>{t('dpay.nothingYet')}</Chip>);
                         })}
                     </ul>
                 </section>
@@ -1050,10 +1340,8 @@ export function Review({id}: { id: string }) {
         .sort(byOldest);
     const left = queue.filter(item => !REVIEWED.has(item.id));
     const position = queue.findIndex(item => item.id === id) + 1;
-    const student = studentById(proof.student);
-    // What the plan it covers costs, to match against the amount sent (the price the enrollment was created with).
-    const expected = PRICES.find(price => (price.kind === 'monthly' || price.kind === 'package') && (proof.covers.startsWith(`${price.label} ·`) || proof.covers.startsWith(`${price.id} ·`)))?.amount;
-    const mismatch = expected !== undefined && proof.amount !== expected;
+    // A teacher's own ticket purchase has no student behind it.
+    const student = findStudent(proof.student);
 
     const done = (message: string, fromSheet = false) => {
         decideProof(proof.id, fromSheet ? 'rejected' : 'confirmed', reason.trim());
@@ -1077,7 +1365,7 @@ export function Review({id}: { id: string }) {
     }
 
     return (
-        <Screen title={student.name} subtitle={t('review.position', {at: position, of: queue.length})}
+        <Screen title={buyerName(proof.student)} subtitle={t('review.position', {at: position, of: queue.length})}
                 back="/d/payments" nav={false} note={t('review.autoNext')} wide
                 footer={
                     <div className="btn-row">
@@ -1089,46 +1377,39 @@ export function Review({id}: { id: string }) {
                 }>
             {/* On a desktop, the details beside the picture, to compare them at a glance. */}
             <div className="columns columns-even">
-            <section className="column">
-            <dl className="dl">
-                <dt>{t('review.covers')}</dt>
-                <dd>{coversText(proof.covers)}</dd>
-                <dt>{t('review.method')}</dt>
-                <dd>{methodText(proof.school, proof.method)}</dd>
-                <dt>{t('review.amount')}</dt>
-                <dd className="num">{money(proof.amount)}</dd>
-                <dt>{t('review.sent')}</dt>
-                <dd>{dayShort(proof.sent)} · {time(proof.sentAt)}</dd>
-                {expected !== undefined && (
-                    <>
-                        <dt>{t('review.expected')}</dt>
-                        <dd className="num">{money(expected)} {mismatch
-                            ? <Chip tone="warning">{t('review.differs')}</Chip>
-                            : <Chip tone="confirmed">{t('review.matches')}</Chip>}</dd>
-                    </>
-                )}
-            </dl>
-            {mismatch && <Banner tone="warning" small>{t('review.mismatch', {sent: money(proof.amount), expected: money(expected ?? 0)})}</Banner>}
-            {proof.method === 'cash' && <p className="hint">{t('review.cashHint')}</p>}
-            {student.overPlan && <Banner tone="over" small>{t('review.overPlan', {count: student.overPlan})}</Banner>}
-            </section>
-            <section className="column">
-            <div className="proof-image proof-image-review">{t('review.imagePlaceholder')}</div>
-            </section>
+                <section className="column">
+                    <dl className="dl">
+                        <dt>{t('review.covers')}</dt>
+                        <dd>{coversText(proof.covers)}</dd>
+                        <dt>{t('review.method')}</dt>
+                        <dd>{methodText(proof.school, proof.method)}</dd>
+                        <dt>{t('review.amount')}</dt>
+                        <dd className="num">{money(proof.amount)}</dd>
+                        <dt>{t('review.sent')}</dt>
+                        <dd>{dayShort(proof.sent)} · {time(proof.sentAt)}</dd>
+                    </dl>
+                    {proof.method === 'cash' && <p className="hint">{t('review.cashHint')}</p>}
+                    {student?.overPlan &&
+                        <Banner tone="over" small>{t('review.overPlan', {count: student?.overPlan})}</Banner>}
+                </section>
+                <section className="column">
+                    <div className="proof-image proof-image-review">{t('review.imagePlaceholder')}</div>
+                </section>
             </div>
             <Sheet open={rejectSheet.open} onClose={rejectSheet.close} title={t('review.rejectTitle')}
                    footer={<>
                        {reason.trim().length < 3 && <p className="hint center">{t('review.needReason')}</p>}
                        <button type="button" className="btn btn-danger btn-lg" disabled={reason.trim().length < 3}
-                                   onClick={() => {
-                                       setReason('');
-                                       done(t('review.rejected'), true);
-                                   }}>{t('review.rejectSend')}</button>
+                               onClick={() => {
+                                   setReason('');
+                                   done(t('review.rejected'), true);
+                               }}>{t('review.rejectSend')}</button>
                    </>}>
                 {/* The usual reasons, or "Other…" to write one; what's picked is what the student reads. */}
-                <SelectField id="rej-reason" label={t('review.reason')} value={reason} onChange={setReason} other placeholder={t('common.pick')}
-                             hint={t(student.minor ? 'review.reasonHintGuardian' : 'review.reasonHint')}
-                             options={REASONS.filter(key => key !== 'review.reasonAmount' || mismatch).map(key => ({value: t(key), label: t(key)}))}/>
+                <SelectField id="rej-reason" label={t('review.reason')} value={reason} onChange={setReason} other
+                             placeholder={t('common.pick')}
+                             hint={t(student?.minor ? 'review.reasonHintGuardian' : 'review.reasonHint')}
+                             options={REASONS.map(key => ({value: t(key), label: t(key)}))}/>
             </Sheet>
         </Screen>
     );

@@ -6,8 +6,45 @@ import {useState} from 'react';
 import {Icon} from '../../ui/Icon';
 import {useRouter} from '../../lib/router';
 import {t} from '../../lib/texts';
-import {addDays, dayLong, dayMonth, dayShort, money, monthYear, personName, time, timeRange, weekdayLetter, weekdayLong, weekdayOf, weekdayShort} from '../../lib/format';
-import {classById, classesOf, CLASSES, ENROLLMENTS, isVacationDate, PACKAGES, PRICES, roomName, schoolOfClass, SCHOOLS, SESSIONS, studentById, teacherName, TODAY, TRIALS_TAKEN, type SchoolClass, SOFIA_SCHOOLS, ME, GUARDIAN_SCHOOLS, packageLabel, hasClasses, noClasses} from '../../mock/data';
+import {
+    addDays,
+    dayLong,
+    dayMonth,
+    dayShort,
+    money,
+    monthYear,
+    personName,
+    time,
+    timeRange,
+    weekdayLetter,
+    weekdayLong,
+    weekdayOf,
+    weekdayShort
+} from '../../lib/format';
+import {
+    classById,
+    classesOf,
+    CLASSES,
+    ENROLLMENTS,
+    isVacationDate,
+    PACKAGES,
+    PRICES,
+    roomName,
+    schoolOfClass,
+    SCHOOLS,
+    SESSIONS,
+    studentById,
+    teacherName,
+    TODAY,
+    TRIALS_TAKEN,
+    type SchoolClass,
+    SOFIA_SCHOOLS,
+    ME,
+    GUARDIAN_SCHOOLS,
+    packageLabel,
+    hasClasses,
+    noClasses
+} from '../../mock/data';
 import {Screen} from '../../ui/Screen';
 import {Empty, ListRow, MenuText, Segmented, SelectField, SearchField} from '../../ui/Fields';
 import {useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
@@ -16,7 +53,7 @@ import {DoneMessage, NoClassesBanner, SchoolChip, SchoolLogo, SessionCard, sessi
 import {KIDS, useWho} from './Student';
 import {ClassSheet} from './ClassSheet';
 import {ENDED_ENROLLMENTS} from '../../mock/changes';
-import {Banner, Chip} from '../../ui/Display';
+import {Banner, Chip, ConfirmFacts} from '../../ui/Display';
 import {SAMPLE_IDS} from '../../mock/samples';
 
 /**
@@ -87,108 +124,140 @@ export function Classes() {
 
     return (
         <Screen title={t('classes.title')} wide titleLine={allSchools.length > 1 && (
-            <span className="title-school">{school !== 'all' && <SchoolLogo school={school}/>}<MenuText id="cl-school" label={t('classes.school')} value={school} onChange={setSchool}
-                options={[{value: 'all', label: t('classes.allSchools', {n: allSchools.length})}, ...allSchools.map(id => ({value: id, label: SCHOOLS[id].name}))]}/></span>
+            <span className="title-school">{school !== 'all' && <SchoolLogo school={school}/>}<MenuText id="cl-school"
+                                                                                                        label={t('classes.school')}
+                                                                                                        value={school}
+                                                                                                        onChange={setSchool}
+                                                                                                        options={[{
+                                                                                                            value: 'all',
+                                                                                                            label: t('classes.allSchools', {n: allSchools.length})
+                                                                                                        }, ...allSchools.map(id => ({
+                                                                                                            value: id,
+                                                                                                            label: SCHOOLS[id].name
+                                                                                                        }))]}/></span>
         )}>
             {guardian && (
-                <div className="heading-pick">{t('classes.forWhomPick')}<MenuText id="cl-kid" label={t('classes.forWhom')} value={student}
-                             onChange={kid => router.replace(router.withQuery('kid', kid))}
-                             options={KIDS.map(kid => ({value: kid.id, label: personName(kid.name)}))}/></div>
+                <div className="heading-pick">{t('classes.forWhomPick')}<MenuText id="cl-kid"
+                                                                                  label={t('classes.forWhom')}
+                                                                                  value={student}
+                                                                                  onChange={kid => router.replace(router.withQuery('kid', kid))}
+                                                                                  options={KIDS.map(kid => ({
+                                                                                      value: kid.id,
+                                                                                      label: personName(kid.name)
+                                                                                  }))}/></div>
             )}
-            <Segmented label={t('classes.view')} value={view} onChange={value => router.replace(router.withQuery('view', value === 'list' ? null : value))}
-                       options={[{value: 'list', label: t('classes.viewList')}, {value: 'cal', label: t('classes.viewCalendar')}]}/>
+            <Segmented label={t('classes.view')} value={view}
+                       onChange={value => router.replace(router.withQuery('view', value === 'list' ? null : value))}
+                       options={[{value: 'list', label: t('classes.viewList')}, {
+                           value: 'cal',
+                           label: t('classes.viewCalendar')
+                       }]}/>
             {view === 'cal' ? (
                 <ClassesCalendar student={student} offered={offered} school={school}
                                  onOpenClass={id => classSheet.show(id)}
                                  onJoin={(id, date) => router.navigate(`${base}/classes/${id}?start=${date}${guardian ? `&kid=${student}` : ''}`)}/>
             ) : <>
-            <h2 className="section-title">{t('classes.mine')}</h2>
-            {mine.length === 0 ? <Empty>{t('classes.noneYet')}</Empty> : (
-                <ul className="list">
-                    {mine.map(enrollment => (
-                        <ListRow key={enrollment.id} oneLineTitle title={title(enrollment)}
-                                 corner={<SchoolChip school={enrollment.classId ? schoolOfClass(classById(enrollment.classId)) : PACKAGES.find(pack => pack.id === enrollment.packageId)?.school ?? 'colibri'}/>}
-                                 sub={enrollment.packageId
-                                     ? PACKAGES.find(pack => pack.id === enrollment.packageId)?.classes.map(id => classById(id).name).join(' · ')
-                                     : `${slots(classById(enrollment.classId ?? ''))} · ${t(enrollment.how === 'monthly' ? 'enroll.monthly' : 'enroll.visit')}`}
-                                 chips={ENDED_ENROLLMENTS.has(`${student}:${enrollment.id}`) ?
-                                     <Chip>{t('dstu.endsOn', {when: dayMonth(ENDED_ENROLLMENTS.get(`${student}:${enrollment.id}`) ?? '')})}</Chip> : undefined}
-                                 onClick={() => classSheet.show(enrollment.classId ?? enrollment.packageId)}/>
-                    ))}
-                </ul>
-            )}
-            <section className="join-area">
-            <h2 className="section-title">{t('classes.join')}</h2>
-            {/* Classes, packages and free hours are three ways to join: tabs, so a long class list doesn't bury the others. */}
-            <Segmented label={t('classes.join')} value={join}
-                       onChange={value => router.replace(router.withQuery('join', value === 'classes' ? null : value))}
-                       options={[{value: 'classes', label: t('classes.tabClasses')}, {value: 'packages', label: t('classes.packages')}, {value: 'free', label: t('plan.freeHours')}]}/>
-            {join === 'classes' && (
-                <>
-                    {/* One school picked: its classes are few enough for the day row alone. */}
-                    {many && school === 'all' && <SearchField id="cl-search" label={t('classes.search')} value={search} onChange={setSearch}/>}
-                    {many && (
-                        <div className="day-filter">
-                            <span className="small muted">{t('dayFilter.label')}</span>
-                            <div className="day-row" role="group" aria-label={t('dayFilter.label')}>
-                                {[1, 2, 3, 4, 5, 6, 7].map(weekday => (
-                                    <button key={weekday} type="button" className="day-toggle" aria-pressed={day === weekday} aria-label={weekdayLong(weekday)}
-                                            onClick={() => router.replace(router.withQuery('wd', day === weekday ? null : String(weekday)))}>
-                                        {weekdayLetter(weekday)}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                    {many && <p className="small muted">{t('plan.count', {n: catalogue.length, of: offered.length})}</p>}
-                    {catalogue.length === 0 && <Empty>{t('classes.noMatch')}</Empty>}
+                <h2 className="section-title">{t('classes.mine')}</h2>
+                {mine.length === 0 ? <Empty>{t('classes.noneYet')}</Empty> : (
                     <ul className="list">
-                        {catalogue.map(item => {
-                            const left = placesLeft(item);
-                            const clash = clashOf(student, item);
-                            return (
-                                <ListRow key={item.id} oneLineTitle title={item.name} sub={`${slots(item)} · ${teacherName(item.teacher)}`}
-                                         corner={<SchoolChip school={schoolOfClass(item)}/>}
-                                         chips={<>
-                                             {left === 0 ? <Chip tone="cancelled">{t('classes.full')}</Chip>
-                                                 : clash ? <Chip tone="warning">{t('classes.clashes', {name: clash})}</Chip>
-                                                     : <Chip>{t('classes.placesLeft', {n: left})}</Chip>}
-                                             {item.from > TODAY && <Chip tone="outline">{t('plan.startsOn', {when: dayMonth(item.from)})}</Chip>}
-                                         </>}
-                                         onClick={() => router.navigate(`${base}/classes/${item.id}${guardian ? `?kid=${student}` : ''}`)}/>
-                            );
-                        })}
+                        {mine.map(enrollment => (
+                            <ListRow key={enrollment.id} oneLineTitle title={title(enrollment)}
+                                     corner={<SchoolChip
+                                         school={enrollment.classId ? schoolOfClass(classById(enrollment.classId)) : PACKAGES.find(pack => pack.id === enrollment.packageId)?.school ?? 'colibri'}/>}
+                                     sub={enrollment.packageId
+                                         ? PACKAGES.find(pack => pack.id === enrollment.packageId)?.classes.map(id => classById(id).name).join(' · ')
+                                         : `${slots(classById(enrollment.classId ?? ''))} · ${t(enrollment.how === 'monthly' ? 'enroll.monthly' : 'enroll.visit')}`}
+                                     chips={ENDED_ENROLLMENTS.has(`${student}:${enrollment.id}`) ?
+                                         <Chip>{t('dstu.endsOn', {when: dayMonth(ENDED_ENROLLMENTS.get(`${student}:${enrollment.id}`) ?? '')})}</Chip> : undefined}
+                                     onClick={() => classSheet.show(enrollment.classId ?? enrollment.packageId)}/>
+                        ))}
                     </ul>
-                </>
-            )}
-            {join === 'packages' && (
-                <ul className="list">
-                    {PACKAGES.filter(pack => !pack.retired && memberOf.has(pack.school ?? 'colibri') && (school === 'all' || (pack.school ?? 'colibri') === school)).map(pack => (
-                        <ListRow key={pack.id}
-                                 title={t(pack.id === 'pk3' ? 'payments.package3' : 'payments.package2')} oneLineTitle
-                                sub={t('detail.packageChoice', {amount: money(pack.price), n: pack.perWeek})}
-                                corner={<SchoolChip school={pack.school ?? 'colibri'}/>}
-                                chips={<>
-                                    {/* Its days as one chip, so they never crowd the row. */}
-                                    <Chip>{[...new Set(pack.classes.flatMap(id => classById(id).slots.map(slot => slot.weekday)))]
-                                        .sort((a, b) => a - b).map(weekday => weekdayShort(weekday)).join(' ')}</Chip>
-                                    {mine.some(enrollment => enrollment.packageId === pack.id) &&
-                                        <Chip tone="confirmed">{t('classes.yourPackage')}</Chip>}
-                                </>}
-                                onClick={() => router.navigate(`${base}/classes/${pack.id}${guardian ? `?kid=${student}` : ''}`)}/>
-                   ))}
-               </ul>
-            )}
-            {join === 'free' && (school === 'all' || school === 'colibri') && (
-                <ul className="list">
-                    <ListRow title={classById(SAMPLE_IDS.freeHours).name} oneLineTitle
-                             corner={<SchoolChip school={schoolOfClass(classById(SAMPLE_IDS.freeHours))}/>}
-                             sub={`${dayShort('2026-11-27')} · ${timeRange('18:00', '20:00')} · ${teacherName(classById(SAMPLE_IDS.freeHours).teacher)}`}
-                             chips={<Chip>{t('classes.placesLeft', {n: 1})}</Chip>}
-                             onClick={() => router.navigate(`${base}/classes/libre${guardian ? `?kid=${student}` : ''}`)}/>
-                </ul>
-            )}
-            </section>
+                )}
+                <section className="join-area">
+                    <h2 className="section-title">{t('classes.join')}</h2>
+                    {/* Classes, packages and free hours are three ways to join: tabs, so a long class list doesn't bury the others. */}
+                    <Segmented label={t('classes.join')} value={join}
+                               onChange={value => router.replace(router.withQuery('join', value === 'classes' ? null : value))}
+                               options={[{value: 'classes', label: t('classes.tabClasses')}, {
+                                   value: 'packages',
+                                   label: t('classes.packages')
+                               }, {value: 'free', label: t('plan.freeHours')}]}/>
+                    {join === 'classes' && (
+                        <>
+                            {/* One school picked: its classes are few enough for the day row alone. */}
+                            {many && school === 'all' &&
+                                <SearchField id="cl-search" label={t('classes.search')} value={search}
+                                             onChange={setSearch}/>}
+                            {many && (
+                                <div className="day-filter">
+                                    <span className="small muted">{t('dayFilter.label')}</span>
+                                    <div className="day-row" role="group" aria-label={t('dayFilter.label')}>
+                                        {[1, 2, 3, 4, 5, 6, 7].map(weekday => (
+                                            <button key={weekday} type="button" className="day-toggle"
+                                                    aria-pressed={day === weekday} aria-label={weekdayLong(weekday)}
+                                                    onClick={() => router.replace(router.withQuery('wd', day === weekday ? null : String(weekday)))}>
+                                                {weekdayLetter(weekday)}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                            {many && <p className="small muted">{t('plan.count', {
+                                n: catalogue.length,
+                                of: offered.length
+                            })}</p>}
+                            {catalogue.length === 0 && <Empty>{t('classes.noMatch')}</Empty>}
+                            <ul className="list">
+                                {catalogue.map(item => {
+                                    const left = placesLeft(item);
+                                    const clash = clashOf(student, item);
+                                    return (
+                                        <ListRow key={item.id} oneLineTitle title={item.name}
+                                                 sub={`${slots(item)} · ${teacherName(item.teacher)}`}
+                                                 corner={<SchoolChip school={schoolOfClass(item)}/>}
+                                                 chips={<>
+                                                     {left === 0 ? <Chip tone="cancelled">{t('classes.full')}</Chip>
+                                                         : clash ? <Chip
+                                                                 tone="warning">{t('classes.clashes', {name: clash})}</Chip>
+                                                             : <Chip>{t('classes.placesLeft', {n: left})}</Chip>}
+                                                     {item.from > TODAY && <Chip
+                                                         tone="outline">{t('plan.startsOn', {when: dayMonth(item.from)})}</Chip>}
+                                                 </>}
+                                                 onClick={() => router.navigate(`${base}/classes/${item.id}${guardian ? `?kid=${student}` : ''}`)}/>
+                                    );
+                                })}
+                            </ul>
+                        </>
+                    )}
+                    {join === 'packages' && (
+                        <ul className="list">
+                            {PACKAGES.filter(pack => !pack.retired && memberOf.has(pack.school ?? 'colibri') && (school === 'all' || (pack.school ?? 'colibri') === school)).map(pack => (
+                                <ListRow key={pack.id}
+                                         title={t(pack.id === 'pk3' ? 'payments.package3' : 'payments.package2')}
+                                         oneLineTitle
+                                         sub={t('detail.packageChoice', {amount: money(pack.price), n: pack.perWeek})}
+                                         corner={<SchoolChip school={pack.school ?? 'colibri'}/>}
+                                         chips={<>
+                                             {/* Its days as one chip, so they never crowd the row. */}
+                                             <Chip>{[...new Set(pack.classes.flatMap(id => classById(id).slots.map(slot => slot.weekday)))]
+                                                 .sort((a, b) => a - b).map(weekday => weekdayShort(weekday)).join(' ')}</Chip>
+                                             {mine.some(enrollment => enrollment.packageId === pack.id) &&
+                                                 <Chip tone="confirmed">{t('classes.yourPackage')}</Chip>}
+                                         </>}
+                                         onClick={() => router.navigate(`${base}/classes/${pack.id}${guardian ? `?kid=${student}` : ''}`)}/>
+                            ))}
+                        </ul>
+                    )}
+                    {join === 'free' && (school === 'all' || school === 'colibri') && (
+                        <ul className="list">
+                            <ListRow title={classById(SAMPLE_IDS.freeHours).name} oneLineTitle
+                                     corner={<SchoolChip school={schoolOfClass(classById(SAMPLE_IDS.freeHours))}/>}
+                                     sub={`${dayShort('2026-11-27')} · ${timeRange('18:00', '20:00')} · ${teacherName(classById(SAMPLE_IDS.freeHours).teacher)}`}
+                                     chips={<Chip>{t('classes.placesLeft', {n: 1})}</Chip>}
+                                     onClick={() => router.navigate(`${base}/classes/libre${guardian ? `?kid=${student}` : ''}`)}/>
+                        </ul>
+                    )}
+                </section>
             </>}
             <ClassSheet id={classSheet.item} student={student} open={classSheet.open} onClose={classSheet.close}/>
         </Screen>
@@ -264,7 +333,10 @@ function ClassesCalendar({student, offered, school, onOpenClass, onJoin}: {
     // A day without classes (vacation, función) lists none: it says why instead.
     const mineOn = (date: string) => takenOn(date).filter(hasClasses);
     const offOn = (date: string) => [...new Set(takenOn(date).map(session => schoolOfClass(classById(session.classId))))]
-        .flatMap(where => (noClasses(where, date) ? [{school: where, kind: noClasses(where, date) ?? 'vacation'}] : []));
+        .flatMap(where => (noClasses(where, date) ? [{
+            school: where,
+            kind: noClasses(where, date) ?? 'vacation'
+        }] : []));
     const joinOn = (date: string) => date < TODAY ? [] : offered.filter(item => inSchool(item.id) && !noClasses(schoolOfClass(item), date) && placesLeft(item) > 0
         && date >= item.from && date <= item.until && item.slots.some(slot => slot.weekday === weekdayOf(date)))
         .sort((x, y) => (x.slots.find(slot => slot.weekday === weekdayOf(date))?.start ?? '').localeCompare(y.slots.find(slot => slot.weekday === weekdayOf(date))?.start ?? ''));
@@ -275,21 +347,27 @@ function ClassesCalendar({student, offered, school, onOpenClass, onJoin}: {
     return (
         <>
             <div className="row">
-                <button type="button" className="icon-btn" aria-label={t('schedule.prevMonth')} disabled={month <= monthRange().min}
-                        onClick={() => router.replace(router.withQuery('month', shiftMonth(month, -1)))}><Icon name="back"/></button>
+                <button type="button" className="icon-btn" aria-label={t('schedule.prevMonth')}
+                        disabled={month <= monthRange().min}
+                        onClick={() => router.replace(router.withQuery('month', shiftMonth(month, -1)))}><Icon
+                    name="back"/></button>
                 <span className="big">{monthYear(month)}</span>
-                <button type="button" className="icon-btn" aria-label={t('schedule.nextMonth')} disabled={month >= monthRange().max}
-                        onClick={() => router.replace(router.withQuery('month', shiftMonth(month, 1)))}><Icon name="chevron"/></button>
+                <button type="button" className="icon-btn" aria-label={t('schedule.nextMonth')}
+                        disabled={month >= monthRange().max}
+                        onClick={() => router.replace(router.withQuery('month', shiftMonth(month, 1)))}><Icon
+                    name="chevron"/></button>
             </div>
             <div className="month" role="group" aria-label={monthYear(month)}>
-                {[1, 2, 3, 4, 5, 6, 7].map(w => <span key={w} className="month-head" aria-hidden="true">{weekdayShort(w).slice(0, 2)}</span>)}
+                {[1, 2, 3, 4, 5, 6, 7].map(w => <span key={w} className="month-head"
+                                                      aria-hidden="true">{weekdayShort(w).slice(0, 2)}</span>)}
                 {cells.map(date => {
                     const sessions = mineOn(date);
                     const rings = all ? joinOn(date) : [];
                     const off = offOn(date);
                     const hasVacation = off.some(item => item.kind === 'vacation');
                     return (
-                        <button key={date} type="button" aria-pressed={date === day} data-out={date.slice(0, 7) !== month.slice(0, 7)} data-today={date === TODAY}
+                        <button key={date} type="button" aria-pressed={date === day}
+                                data-out={date.slice(0, 7) !== month.slice(0, 7)} data-today={date === TODAY}
                                 aria-label={`${dayLong(date)}: ${t('cal.nSessions', {n: sessions.length})}${hasVacation ? `, ${t('legend.vacation')}` : ''}`}
                                 onClick={() => router.replace(router.withQuery('day', date))}>
                             {Number(date.slice(8))}
@@ -298,7 +376,8 @@ function ClassesCalendar({student, offered, school, onOpenClass, onJoin}: {
                                 {sessions.slice(0, 4).map(session => (
                                     <i key={session.id} data-kind={sessionDot(session)}/>
                                 ))}
-                                {rings.slice(0, Math.max(0, 4 - sessions.length - off.length)).map(item => <i key={item.id} data-kind="join"/>)}
+                                {rings.slice(0, Math.max(0, 4 - sessions.length - off.length)).map(item => <i
+                                    key={item.id} data-kind="join"/>)}
                             </span>
                         </button>
                     );
@@ -309,19 +388,24 @@ function ClassesCalendar({student, offered, school, onOpenClass, onJoin}: {
                     <span><i data-kind="class"/>{t('classes.legendMine')}</span>
                     {all && <span><i data-kind="join"/>{t('classes.legendJoin')}</span>}
                 </div>
-                <button type="button" className="chip-toggle" aria-pressed={all} onClick={() => router.replace(router.withQuery('all', all ? null : '1'))}>
+                <button type="button" className="chip-toggle" aria-pressed={all}
+                        onClick={() => router.replace(router.withQuery('all', all ? null : '1'))}>
                     {t('classes.showJoinable')}
                 </button>
             </div>
             {offOn(day).map(item => (
                 <div key={item.school} className="stack">
                     <NoClassesBanner school={item.school} date={day}/>
-                    {item.kind === 'showcase' && <ShowcaseDayCards date={day} role={router.path.startsWith('/g') ? 'g' : 's'} school={item.school}/>}
+                    {item.kind === 'showcase' &&
+                        <ShowcaseDayCards date={day} role={router.path.startsWith('/g') ? 'g' : 's'}
+                                          school={item.school}/>}
                 </div>
             ))}
             <h2 className="section-title">{dayLong(day)}</h2>
-            {mine.length === 0 ? (offOn(day).length ? null : <p className="small muted">{t('classes.noClassThisDay')}</p>) : mine.map(session => (
-                <SessionCard key={session.id} session={session} school={schoolOfClass(classById(session.classId))} onClick={() => onOpenClass(session.classId)}/>
+            {mine.length === 0 ? (offOn(day).length ? null :
+                <p className="small muted">{t('classes.noClassThisDay')}</p>) : mine.map(session => (
+                <SessionCard key={session.id} session={session} school={schoolOfClass(classById(session.classId))}
+                             onClick={() => onOpenClass(session.classId)}/>
             ))}
             {day >= TODAY && (
                 <>
@@ -336,7 +420,8 @@ function ClassesCalendar({student, offered, school, onOpenClass, onJoin}: {
                                              sub={`${timeRange(slot.start, slot.end)} · ${teacherName(item.teacher)} · ${roomName(slot.room)}`}
                                              corner={<SchoolChip school={schoolOfClass(item)}/>}
                                              chips={<>
-                                                 {clash ? <Chip tone="warning">{t('classes.clashes', {name: clash})}</Chip>
+                                                 {clash ?
+                                                     <Chip tone="warning">{t('classes.clashes', {name: clash})}</Chip>
                                                      : <Chip>{t('classes.placesLeft', {n: placesLeft(item)})}</Chip>}
                                              </>}
                                              onClick={() => onJoin(item.id, day)}/>
@@ -412,10 +497,10 @@ export function ClassDetail({id}: { id: string }) {
         const session = next.find(s => s.id === start);
         if (await confirm({
             title: t('detail.trialTitle', {name}),
-            body: t('detail.trialBody', {
-                price: money(TRIAL_PRICE),
-                when: session ? `${dayShort(session.date)} ${time(session.start)}` : ''
-            }),
+            body: <ConfirmFacts rows={[
+                ...(session ? [[t('facts.day'), `${dayShort(session.date)} · ${time(session.start)}`] as [string, string]] : []),
+                [t('facts.price'), <span className="num">{money(TRIAL_PRICE)}</span>],
+            ]} notes={[t('detail.trialBody')]}/>,
             confirm: t('detail.trialButton', {price: money(TRIAL_PRICE)}),
         }) && await saved('trial')) done('trial');
     };
@@ -430,7 +515,7 @@ export function ClassDetail({id}: { id: string }) {
     return (
         <Screen title={name} subtitle={guardian ? studentById(student).name : undefined} back={back} nav={false}
                 note={canEnroll ? undefined : why}
-                // A class the package already covers has nothing to join: it shows when it meets instead.
+            // A class the package already covers has nothing to join: it shows when it meets instead.
                 footer={covered || hasPack ? undefined : (
                     <>
                         {item && !trialTaken && !covered && !clash && left > 0 && (
@@ -452,7 +537,8 @@ export function ClassDetail({id}: { id: string }) {
                         from: dayMonth(item.from),
                         until: dayMonth(item.until)
                     })}</span>
-                    <Chip tone={left === 0 ? 'cancelled' : undefined}>{left === 0 ? t('classes.full') : t('detail.places', {
+                    <Chip
+                        tone={left === 0 ? 'cancelled' : undefined}>{left === 0 ? t('classes.full') : t('detail.places', {
                         n: left,
                         of: item.max ?? 0
                     })}</Chip>
@@ -481,7 +567,8 @@ export function ClassDetail({id}: { id: string }) {
             {item && left > 0 && !covered && !clash && (
                 <>
                     {howOptions.length === 1 ? (
-                        <div className="row"><span className="muted">{t('detail.how')}</span><span className="strong">{howOptions[0].label}</span></div>
+                        <div className="row"><span className="muted">{t('detail.how')}</span><span
+                            className="strong">{howOptions[0].label}</span></div>
                     ) : (
                         <SelectField id="cd-how" label={t('detail.how')} value={how} onChange={setHow}
                                      placeholder={t('common.pick')} options={howOptions}/>

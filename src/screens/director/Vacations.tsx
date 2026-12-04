@@ -7,7 +7,7 @@ import {isVacationDate, sessionsOn, TODAY, VACATION_DAYS} from '../../mock/data'
 import {markVacation} from '../../mock/changes';
 import {currentSchool} from '../../state/school';
 import {Screen} from '../../ui/Screen';
-import {Banner} from '../../ui/Display';
+import {Banner, ConfirmFacts} from '../../ui/Display';
 import {Icon} from '../../ui/Icon';
 import {useConfirm, useToast} from '../../ui/Layers';
 
@@ -45,11 +45,12 @@ export function Vacations() {
                 footer={<button type="button" className={removing ? 'btn btn-secondary btn-lg' : 'btn btn-lg'}
                                 disabled={changes.length === 0} onClick={async () => {
                     if (await confirm({
-                        title: t(removing ? 'vacation.confirmRemoveTitle' : 'vacation.confirmTitle', {n: changes.length}),
-                        body: t(removing ? 'vacation.confirmRemoveBody' : 'vacation.confirmBody', {
-                            dates: listOf(changes.map(dayMonth)),
-                            sessions
-                        }),
+                        title: t(removing ? 'vacation.confirmRemoveTitle' : 'vacation.confirmTitle'),
+                        body: <ConfirmFacts rows={[
+                            [t('facts.dates'), listOf(changes.map(dayMonth))],
+                            ...(removing ? [] : [[t('facts.classes'),
+                                <span className="num">{sessions}</span>] as [string, JSX.Element]]),
+                        ]} notes={[t(removing ? 'vacation.confirmRemoveBody' : 'vacation.confirmBody')]}/>,
                         confirm: t(removing ? 'vacation.remove' : 'vacation.publish'),
                     })) {
                         if (!await markVacation(changes, !removing)) return;
@@ -95,8 +96,10 @@ export function Vacations() {
             <p className="legend small muted"><span><i data-kind="vacation"/>{t('legend.vacation')}</span></p>
             {/* A whole week: the one of the last day picked (this week, before any). */}
             <div className="row wrap">
-                <button type="button" className="btn btn-secondary btn-sm" onClick={week}>{t('vacation.selectWeek')}</button>
-                {picked.length > 0 && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPicked([])}>{t('vacation.clear')}</button>}
+                <button type="button" className="btn btn-secondary btn-sm"
+                        onClick={week}>{t('vacation.selectWeek')}</button>
+                {picked.length > 0 && <button type="button" className="btn btn-secondary btn-sm"
+                                              onClick={() => setPicked([])}>{t('vacation.clear')}</button>}
                 {picked.length > 0 && <span className="small muted">{t('vacation.selected', {n: picked.length})}</span>}
             </div>
         </Screen>
