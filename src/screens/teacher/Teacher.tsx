@@ -88,19 +88,8 @@ export function Schedule() {
 
     return (
         <Screen title={t('schedule.title')} wide>
-            {/* Today's sessions (and their QR) first; the month to pick another day below. */}
+            {/* The month, then the day picked (today at first) under it, as on the director's calendar. */}
             <div className="columns">
-            <section className="column">
-            <ToEvaluateCard/>
-            <ResultsReadyCard/>
-            <NoClassesBanner school={school} date={picked}/>
-            <h2 className="section-title">{picked === TODAY ? t('schedule.today') : dayLong(picked)}</h2>
-            <ShowcaseDayCards date={picked} role="t"/>
-            {onDay.length === 0 && showcasesOn(picked).length === 0 && !noClasses(school, picked) &&
-                <Empty>{t('schedule.empty')}</Empty>}
-            {onDay.map(session => <SessionCard key={session.id} session={session} onClick={open(session)}
-                                               extra={extra(session)} viewer={mine}/>)}
-            </section>
             <section className="column">
             <div className="row">
                 <button type="button" className="icon-btn" aria-label={t('schedule.prevMonth')}
@@ -137,6 +126,17 @@ export function Schedule() {
                 })}
             </div>
             <DotLegend showcase/>
+            </section>
+            <section className="column">
+            <ToEvaluateCard/>
+            <ResultsReadyCard/>
+            <NoClassesBanner school={school} date={picked}/>
+            <h2 className="section-title">{picked === TODAY ? t('schedule.today') : dayLong(picked)}</h2>
+            <ShowcaseDayCards date={picked} role="t"/>
+            {onDay.length === 0 && showcasesOn(picked).length === 0 && !noClasses(school, picked) &&
+                <Empty>{t('schedule.empty')}</Empty>}
+            {onDay.map(session => <SessionCard key={session.id} session={session} onClick={open(session)}
+                                               extra={extra(session)} viewer={mine}/>)}
             </section>
             </div>
         </Screen>

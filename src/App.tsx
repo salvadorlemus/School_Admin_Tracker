@@ -18,6 +18,7 @@ import {InsightScreen} from './screens/director/Insights';
 import {PaySettings, TeacherPaymentForm, TeacherPayouts, TeacherPayScreen} from './screens/director/TeacherPay';
 import {matchPath, useRouter} from './lib/router';
 import {Device} from './ui/Layers';
+import {LoadingScreen} from './ui/Screen';
 import {NewShowcase, Showcases, ShowcaseScreen, ShowcaseSteps, SlotForm} from './screens/director/Showcases';
 import {ShowcaseView} from './screens/shared/ShowcaseView';
 import {Vacations} from './screens/director/Vacations';
@@ -244,7 +245,7 @@ export default function App() {
     // The admin panel and the app each live on their own address.
     if (leaveForOwnHost(path)) return null;
     // The real site: signed out, only the public pages; never the prototype's sample flows.
-    const blocked = onProductionHost() && ready && (isPrototypePath(path) || (!LIVE.on && !isPublicPath(path)));
+    const blocked = onProductionHost() && ready && (isPrototypePath(path) || (!LIVE.on && !LIVE.loading && !isPublicPath(path)));
     if (blocked) {
         window.setTimeout(() => router.replace(LIVE.on ? homePath() : '/'));
         return null;
@@ -252,10 +253,12 @@ export default function App() {
     // Keyed by path (and the staff's school, and each reload of the live data): a new screen starts fresh, while a popup opening (?sheet=) keeps the screen as it is.
     const school = useCurrentSchool();
     if (!ready) return <Device><div className="boot" aria-busy="true">{t('app.name')}</div></Device>;
+    // Signed in, the first load still on its way: the screen's skeleton (the sign-in and public pages show as they are).
+    const waiting = LIVE.loading && path !== '/' && !isPublicPath(path);
     return (
         <Device>
             <ErrorBoundary resetKey={path}>
-                <Screen key={`${path}@${school}#${version}`} {...params}/>
+                {waiting ? <LoadingScreen/> : <Screen key={`${path}@${school}#${version}`} {...params}/>}
             </ErrorBoundary>
             {problem && (
                 <div className="live-problem" role="alert">
