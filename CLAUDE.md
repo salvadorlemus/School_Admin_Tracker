@@ -3,7 +3,7 @@
 **Lyra** (`lyra.kokoasoft.com`) is an app for art schools, starting with aerial dance studios (silks,
 hoop, trapeze, pole): register students and teachers, define classes and their schedules, link
 students to the classes they take, and track attendance and payments. Several schools share one app;
-each sees only its own people and records. **Status (v1.19.1)**: every role's screens run on the live
+each sees only its own people and records. **Status (v1.20.0)**: every role's screens run on the live
 Supabase database (`src/live/`), with Helios as the first school; on any other address the same
 screens still run as the clickable prototype with invented data (`src/mock/`), which the real site
 (`VITE_APP_HOST`, `VITE_ADMIN_HOST`) never shows. The data model and rules below are what the
@@ -154,7 +154,8 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
 - `teacher_pay_rule`: how a school pays its teachers, from a date: pay days (the 15th and the 30th,
   or the 30th), the scheme (a fixed amount per session, with optional amounts per teacher; a
   percentage of confirmed student payments, with what TotalPass pays the school per visit; or an
-  amount per session by ranges of students, with what an empty session pays), and its amounts. A new rule is a new row from the current
+  amount per session by ranges of students, with what an empty session pays), its amounts, and what
+  each trial-class student pays the teacher on top (`trial_pay`). A new rule is a new row from the current
   period; closed periods keep theirs.
 - `teacher_payment`: a payment from the school to a teacher for a closed pay period: the amount (the
   app's calculation, or another with a note), date, method (transfer, cash), an optional receipt
@@ -395,8 +396,9 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    names); or an amount per session by
    how many students came (ranges the director sets, and what a session nobody came to pays, if
    anything). A teacher sees **Payment not confirmed** beside a student whose plan or package
-   payment for the month isn't confirmed yet (My students, and who's expected in a session). Counted from attendance: trial classes are the school's and never count (they
-   stay on the teacher's schedule), TotalPass counts, guest teachers don't; a session counts for
+   payment for the month isn't confirmed yet (My students, and who's expected in a session). Counted from attendance: trial-class students never count as a session's students
+   (ranges, shares), but each one pays whoever gave the session the amount the director set for
+   trials (`trial_pay`, on top of the scheme; none: nothing), TotalPass counts, guest teachers don't; a session counts for
    whoever gave it (the substitute, not the class's teacher), and cancelled ones don't. A change
    applies from the current period, and the teachers are notified in the app; closed periods keep
    the rule they had. The money moves outside the app (transfer, cash), but each payment is recorded
@@ -906,7 +908,7 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
   student's registration go straight on to their next step instead: Upload with the confetti, or
   Classes with a toast), and takes the
   form's place in the history, so back never reopens a form that was already sent. A popup's main
-  action is pinned at its bottom too. Popups fade and rise in, and fade and sink out (the exit starts in the same frame, so nothing flickers). Scroll areas show no scrollbar, as on a phone; on the web with a mouse, up-and-down scroll areas show a thin one, so content past the window's edge never looks cut off. Button labels are as short as the screen allows, one word where it's clear (Enviar, Guardar, Crear; the screen or popup title says what), keeping a noun only where two buttons would be confused or something is deleted. Main buttons are 48px tall (the check-in button two short lines), so a pinned action leaves the content its room. Deactivating, deleting and signing out are pinned at the
+  action is pinned at its bottom too. Popups fade and rise in, and fade and sink out (the exit starts in the same frame, so nothing flickers). Scroll areas show no scrollbar, as on a phone; on the web with a mouse, up-and-down scroll areas show a thin one, so content past the window's edge never looks cut off. Button labels are as short as the screen allows, one word where it's clear (Enviar, Guardar, Crear; the screen or popup title says what), keeping a noun only where two buttons would be confused or something is deleted. Main buttons are 48px tall (the check-in button two short lines), so a pinned action leaves the content its room. A main button (`.btn`) whose tap sends something to the server turns busy until it answers (a spinner, further taps ignored), done once for all of them in `src/ui/busy.ts` (the Supabase client's requests go through it); a confirmation box's button lends it to the screen's button that opened it. Deactivating, deleting and signing out are pinned at the
   bottom of their screen (asking for one's data to be deleted, from Account, is a red row at the end of its list instead), drawn apart from a main action (outlined), sign out last. Buttons come in two styles only, filled and outlined, never bare text (a link that leaves for another page, like the terms, stays a link). Button
   colours say what happens: the accent goes ahead; red deletes or ends something ("I want my data
   deleted", ending an enrollment, deleting); a neutral outline is reversible (deactivate, archive,

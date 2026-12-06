@@ -43,7 +43,8 @@ const tierRange = (tier: PayRule['tiers'][number]) => tier.to === undefined ? t(
 
 /** How this school pays, under a teacher's pay: the ranges one under another, so their numbers don't run together. */
 function SchemeHint({rule, teacher}: { rule: PayRule; teacher: string }) {
-    if (rule.scheme !== 'tiers') return <p className="hint">{schemeLine(rule, teacher)}</p>;
+    const trial = rule.trialPay ? <span>{t('pay.trialLine', {amount: money(rule.trialPay)})}</span> : null;
+    if (rule.scheme !== 'tiers') return <div className="hint stack-sm"><span>{schemeLine(rule, teacher)}</span>{trial}</div>;
     return (
         <div className="hint stack-sm">
             <span>{t('pay.tiersIntro')}</span>
@@ -56,6 +57,7 @@ function SchemeHint({rule, teacher}: { rule: PayRule; teacher: string }) {
                 ))}
             </dl>
             <span>{rule.emptyPay ? t('pay.tiersEmptyPays', {empty: money(rule.emptyPay)}) : t('pay.tiersEmptyNone')}</span>
+            {trial}
         </div>
     );
 }

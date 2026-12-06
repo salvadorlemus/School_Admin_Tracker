@@ -85,9 +85,9 @@ export function PaySettings() {
         const original = originalRule.tiers[Number(id.slice('initial-'.length))];
         return !original || tier[field] !== original[field];
     };
-    const comparePay = rule.scheme === 'tiers' && (
+    const comparePay = (rule.scheme === 'tiers' && (
         originalRule.scheme !== 'tiers' || tiersChanged || rule.emptyPay !== originalRule.emptyPay
-    );
+    )) || (rule.trialPay ?? 0) !== (originalRule.trialPay ?? 0);
     const ready = rule.scheme === 'perSession' ? rule.defaultPerSession > 0
         : rule.scheme === 'percent' ? rule.percent > 0 && rule.percent <= 100 && rule.totalpassValue > 0 : tiersOk;
     // Each number is the director's to type; the next range's start follows a range's end only while it still followed it.
@@ -274,6 +274,12 @@ export function PaySettings() {
                                 hint={t('tpaySet.emptyHint')}/>
                 </>
             )}
+            {/* Trial classes are the school's: the director decides what the teacher gets for each trial student. */}
+            <MoneyField id="tp-trial" label={t('tpaySet.trial')}
+                        value={rule.trialPay ? String(rule.trialPay) : ''}
+                        placeholder={t('tpaySet.emptyNone')}
+                        onChange={event => set({trialPay: digits(event.target.value)})}
+                        hint={t('tpaySet.trialHint')}/>
             <PayRules/>
             <h2 className="section-title">{t('tpaySet.preview', {
                 from: Number(period.from.slice(8)),

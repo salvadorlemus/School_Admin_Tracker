@@ -560,6 +560,7 @@ async function loadOnce(): Promise<void> {
                     amount: num(t.amount)
                 })),
             emptyPay: num(rule.empty_pay),
+            trialPay: num(rule.trial_pay),
         };
     }
     setTeacherPayments(payments.map((p): TeacherPayment => ({

@@ -44,6 +44,8 @@ export interface PayRule {
     tiers: Tier[];
     /** tiers: what a session nobody came to pays (0: it isn't paid). */
     emptyPay: number;
+    /** What each student who came on a trial class pays the teacher, on top of the scheme (none: nothing). */
+    trialPay?: number;
     /** A change applies from the period going on when it was saved; closed periods keep the rule they had. */
     since?: string;
     before?: PayRule;
@@ -172,7 +174,7 @@ function planValue(classId: string): number {
 export interface SessionPay {
     session: Session;
     turnout: Turnout;
-    /** The students that count for the teacher's pay: everyone but trial classes. */
+    /** The students that count for the scheme: everyone but trial classes (those pay the rule's trial amount apart). */
     counted: number;
     amount: number;
     /** A share scheme: what the unconfirmed payments will add once the director confirms them. */
@@ -194,6 +196,8 @@ export function sessionPay(session: Session, teacher: string, rule: PayRule): Se
     } else {
         amount = counted === 0 ? rule.emptyPay : rule.tiers.find(tier => counted >= tier.from && (tier.to === undefined || counted <= tier.to))?.amount ?? 0;
     }
+    // Each trial student adds what the director set for trials, whatever the scheme.
+    amount += turnout.trial * (rule.trialPay ?? 0);
     return {session, turnout, counted, amount, pending};
 }
 

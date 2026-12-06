@@ -569,12 +569,13 @@ export function Upload() {
     const fixed = router.query.has('plan');
     // Kept with the page, not the screen: the live app redraws the screen when it reloads (coming back
     // to it after a minute away, from the phone's photo picker too), and nothing chosen is lost.
-    const [planKey, setPlanKey] = useEntryState('plan', linked.key);
-    const [method, setMethod] = useEntryState('method', '');
-    const [file, setFile] = useEntryState<string | null>('file', null);
-    const [photo, setPhoto] = useEntryState<File | null>('photo', null);
+    // Each plan its own: the registration fee that follows a trial's screenshot starts empty.
+    const [planKey, setPlanKey] = useEntryState(`plan:${linked.key}`, linked.key);
+    const [method, setMethod] = useEntryState(`method:${linked.key}`, '');
+    const [file, setFile] = useEntryState<string | null>(`file:${linked.key}`, null);
+    const [photo, setPhoto] = useEntryState<File | null>(`photo:${linked.key}`, null);
     // The confetti for joining plays once, not again when the screen is redrawn.
-    const [celebrated, setCelebrated] = useEntryState('celebrated', false);
+    const [celebrated, setCelebrated] = useEntryState(`celebrated:${linked.key}`, false);
     const [confetti] = useState(!celebrated);
     useEffect(() => {
         if (!celebrated) setCelebrated(true);
@@ -588,7 +589,6 @@ export function Upload() {
     const joined = router.query.get('joined');
     return (
         <Screen title={t('upload.title')} back={`${base}/payments`} nav={false}
-                note={ready ? undefined : t('upload.need')}
                 footer={<button type="button" className="btn btn-lg" disabled={!ready || sending} onClick={async () => {
                     if (LIVE.on && photo) {
                         setSending(true);

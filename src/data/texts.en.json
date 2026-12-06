@@ -683,7 +683,6 @@
   "delete.tickFirst": "Tick the box to turn the button on.",
   "home.todayFor": "Today · {name}",
   "payments.noneYet": "No screenshots for this plan yet.",
-  "upload.need": "Choose how you paid and add the screenshot.",
   "account.wantDelete": "Delete my data",
   "account.deleteNeed": "Choose the school and tick the box to turn the button on.",
   "password.byEmail": "We email you a link",
@@ -1041,7 +1040,7 @@
   "pay.inProgress": "Up to today: the sessions left are added as they’re given.",
   "pay.none": "No sessions given in this period.",
   "pay.classLine": "Sessions: {sessions} · students: {n}",
-  "pay.trialLine": "trial: {n}",
+  "pay.trialLine": "Each trial-class student: {amount}.",
   "pay.guestLine": "guests: {n}",
   "pay.turnout": "Students: {n}",
   "pay.youCovered": "given as a substitute",
@@ -1052,7 +1051,7 @@
   "pay.tiersIntro": "Each session is paid by how many students come:",
   "pay.tiersEmptyNone": "A session nobody came to isn’t paid.",
   "pay.tiersEmptyPays": "A session nobody came to pays {empty}.",
-  "pay.rules": "Trial classes don’t count: they’re the school’s (they stay on the schedule).\nTotalPass counts; guest teachers don’t.\nEach session counts for whoever gave it, a substitute included; cancelled ones and ones not over yet don’t.",
+  "pay.rules": "Trial classes don’t count as the session’s students: the school sets apart what the teacher gets for each.\nTotalPass counts; guest teachers don’t.\nEach session counts for whoever gave it, a substitute included; cancelled ones and ones not over yet don’t.",
   "tpaySet.title": "How their pay is calculated",
   "tpaySet.days": "Pay days",
   "tpaySet.half": "The 15th and the 30th (February: its last day)",
@@ -1987,5 +1986,7 @@
   "terms.declaresCards": "By accepting, you also declare that everything you wrote on the cards is true.",
   "dterms.changesLabel": "What changes in the new version",
   "dterms.changesHint": "Students read it before accepting. Write it before uploading the PDF.",
-  "classes.noFreeHours": "No free hours coming up."
+  "classes.noFreeHours": "No free hours coming up.",
+  "tpaySet.trial": "For each trial-class student",
+  "tpaySet.trialHint": "Whoever gave the session gets it, on top of the above. Empty: not paid."
 }
