@@ -614,6 +614,7 @@ export const setup = {
         totalpassValue: number;
         tiers: { from: number; to?: number; amount: number }[];
         emptyPay: number;
+        trialPay?: number;
     }) => send(() => supabase.rpc('save_pay_rule', {
         school,
         days: rule.days,
@@ -624,6 +625,7 @@ export const setup = {
         empty_pay: rule.emptyPay,
         rates: Object.entries(rule.perSession).map(([teacher_id, amount]) => ({teacher_id, amount})),
         tiers: rule.scheme === 'tiers' ? rule.tiers.map(x => ({from: x.from, to: x.to ?? null, amount: x.amount})) : [],
+        trial_pay: rule.trialPay ?? 0,
     })),
     /**
      * Ends an enrollment or a package (found by its id, its class or package, or the class's name): a director ends it on

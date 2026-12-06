@@ -1,4 +1,5 @@
 import {createClient} from '@supabase/supabase-js';
+import {trackedFetch} from '../ui/busy';
 
 /**
  * The one Supabase client for the page. It uses the publishable key, which is safe in the browser:
@@ -15,4 +16,5 @@ if (!supabaseReady) {
     console.error('Lyra: VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY are missing from this build. Locally, copy .env.example to .env.local; on Render, add them to the environment and redeploy.');
 }
 
-export const supabase = createClient(url || 'http://localhost:54321', key || 'missing');
+// Its requests go through `trackedFetch`, so the button that started one shows it's busy.
+export const supabase = createClient(url || 'http://localhost:54321', key || 'missing', {global: {fetch: trackedFetch}});

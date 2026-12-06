@@ -683,7 +683,6 @@
   "delete.tickFirst": "Marca la casilla para activar el botón.",
   "home.todayFor": "Hoy · {name}",
   "payments.noneYet": "Aún no hay comprobantes de este plan.",
-  "upload.need": "Elige cómo pagaste y agrega la foto del comprobante.",
   "account.wantDelete": "Borrar mis datos",
   "account.deleteNeed": "Elige la escuela y marca la casilla para activar el botón.",
   "password.byEmail": "Te enviamos un enlace por correo",
@@ -1041,7 +1040,7 @@
   "pay.inProgress": "Va hasta hoy: las sesiones que faltan se suman al darlas.",
   "pay.none": "No hay sesiones dadas en este periodo.",
   "pay.classLine": "Sesiones: {sessions} · alumnos: {n}",
-  "pay.trialLine": "prueba: {n}",
+  "pay.trialLine": "Cada alumno en clase de prueba: {amount}.",
   "pay.guestLine": "invitados: {n}",
   "pay.turnout": "Alumnos: {n}",
   "pay.youCovered": "dada como suplente",
@@ -1052,7 +1051,7 @@
   "pay.tiersIntro": "Cada sesión se paga según cuántos alumnos van:",
   "pay.tiersEmptyNone": "Una sesión sin alumnos no se paga.",
   "pay.tiersEmptyPays": "Una sesión sin alumnos se paga {empty}.",
-  "pay.rules": "Las clases de prueba no cuentan: son de la escuela (siguen en el horario).\nTotalPass cuenta; los maestros invitados, no.\nCada sesión cuenta para quien la dio, aunque fuera suplente; las canceladas y las que aún no terminan, no.",
+  "pay.rules": "Las clases de prueba no cuentan como alumnos de la sesión: la escuela fija aparte cuánto recibe el maestro por cada una.\nTotalPass cuenta; los maestros invitados, no.\nCada sesión cuenta para quien la dio, aunque fuera suplente; las canceladas y las que aún no terminan, no.",
   "tpaySet.title": "Cómo se calcula su pago",
   "tpaySet.days": "Días de pago",
   "tpaySet.half": "El 15 y el 30 (en febrero, el último día)",
@@ -1987,5 +1986,7 @@
   "terms.declaresCards": "Al aceptar, también declaras que todo lo que escribiste en las tarjetas es verdad.",
   "dterms.changesLabel": "Qué cambia en la versión nueva",
   "dterms.changesHint": "Los alumnos lo leen antes de aceptarla. Escríbelo antes de subir el PDF.",
-  "classes.noFreeHours": "No hay horas libres próximas."
+  "classes.noFreeHours": "No hay horas libres próximas.",
+  "tpaySet.trial": "Por cada alumno en clase de prueba",
+  "tpaySet.trialHint": "Lo recibe quien dio la sesión, además de lo de arriba. Vacío: no se paga."
 }

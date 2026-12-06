@@ -528,6 +528,20 @@ p { margin: 0; }
 .btn-block { width: 100%; }
 .btn:disabled, .btn[aria-disabled="true"] { background: var(--color-neutral); color: var(--color-faint); border-color: transparent; cursor: not-allowed; opacity: 1; }
 .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-10); }
+/* Waiting for the server after a tap (src/ui/busy.ts): the label stays, a spinner turns beside it, taps are ignored. */
+.btn[aria-busy="true"] { cursor: progress; opacity: 0.85; }
+.btn[aria-busy="true"]::before {
+    content: "";
+    width: 1em;
+    height: 1em;
+    flex: none;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+}
+.btn[aria-busy="true"] > svg { display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .icon-btn {
     position: relative;
