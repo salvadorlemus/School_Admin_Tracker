@@ -276,7 +276,6 @@ function CardStep({title, step, school, defaultName, minor, people, setPeople, o
             <button type="button" className="btn btn-lg" disabled>{t('upload.sending')}</button> : form.footer}>
             <p className="small muted">{step} · {school}</p>
             <h1 className="huge">{title}</h1>
-            <p className="muted">{t('card.whoSees')}</p>
             {form.body}
         </BareScreen>
     );

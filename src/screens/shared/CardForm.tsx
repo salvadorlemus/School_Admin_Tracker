@@ -347,7 +347,7 @@ export function useCardForm({
                                  onChange={setConsent} disabled={!newPickup}
                                  hint={newPickup ? undefined : t('form.pickupConsentKept')}/>}
             {mode === 'edit' && <div className="card">
-                <Check id="card-declare" label={<strong>{t('form.declare')}</strong>} hint={t('form.declareHint')}
+                <Check id="card-declare" label={<strong>{t('form.declare')}</strong>}
                        checked={declared} onChange={setDeclared}/>
             </div>}
         </>

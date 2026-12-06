@@ -67,7 +67,6 @@ export function CardSheet({role, open, onClose}: { role: Role; open: boolean; on
             {!guardian && (
                 <DetailsCard own title={t('account.profile')} name={ME.fullName} phone={ME.phone} email={ME.email}/>
             )}
-            <p className="hint">{t('card.whoSees')}</p>
         </Sheet>
     );
 }

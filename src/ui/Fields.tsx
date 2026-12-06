@@ -370,7 +370,7 @@ export function PhotoPicker({name, size = 'md', label, onPicked, photo}: {
                 <span className="photo-badge" aria-hidden="true"><Icon name="camera"
                                                                        size={size === 'sm' ? 14 : 18}/></span>
             </button>
-            <input ref={input} type="file" accept="image/*" capture="user" hidden
+            <input ref={input} type="file" accept="image/*" hidden
                    onChange={event => {
                        const file = event.target.files?.[0];
                        if (file) {
