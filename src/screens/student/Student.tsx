@@ -8,10 +8,10 @@ import {ResultsCard} from '../shared/Evaluations';
 import {saveCardEdit, saveOwnDetails} from '../../live/cards';
 import {LIVE} from '../../live/state';
 import {LiveCheckIn, LiveCheckInResult, LiveGuardianHome, LiveStudentHome, livePlans, uploadProof, todayLine} from './LiveStudent';
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {t} from '../../lib/texts';
 import {dayLong, dayMonth, dayShort, listOf, money, personName, time, timeRange} from '../../lib/format';
-import {useRouter} from '../../lib/router';
+import {useEntryState, useRouter} from '../../lib/router';
 import {shiftMonth} from '../../lib/months';
 import {TermsReader} from '../entry/Entry';
 import {freePrice} from './Classes';
@@ -567,10 +567,18 @@ export function Upload() {
     const linked = findPlan(plans, router.query);
     const choices = plans.some(item => item.key === linked.key) ? plans : [...plans, linked];
     const fixed = router.query.has('plan');
-    const [planKey, setPlanKey] = useState(linked.key);
-    const [method, setMethod] = useState('');
-    const [file, setFile] = useState<string | null>(null);
-    const [photo, setPhoto] = useState<File | null>(null);
+    // Kept with the page, not the screen: the live app redraws the screen when it reloads (coming back
+    // to it after a minute away, from the phone's photo picker too), and nothing chosen is lost.
+    const [planKey, setPlanKey] = useEntryState('plan', linked.key);
+    const [method, setMethod] = useEntryState('method', '');
+    const [file, setFile] = useEntryState<string | null>('file', null);
+    const [photo, setPhoto] = useEntryState<File | null>('photo', null);
+    // The confetti for joining plays once, not again when the screen is redrawn.
+    const [celebrated, setCelebrated] = useEntryState('celebrated', false);
+    const [confetti] = useState(!celebrated);
+    useEffect(() => {
+        if (!celebrated) setCelebrated(true);
+    }, []);
     const [sending, setSending] = useState(false);
     const input = useRef<HTMLInputElement>(null);
     const plan = choices.find(item => item.key === planKey) ?? choices[0];
@@ -607,7 +615,7 @@ export function Upload() {
                     else router.back(`${base}/payments`);
                 }}>{t(sending ? 'upload.sending' : 'upload.send')}</button>}>
             {joined && <>
-                <Confetti/>
+                {confetti && <Confetti/>}
                 <Banner tone="ok">{t('upload.joined', {name: joined})}</Banner>
             </>}
             {fixed ? (
