@@ -34,15 +34,24 @@ const teacherShort = (id: string) => personName(teacherName(id));
  * On a student's (or guardian's) Home: the teachers still to rate after a función, while rating is
  * open, as a card opening the función (the board's post has left by then).
  */
-export function RatePrompt({role}: { role: 's' | 'g' }) {
-    const router = useRouter();
+/** The función whose teachers they still have to rate, if any (Inicio's card). */
+export function ratingShowcase(role: 's' | 'g'): Showcase | undefined {
     const pending = toRate(BOARD_READERS[role] ?? []).filter(row => !row.reviewed);
     const showcase = pending[0] ? showcaseById(pending[0].showcaseId) : undefined;
+    return showcase && reviewDates(showcase) ? showcase : undefined;
+}
+
+/** Inicio's card while they can rate; `withResults` when the same función's results are in too, so it's one card. */
+export function RatePrompt({role, withResults}: { role: 's' | 'g'; withResults?: boolean }) {
+    const router = useRouter();
+    const pending = toRate(BOARD_READERS[role] ?? []).filter(row => !row.reviewed);
+    const showcase = ratingShowcase(role);
     const dates = showcase ? reviewDates(showcase) : undefined;
     if (!showcase || !dates) return null;
     const n = pending.filter(row => row.showcaseId === showcase.id).length;
+    const sub = t('reviews.promptSub', {n, when: dayLong(dates.closes)});
     return (
-        <ShowcaseCard label={t('reviews.prompt')} name={showcase.name} sub={t('reviews.promptSub', {n, when: dayLong(dates.closes)})}
+        <ShowcaseCard label={t('reviews.prompt')} name={showcase.name} sub={withResults ? `${sub} · ${t('eval.resultsShort')}` : sub}
                       onClick={() => router.navigate(`/${role}/showcase/${showcase.id}`)}/>
     );
 }

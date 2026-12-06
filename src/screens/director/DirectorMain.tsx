@@ -85,7 +85,7 @@ import {
     sessionDot,
     ShowcaseCard
 } from '../shared/pieces';
-import {billingOf, directorGrowthPaused, proofReviewPressure} from '../../mock/admin';
+import {billingOf, directorGrowthPaused} from '../../mock/admin';
 import {byOldest, isDefaultMethod, schoolMethods, waitingOverADay, type PaymentMethod} from '../../mock/data';
 import {savePaymentMethods} from '../../mock/changes';
 import {trackEvent} from '../../lib/analytics';
@@ -121,7 +121,6 @@ export function Dashboard() {
         : platformBilling.billing === 'soon'
             ? t('billing.dueSoon', {when: platformBilling.due ? dayMonth(platformBilling.due.on) : ''})
             : '';
-    const reviewPressure = proofReviewPressure(currentSchool());
     const today = sessionsOn(TODAY).filter(hasClasses);
     // Selected at first: the session going on now, or the next one to start.
     const now = today.findIndex(session => session.end > NOW);
@@ -150,7 +149,8 @@ export function Dashboard() {
                 })
                 : '',
             to: `/d/payments/review/${oldestPendingProof?.id ?? pendingProofs[0].id}`,
-            chip: <Chip tone="uploaded">{pendingProofs.length}</Chip>
+            // The count is in the title (and on the bottom bar): the chip only says when they've waited over a day.
+            chip: oldestPendingProof && waitingOverADay(oldestPendingProof) ? <Chip tone="warning">{t('review.waitingOver24h')}</Chip> : undefined
         }] : []),
         ...(flaggedPay.length ? [{
             title: t('todo.payFlagged', {n: flaggedPay.length}),
@@ -243,14 +243,6 @@ export function Dashboard() {
         : t('schedule.expected', {n: session.expected ?? 0})}</span>;
     return (
         <Screen title={t('dash.title')} subtitle={[SCHOOLS[currentSchool()].name, dayLong(TODAY)]} wide>
-            {reviewPressure.urgent && (
-                <Banner tone="error">
-                    <span className="strong">{t('review.pressureTitle')}</span>
-                    <span className="small">{t('review.pressureBody', {n: reviewPressure.pending})}</span>
-                    <button type="button" className="btn btn-secondary btn-sm self-start"
-                            onClick={() => router.navigate('/d/payments?tab=review')}>{t('review.pressureAction')}</button>
-                </Banner>
-            )}
             {billingDue && (
                 <Banner tone={platformBilling.billing === 'late' ? 'error' : 'warning'}>
                     <span
@@ -295,8 +287,6 @@ export function Dashboard() {
                         <section className="column">
                             <div className="section-head">
                                 <h2 className="section-title">{t('dash.today', {n: today.length})}</h2>
-                                <button type="button" className="btn btn-secondary btn-sm"
-                                        onClick={() => router.navigate('/d/calendar')}>{t('dash.calendar')}</button>
                             </div>
                             {wide ? (
                                 <div className="tile-grid">
@@ -311,7 +301,7 @@ export function Dashboard() {
                                 <Carousel label={t('dash.today', {n: today.length})} items={today} selected={picked}
                                           onSelect={setPicked} keyOf={session => session.id}
                                           onOpen={index => router.navigate(`/d/session/${today[index].id}`)}
-                                          openLabel={() => t('dash.openSession')}
+                                          openOnTap
                                           render={session => <SessionBody session={session}
                                                                           extra={sessionExtra(session)}/>}/>
                             )}
@@ -1184,15 +1174,15 @@ export function DirectorPayments() {
             {tab === 'review' && (
                 <>
                     {pending.length === 0 && <Empty>{t('dpay.allDone')}</Empty>}
+                    {/* Oldest first: one line says how many have waited over a day, instead of a chip on each. */}
+                    {pending.some(waitingOverADay) &&
+                        <p className="small strong">{t('review.waitingCount', {n: pending.filter(waitingOverADay).length})}</p>}
                     <ul className="list">
                         {pending.map(proof => (
                             <ListRow key={proof.id} left={<Avatar name={buyerName(proof.student)}/>}
                                      title={personName(buyerName(proof.student))}
                                      sub={<Parts
                                          items={[coversText(proof.covers), `${dayMonth(proof.sent)} ${time(proof.sentAt)}`]}/>}
-                                     chips={waitingOverADay(proof)
-                                         ? <Chip tone="warning">{t('review.waitingOver24h')}</Chip>
-                                         : undefined}
                                      onClick={() => router.navigate(`/d/payments/review/${proof.id}`)}/>
                         ))}
                     </ul>

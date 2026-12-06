@@ -45,7 +45,12 @@ export function setLanguage(language: Language): void {
     }
 }
 
-/** A text in the current language, with its {placeholders} filled in. A wrong key doesn't compile. */
+/**
+ * A text in the current language, with its {placeholders} filled in, and {n|one|other} choosing the
+ * word for a count ("{n} {n|lugar|lugares}"). A wrong key doesn't compile.
+ */
 export function t(key: TextKey, vars?: Record<string, string | number>): string {
-    return TEXTS[current][key].replace(/\{(\w+)\}/g, (_, name: string) => String(vars?.[name] ?? ''));
+    return TEXTS[current][key]
+        .replace(/\{(\w+)\|([^|}]*)\|([^}]*)\}/g, (_, name: string, one: string, other: string) => Number(vars?.[name]) === 1 ? one : other)
+        .replace(/\{(\w+)\}/g, (_, name: string) => String(vars?.[name] ?? ''));
 }

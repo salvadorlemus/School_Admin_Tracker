@@ -12,7 +12,7 @@ import {SCHOOLS, studentById, ME, STAFF_ME, teacherName} from '../../mock/data';
 import {BareScreen} from '../../ui/Screen';
 import {Check, EmailField, Segmented, TextField} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
-import {useConfirm} from '../../ui/Layers';
+import {useConfirm, useToast} from '../../ui/Layers';
 import {initialPeople, PeopleEditor, useCardForm, type Person} from '../shared/CardForm';
 import {DoneMessage, SchoolLogo} from '../shared/pieces';
 import {useStaffCard} from '../teacher/StaffCard';
@@ -149,16 +149,10 @@ export function InviteLanding({kind}: { kind: InviteKind }) {
         teacher: t('invite.bodyTeacher', {school}),
         director: t('invite.bodyDirector', {school}),
     }[kind];
-    const steps = {
-        adult: [t('invite.step2'), t('invite.step3')],
-        minor: [t('invite.stepFamily'), t('invite.stepKids'), t('invite.step3')],
-        teacher: [t('invite.stepStaff')],
-        director: [t('invite.stepStaff'), t('invite.stepSetup')],
-    }[kind];
     const next = {adult: '/invite/card', minor: '/invite/minor/family', teacher: '/invite/teacher/card', director: '/invite/director/card'}[kind];
     const ready = password.length >= 8;
     return (
-        <BareScreen note={ready ? t('invite.expires') : t('invite.passwordShort')}
+        <BareScreen note={ready ? undefined : t('invite.passwordShort')}
                     footer={<button type="button" className="btn btn-lg" disabled={!ready}
                                     onClick={() => router.navigate(next)}>{t('common.continue')}</button>}>
             <BackButton to="/"/>
@@ -170,10 +164,6 @@ export function InviteLanding({kind}: { kind: InviteKind }) {
             <TextField id="inv-pass" label={t('invite.passwordTitle')} type={show ? 'text' : 'password'} autoComplete="new-password"
                        value={password} onChange={event => setPassword(event.target.value)}/>
             <Check id="inv-show" label={t('invite.showPassword')} checked={show} onChange={setShow}/>
-            <h2 className="section-title">{t('invite.then')}</h2>
-            <ol className="stack plain-list gap-xs" >
-                {steps.map(step => <li key={step}>{step}</li>)}
-            </ol>
         </BareScreen>
     );
 }
@@ -196,7 +186,7 @@ export function InviteCard() {
             <BackButton to="/invite"/>
             <p className="small muted">{t('invite.step', {at: 2, of: STEPS.adult})}</p>
             <h1 className="huge">{t('invite.cardTitle')}</h1>
-            <p className="muted">{t('invite.cardBody')}</p>
+            <p className="muted">{t('card.whoSees')}</p>
             {form.body}
         </BareScreen>
     );
@@ -269,12 +259,13 @@ const TERMS_PAGES = 5;
  * The terms PDF inside the app. The progress bar fills as the person scrolls; under it, the page
  * they're on, and "you read to the end" once they reach the last page, which turns the button on.
  */
-export function TermsReader({mode}: { mode: 'invite' | 'invite-minor' | 'new' }) {
+export function TermsReader({mode}: { mode: 'invite' | 'invite-minor' | 'new' | 'read' }) {
     const router = useRouter();
     const [progress, setProgress] = useState(0);
     const [reached, setReached] = useState(false);
-    const page = Math.min(TERMS_PAGES, Math.floor(progress * TERMS_PAGES) + 1);
-    const next = mode === 'new' ? '/s/home' : mode === 'invite' ? '/invite/done' : '/invite/minor/done';
+    const toast = useToast();
+    // Registered: straight to choosing classes at the school (back never reopens the registration).
+    const next = mode === 'new' ? '/s/home' : `/${mode === 'invite' ? 's' : 'g'}/classes?school=colibri`;
     return (
         <div className="screen screen-no-bottom">
             <header className="topbar">
@@ -284,19 +275,14 @@ export function TermsReader({mode}: { mode: 'invite' | 'invite-minor' | 'new' })
                 </button>
                 <div className="topbar-title">
                     <h1>{t(mode === 'new' ? 'terms.newTitle' : 'terms.title')}</h1>
-                    <span>{mode === 'new' ? '' : `${t('invite.step', {at: STEPS[mode === 'invite' ? 'adult' : 'minor'], of: STEPS[mode === 'invite' ? 'adult' : 'minor']})} · `}{SCHOOLS.colibri.name} · {t('terms.version', {n: TERMS_STATE.version})}</span>
+                    <span>{mode === 'new' || mode === 'read' ? '' : `${t('invite.step', {at: STEPS[mode === 'invite' ? 'adult' : 'minor'], of: STEPS[mode === 'invite' ? 'adult' : 'minor']})} · `}{SCHOOLS.colibri.name} · {t('terms.version', {n: TERMS_STATE.version})}</span>
                 </div>
             </header>
             <div className="stack-sm reader-head">
-                {mode === 'new' && <p className="small">{t('terms.newBody')}</p>}
+                {mode === 'new' && <p className="small">{TERMS_STATE.changes ? t('terms.changes', {text: TERMS_STATE.changes}) : t('terms.newBody')}</p>}
                 {mode === 'invite-minor' && <p className="small">{t('terms.forKids', {names: siblingNames()})}</p>}
-                <Progress value={progress} max={1} label={t('terms.progress')}/>
-                <p className={reached ? 'small strong text-confirmed' : 'small muted'} aria-live="polite">
-                    {reached ? <><Icon name="check" size={14}/> {t('terms.reached')}</> : t('terms.page', {
-                        at: page,
-                        of: TERMS_PAGES
-                    })}
-                </p>
+                {mode !== 'read' && <Progress value={progress} max={1} label={t('terms.progress')}/>}
+                {mode !== 'read' && reached && <p className="small strong text-confirmed" aria-live="polite"><Icon name="check" size={14}/> {t('terms.reached')}</p>}
             </div>
             <div className="pdf" tabIndex={0} aria-label={t('terms.document')} onScroll={event => {
                 const element = event.currentTarget;
@@ -316,40 +302,35 @@ export function TermsReader({mode}: { mode: 'invite' | 'invite-minor' | 'new' })
                     </section>
                 ))}
             </div>
-            <div className="footer">
+            {mode !== 'read' && <div className="footer">
+                {/* Registering, accepting is also the card's declaration (who and when are kept). */}
+                {mode !== 'new' && <p className="small center">{t(mode === 'invite' ? 'terms.declares' : 'terms.declaresCards')}</p>}
                 {!reached && <p className="hint center">{t('terms.readFirst')}</p>}
                 <button type="button" className="btn btn-lg" disabled={!reached} onClick={() => {
                     // Sofía, for the new version; a new student's acceptance counts once they're registered.
-                    if (mode === 'new') acceptTerms(studentById(ME.student).name);
-                    router.replace(next);
+                    if (mode === 'new') {
+                        acceptTerms(studentById(ME.student).name);
+                        return router.replace(next);
+                    }
+                    toast(t('register.joined', {school: SCHOOLS.colibri.name}));
+                    router.leave(Infinity, next);
                 }}>
                     {t('terms.accept')}
                 </button>
-            </div>
+            </div>}
         </div>
     );
 }
 
-export function InviteDone({kind}: { kind: InviteKind }) {
+/** Staff registered (students and guardians go straight to choosing classes, with a toast). */
+export function InviteDone({kind}: { kind: 'teacher' | 'director' }) {
     const router = useRouter();
-    const home = {adult: '/s/home', minor: '/g/home', teacher: '/t/schedule', director: '/d/home'}[kind];
-    const body = {
-        adult: t('invite.doneBody', {school: SCHOOLS.colibri.name}),
-        minor: t('invite.doneBodyGuardian', {school: SCHOOLS.colibri.name, names: siblingNames()}),
-        teacher: t('invite.doneBodyTeacher', {school: SCHOOLS.colibri.name}),
-        director: t('invite.doneBodyDirector', {school: NEW_SCHOOL}),
-    }[kind];
-    // The main next step: students choose classes; a new director prepares the school.
-    const first = {adult: '/s/classes', minor: '/g/classes', teacher: '', director: '/d/setup?new=1'}[kind];
-    const firstLabel = kind === 'director' ? t('invite.setUpSchool') : t('invite.pickClasses');
+    const body = kind === 'teacher' ? t('invite.doneBodyTeacher', {school: SCHOOLS.colibri.name}) : t('invite.doneBodyDirector', {school: NEW_SCHOOL});
+    // A new director's next step is preparing the school; a teacher's, their schedule.
     return (
-        <BareScreen footer={<>
-            {first && (
-                <button type="button" className="btn btn-lg" onClick={() => router.leave(Infinity, first)}>{firstLabel}</button>
-            )}
-            <button type="button" className={first ? 'btn btn-secondary btn-lg' : 'btn btn-lg'}
-                    onClick={() => router.leave(Infinity, home)}>{t(kind === 'teacher' ? 'invite.openSchedule' : 'invite.open')}</button>
-        </>}>
+        <BareScreen footer={kind === 'director'
+            ? <button type="button" className="btn btn-lg" onClick={() => router.leave(Infinity, '/d/setup?new=1')}>{t('invite.setUpSchool')}</button>
+            : <button type="button" className="btn btn-lg" onClick={() => router.leave(Infinity, '/t/schedule')}>{t('invite.openSchedule')}</button>}>
             <DoneMessage title={t('invite.doneTitle')} body={body}/>
         </BareScreen>
     );

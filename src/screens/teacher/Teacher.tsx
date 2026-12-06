@@ -31,7 +31,7 @@ import {useCurrentSchool} from '../../state/school';
 import {ResultsReadyCard} from '../shared/Reviews';
 import {ToEvaluateCard} from '../shared/Evaluations';
 import {classSlots, DotLegend, NoClassesBanner, ProofChip, SessionCard, sessionDot, StudentCardView, TermsChip, UnpaidChip} from '../shared/pieces';
-import {LanguageRow, PasswordRow, SignOutButton, ThemeRow, LegalRow} from '../shared/Common';
+import {CardRow, LanguageRow, PasswordRow, SignOutButton, ThemeRow, LegalRow} from '../shared/Common';
 import {useStaffCard} from './StaffCard';
 import {PayView} from '../shared/PayView';
 import {coversText, methodText, planText} from '../shared/labels';
@@ -88,7 +88,19 @@ export function Schedule() {
 
     return (
         <Screen title={t('schedule.title')} wide>
+            {/* Today's sessions (and their QR) first; the month to pick another day below. */}
             <div className="columns">
+            <section className="column">
+            <ToEvaluateCard/>
+            <ResultsReadyCard/>
+            <NoClassesBanner school={school} date={picked}/>
+            <h2 className="section-title">{picked === TODAY ? t('schedule.today') : dayLong(picked)}</h2>
+            <ShowcaseDayCards date={picked} role="t"/>
+            {onDay.length === 0 && showcasesOn(picked).length === 0 && !noClasses(school, picked) &&
+                <Empty>{t('schedule.empty')}</Empty>}
+            {onDay.map(session => <SessionCard key={session.id} session={session} onClick={open(session)}
+                                               extra={extra(session)} viewer={mine}/>)}
+            </section>
             <section className="column">
             <div className="row">
                 <button type="button" className="icon-btn" aria-label={t('schedule.prevMonth')}
@@ -125,17 +137,6 @@ export function Schedule() {
                 })}
             </div>
             <DotLegend showcase/>
-            </section>
-            <section className="column">
-            <ToEvaluateCard/>
-            <ResultsReadyCard/>
-            <NoClassesBanner school={school} date={picked}/>
-            <h2 className="section-title">{picked === TODAY ? t('schedule.today') : dayLong(picked)}</h2>
-            <ShowcaseDayCards date={picked} role="t"/>
-            {onDay.length === 0 && showcasesOn(picked).length === 0 && !noClasses(school, picked) &&
-                <Empty>{t(picked === TODAY ? 'schedule.empty' : 'cal.noSessions')}</Empty>}
-            {onDay.map(session => <SessionCard key={session.id} session={session} onClick={open(session)}
-                                               extra={extra(session)}/>)}
             </section>
             </div>
         </Screen>
@@ -199,12 +200,13 @@ export function SessionScreen({id}: { id: string }) {
                 }>
             <NoClassesBanner school={schoolOfSession(session)} date={session.date}/>
             {session.replaces && <Banner>{t('session.isReplacement', {when: dayShort(sessionById(session.replaces).date)})}</Banner>}
+            {/* Only the counts that say something: nobody arrived yet is the empty list below. */}
             <div className="stats">
-                <Stat value={arrived.length} label={t('session.arrived')}/>
+                {arrived.length > 0 && <Stat value={arrived.length} label={t('session.arrived')}/>}
                 <Stat value={roster.length} label={t('session.expected')}/>
-                <Stat value={held ? guestsOf(session) : 0} label={t('att.guests')}/>
+                {held && guestsOf(session) > 0 && <Stat value={guestsOf(session)} label={t(guestsOf(session) === 1 ? 'att.guests' : 'att.guestsMany')}/>}
             </div>
-            <p className="hint">{t('session.whoCanCome')}</p>
+            {roster.length === 0 && <p className="hint">{t('session.whoCanCome')}</p>}
             <h2 className="section-title">{t(before ? 'session.didntCome' : 'session.notYet')}</h2>
             <ul className="list">
                 {waiting.map(entry => {
@@ -222,6 +224,7 @@ export function SessionScreen({id}: { id: string }) {
             </ul>
             <h2 className="section-title">{t('session.arrivedList')}</h2>
             {director && arrived.length > 0 && <p className="hint">{t('session.fixHint')}</p>}
+            {arrived.length === 0 && !held && <Empty>{t('session.noneArrived')}</Empty>}
             <ul className="list">
                 {arrived.map(entry => {
                     const student = studentById(entry.student);
@@ -534,8 +537,8 @@ export function TeacherAccount() {
     const teacher = me(router.path);
     return (
         <Screen title={t('account.title')} back={director ? '/d/more' : undefined} footer={<SignOutButton/>}>
-            <p className="hint">{t('account.cardOnTop')}</p>
             <ul className="list">
+                {!director && <CardRow sub={t('account.staffCardSub')}/>}
                 <PasswordRow email={teacher.email}/>
             </ul>
             <LanguageRow/>

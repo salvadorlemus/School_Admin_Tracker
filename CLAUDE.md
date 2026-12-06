@@ -3,7 +3,7 @@
 **Lyra** (`lyra.kokoasoft.com`) is an app for art schools, starting with aerial dance studios (silks,
 hoop, trapeze, pole): register students and teachers, define classes and their schedules, link
 students to the classes they take, and track attendance and payments. Several schools share one app;
-each sees only its own people and records. **Status (v1.18.0)**: every role's screens run on the live
+each sees only its own people and records. **Status (v1.19.0)**: every role's screens run on the live
 Supabase database (`src/live/`), with Helios as the first school; on any other address the same
 screens still run as the clickable prototype with invented data (`src/mock/`), which the real site
 (`VITE_APP_HOST`, `VITE_ADMIN_HOST`) never shows. The data model and rules below are what the
@@ -109,7 +109,8 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
   Only the person and the directors of the schools where they currently teach or direct read it
   (a school loses access when the membership ends). Unlike a student's card, it isn't per school:
   no school's terms or consent attach to it.
-- `terms`: each school's terms PDF, with a version; a new upload is a new version, never a replacement.
+- `terms`: each school's terms PDF, with a version, and optionally the director's line on what changed
+  (`changes`, 300 characters); a new upload is a new version, never a replacement.
 - `terms_acceptance`: the school, the terms' version, the student it's for, who accepted, and when.
 - `room`: name, optional capacity (classes at once, students in total), archived.
 - `class`: its teacher, kind (weekly, or free hours), and the maximum number of students (for free
@@ -312,7 +313,8 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    school's PDF. The student (the guardian, for a minor) reads it in a PDF reader inside the app; the
    "Accept" button only turns on once they reach the last page. Each acceptance records the school,
    the version, the student, who and when. When the director uploads new terms, every current
-   student is notified and must accept the new version the same way. Until a student has accepted
+   student is notified and must accept the new version the same way; the reader shows the director's
+   line on what changed above it, when they wrote one. Until a student has accepted
    their school's latest terms, they can't use the app for that school or check in to its classes
    (a teacher can still record them by hand, flagged, rule 7). The terms ask for express consent to
    keep the card's health data (sensitive data under Mexico's LFPDPPP), and the acceptance is the
@@ -339,8 +341,9 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
    have those people's consent to share their photo (once per person: editing later keeps it ticked for
    the people already saved, and only someone new asks for it again). A guardian with several children enters their
    people once (the family list), then each child's own part; one reading of the terms accepts for
-   all of them. Saved people show as small cards with edit and delete; a change asks first. The page ends with a required "I declare that
-   everything I wrote here is true" box, recorded with who and when. Photos are compressed on the
+   all of them. Saved people show as small cards with edit and delete; a change asks first. Accepting the terms, the step after the card,
+   is also the declaration "everything I wrote here is true" (said beside the Accept button), recorded
+   with who and when; editing a card later asks for it with a box. Photos are compressed on the
    phone and kept in the private bucket. The student (or guardian) can edit the card at any time;
    each change is logged and the school's directors are notified. A card is never copied from one
    school to another: a student in two schools fills in each.
@@ -513,8 +516,9 @@ role read; hiding a menu never protects anything. The mockup brief for these is
 
 **Before the app opens** (everyone, in this order when they apply):
 - **Registration** (invited students and guardians), numbered steps: the account (the invite page),
-  the card form (started with the name the school registered), then the terms reader, then done,
-  which offers **Choose my classes** besides opening the app.
+  the card form (started with the name the school registered; an adult types their first emergency
+  contact in it, more in a popup), then the terms reader; accepting lands on Classes, kept to that
+  school, with a toast saying they're part of it (no done screen).
 - **New terms**: the terms reader, until the latest version is accepted.
 - **School disabled**: a message, nothing else.
 
@@ -546,15 +550,22 @@ its school; no school menu. Bottom bar: Home, Classes, Payments, Account.
   terms, or see Classes (not enrolled); too late says the teacher can still add them by hand.
 - **Classes**: their classes and package, each opening the same popup as Home (leave one: they stay
   until the end of the paid month; a class a package covers is left with the package), and the
-  classes, packages and free hours they can join (a guardian, for the child picked) in three tabs.
+  classes, packages and free hours they can join (a guardian, for the child picked) in two tabs:
+  **Classes** (the packages first, then the classes, each with its price) and **Free hours**.
   Classes their package covers aren't offered again. With many classes: a search and a row of day
   initials; once one school is picked, only the day row (that school's classes are few enough). Classes they can join come first, with places
   left; then those at the same time as one they take at that school ("overlaps …", rule 5); then
   the full ones. A class opens with how to pay (shown, not asked, when there's one way) and when to
-  start (the next session already picked), **Enroll**, and **Trial class** if they haven't tried it.
+  start (the next session already picked), **Enroll · $price a month** (the price on the button, so
+  no confirmation repeats it), and **Trial class · $price** if they haven't tried it, which opens its
+  own mode (`?trial=1`): the day of the trial, then **Book**. A first class at a school says the
+  registration fee is added. Enrolling in a monthly plan or a package, or booking a trial, goes
+  straight to Upload with that plan picked (a confetti burst and a line saying it's done); per
+  visit, a toast and back to Classes. After that screenshot, a registration fee still owed at that
+  school opens next, then Home.
   With classes in several schools, the line under the title ("‹all schools› ▾", like the staff's school line, always in view) keeps both views to one school (their
-  classes, the ones to join, and packages and free hours, which are their school's). Two views,
-  **List** and **Calendar**. The calendar is the month with their sessions as dots; "Show classes with places" adds rings on the days with classes they
+  classes, the ones to join, and packages and free hours, which are their school's). Two views:
+  the list, and the calendar (the top bar's calendar button, pressed while it shows). The calendar is the month with their sessions as dots; "Show classes with places" adds rings on the days with classes they
   could join (with places left). A day lists their sessions (each opening the class popup), then **You can join**:
   that day's classes with places left, by time, the ones at the same time as theirs marked; one
   opens the enroll screen starting that day, since enrolling is every week. Packages and free hours
@@ -572,14 +583,15 @@ its school; no school menu. Bottom bar: Home, Classes, Payments, Account.
   than two schools, one heading "Board of ‹school› ▾" picks one board or all of them).
 - **Account**: name and phone (guardians; a student's are in their card), password (asks, then
   emails a link: the password is never changed inside the app), language (kept on that phone: the app opens in it; Spanish until one is picked), theme (automatic, light,
-  dark; kept on that phone), accepted terms, and at
-  the bottom, pinned above **Sign out**, **I want my data deleted**, a popup where they pick the school and tick a box to turn
-  the button on; it asks once more, then emails the link.
+  dark; kept on that phone), their schools' terms (each opens that school's terms to read again), then
+  **I want my data deleted** as the list's last row (red), a popup where they pick the school and tick a box to turn
+  the button on; it asks once more, then emails the link. **Sign out** is pinned at the bottom.
 
 **Teacher**. One school at a time; the school line under each main tab's title switches it when they teach in several.
-- **My schedule**: the month, with the days that have classes marked (función days too, in their
-  colour, the day's función as a card opening its programme); tapping a day lists its sessions
-  beside the month (today's at first), as on the director's calendar; substitutes in their colour.
+- **My schedule**: the day's sessions first (today's at first, without their own name on each), then
+  the month, with the days that have classes marked (función days too, in their colour, the day's
+  función as a card opening its programme); tapping a day lists its sessions; substitutes in their
+  colour.
 - **Session** (one screen for the teacher and the school's directors): **Show QR** (full screen,
   changing every 30 seconds, open from 10 minutes before the start to 30 after); who's expected and
   who has checked in, guest teachers counted apart, each student with their health-conditions,
@@ -612,7 +624,7 @@ teacher's **My students** and **My pay** (without the screenshots tab: those are
 Payments) from More, and **My classes** in Calendar › Month marks and
 keeps to the sessions they give, each opening its Session.
 - **First steps** (a new director's first screen after registering, the same two steps as a
-  teacher, and a row in More): the school's setup in the order each step needs the one before:
+  teacher): the school's setup in the order each step needs the one before:
   terms (needed to register students), rooms, teachers, prices, the week in Plan, students. Each
   opens its screen and shows whether it's done, with progress and the next step on the main button.
 - **Dashboard**, two tabs. **Today**: on a función's day, its card first with **Scan** and **Sell**
@@ -708,7 +720,8 @@ keeps to the sessions they give, each opening its Session.
   classes a week, the classes it covers (all or some, each with its teacher, days and hours) and, for
   a new one, its price (an existing one changes price like any other). One nobody has can be
   deleted; one in use is no longer offered (its students keep it) and can be offered again.
-- **Terms**: upload a new version; who has and hasn't accepted (a few, then a last row for the rest,
+- **Terms**: upload a new version, with an optional line on what changed (typed before picking the
+  PDF; students read it before accepting); who has and hasn't accepted (a few, then a last row for the rest,
   in a list that shows five at a time), counting only current students (a deactivated one leaves
   the counts); earlier versions with their full date.
 - **Funciones** (from More's special events): upcoming and past ones. A new one is one
@@ -880,7 +893,8 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
   it fetches from the server shows a skeleton of its shape meanwhile; what's already loaded shows at
   once, never behind a made-up pause); tapping the
   selected card again opens it (its class, its session), which the card says at its bottom right,
-  with no separate button; the cards keep one size (each line stays on one line, tags are short words, with an icon where it helps (♡ Salud, Términos, $ Pago),
+  with no separate button (a carousel whose selection changes nothing else, like Home's upcoming
+  sessions and the dashboard's, opens any card on the first tap, with a chevron, `openOnTap`); the cards keep one size (each line stays on one line, tags are short words, with an icon where it helps (♡ Salud, Términos, $ Pago),
   and a fixed-height row shows two tags and "+N", the file showing all, long names end in
   "…"), so a long text never moves the page; with more than eight cards a count ("3 of 19")
   replaces the dots, and the dashboard's sessions start at the one going on now; the selected
@@ -888,11 +902,12 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
   coming back to the screen finds it still selected. Day pickers are one row of
   seven initials from Monday, the full width; a picked day only changes colour. A person's own name,
   phone and email show in their card, always in view under their own heading, never as a separate
-  menu row. A finished step
-  (registration, enrolling) centres its message and shows a short confetti burst, and takes the
+  menu row. A finished step centres its message and shows a short confetti burst (enrolling and a
+  student's registration go straight on to their next step instead: Upload with the confetti, or
+  Classes with a toast), and takes the
   form's place in the history, so back never reopens a form that was already sent. A popup's main
   action is pinned at its bottom too. Popups fade and rise in, and fade and sink out (the exit starts in the same frame, so nothing flickers). Scroll areas show no scrollbar, as on a phone; on the web with a mouse, up-and-down scroll areas show a thin one, so content past the window's edge never looks cut off. Button labels are as short as the screen allows, one word where it's clear (Enviar, Guardar, Crear; the screen or popup title says what), keeping a noun only where two buttons would be confused or something is deleted. Main buttons are 48px tall (the check-in button two short lines), so a pinned action leaves the content its room. Deactivating, deleting and signing out are pinned at the
-  bottom of their screen, drawn apart from a main action (outlined), sign out last. Buttons come in two styles only, filled and outlined, never bare text (a link that leaves for another page, like the terms, stays a link). Button
+  bottom of their screen (asking for one's data to be deleted, from Account, is a red row at the end of its list instead), drawn apart from a main action (outlined), sign out last. Buttons come in two styles only, filled and outlined, never bare text (a link that leaves for another page, like the terms, stays a link). Button
   colours say what happens: the accent goes ahead; red deletes or ends something ("I want my data
   deleted", ending an enrollment, deleting); a neutral outline is reversible (deactivate, archive,
   leave a class, sign out). An off button keeps its kind, only faded (a neutral outline, a pale red). Each screen's own "add" is a labelled footer button; the top bar's only add

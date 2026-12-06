@@ -34,7 +34,12 @@ export function schemeLine(rule: PayRule, teacher?: string): string {
     });
 }
 
-const tierRange = (tier: PayRule['tiers'][number]) => tier.to === undefined ? t('pay.orMore', {n: tier.from}) : `${tier.from}–${tier.to}`;
+/** What counts toward a teacher's pay (rule 24), one short line each. */
+export function PayRules() {
+    return <ul className="hint">{t('pay.rules').split('\n').map(line => <li key={line}>{line}</li>)}</ul>;
+}
+
+const tierRange = (tier: PayRule['tiers'][number]) => tier.to === undefined ? t('pay.orMore', {n: tier.from}) : tier.to === tier.from ? String(tier.from) : `${tier.from}–${tier.to}`;
 
 /** How this school pays, under a teacher's pay: the ranges one under another, so their numbers don't run together. */
 function SchemeHint({rule, teacher}: { rule: PayRule; teacher: string }) {
@@ -224,7 +229,7 @@ export function PayView({teacher, school, viewer = 'teacher'}: {
                 )}
             </>
             <SchemeHint rule={rule} teacher={teacher}/>
-            <p className="hint">{t('pay.rules')}</p>
+            <PayRules/>
             <Sheet open={sheet.open} onClose={sheet.close} title={open ? classById(open.classId).name : ''}
                    subtitle={open ? t('pay.classLine', {sessions: open.sessions.length, n: open.counted}) : undefined}>
                 {open && (

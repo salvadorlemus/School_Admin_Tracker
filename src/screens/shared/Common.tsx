@@ -8,7 +8,7 @@ import {useLanguage} from '../../state/LanguageProvider';
 import {applyTheme, storedTheme, type Theme} from '../../state/theme';
 import {Segmented} from '../../ui/Fields';
 import {Icon, type IconName} from '../../ui/Icon';
-import {useConfirm, useToast} from '../../ui/Layers';
+import {useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 
 /** Pieces every role's Account uses: language, the password email, sign out, a row that opens a screen. */
 
@@ -93,6 +93,23 @@ export function NavRow({label, sub, to, icon}: { label: string; sub?: string; to
                 <span className="grow">
                     <span className="list-row-title">{label}</span>
                     {sub && <span className="list-row-sub">{sub}</span>}
+                </span>
+                <span className="chev"><Icon name="chevron" size={18}/></span>
+            </button>
+        </li>
+    );
+}
+
+/** Opens the person's own card (the popup the top bar's card button opens), where their name and phone live. */
+export function CardRow({sub}: { sub: string }) {
+    const card = useSheetRoute('card');
+    return (
+        <li>
+            <button type="button" className="list-row" onClick={() => card.show()}>
+                <span className="muted"><Icon name="card"/></span>
+                <span className="grow">
+                    <span className="list-row-title">{t('top.card')}</span>
+                    <span className="list-row-sub">{sub}</span>
                 </span>
                 <span className="chev"><Icon name="chevron" size={18}/></span>
             </button>

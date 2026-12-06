@@ -1,8 +1,9 @@
 import {supabase} from '../../lib/supabase';
 import {orderProof, orderSlot, ordersOf, orderTotal, ticketsLabel} from '../../mock/tickets';
 import {BOARD_READERS, hasClasses} from '../../mock/data';
-import {NextPerformance} from '../shared/ShowcaseView';
-import {RatePrompt} from '../shared/Reviews';
+import {nextPerformance, NextPerformance} from '../shared/ShowcaseView';
+import {RatePrompt, ratingShowcase} from '../shared/Reviews';
+import {recentResults} from '../../mock/evaluations';
 import {ResultsCard} from '../shared/Evaluations';
 import {saveCardEdit, saveOwnDetails} from '../../live/cards';
 import {LIVE} from '../../live/state';
@@ -11,19 +12,22 @@ import {useRef, useState} from 'react';
 import {t} from '../../lib/texts';
 import {dayLong, dayMonth, dayShort, listOf, money, personName, time, timeRange} from '../../lib/format';
 import {useRouter} from '../../lib/router';
-import {classById, classesOf, FAMILY, PRICES, PROOFS, SCHOOLS, schoolOfClass, sessionById, SESSIONS, SOFIA_SCHOOLS, studentById, TODAY, GUARDIAN_KIDS, methodsFor, type Proof, type SchoolId, ME, GUARDIAN_SCHOOLS} from '../../mock/data';
+import {shiftMonth} from '../../lib/months';
+import {TermsReader} from '../entry/Entry';
+import {TermsStep} from '../entry/LiveRegister';
+import {classById, classesOf, CLASSES, FAMILY, PACKAGES, packageLabel, PRICES, PROOFS, SCHOOLS, schoolOfClass, sessionById, SESSIONS, SOFIA_SCHOOLS, studentById, TODAY, GUARDIAN_KIDS, methodsFor, type Proof, type SchoolId, ME, GUARDIAN_SCHOOLS} from '../../mock/data';
 import {Screen, roleOf} from '../../ui/Screen';
-import {Carousel, Check, EmailField, MenuText, Option, PhoneField, SelectField, TextField, useQueryIndex} from '../../ui/Fields';
+import {Carousel, Check, EmailField, MenuText, Option, PhoneField, SelectField, TextField, useQueryIndex, Confetti} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {ProofChip, SchoolChip, SessionBody, SessionCard} from '../shared/pieces';
 import {initialPeople, useCardForm, type Person} from '../shared/CardForm';
 import {ClassSheet} from './ClassSheet';
-import {LanguageRow, NavRow, PasswordRow, SignOutButton, ThemeRow, LegalRow} from '../shared/Common';
+import {CardRow, LanguageRow, NavRow, PasswordRow, SignOutButton, ThemeRow, LegalRow} from '../shared/Common';
 import {coversText, methodText} from '../shared/labels';
 import {ListRow} from '../../ui/Fields';
 import {trackEvent} from '../../lib/analytics';
-import {Chip, Progress} from '../../ui/Display';
+import {Banner, Chip, Progress} from '../../ui/Display';
 import {GUARDIAN_SAMPLE, SAMPLE_IDS} from '../../mock/samples';
 
 /**
@@ -63,9 +67,7 @@ export function Home() {
                         </span>
                     </button>
                 }>
-            <NextPerformance role={guardian ? 'g' : 's'}/>
-            <RatePrompt role={guardian ? 'g' : 's'}/>
-            <ResultsCard role={guardian ? 'g' : 's'}/>
+            <ShowcaseCards role={guardian ? 'g' : 's'}/>
             {LIVE.on ? (guardian ? <LiveGuardianHome/> : <LiveStudentHome/>) : guardian ? <GuardianHomeBody/> : <StudentHomeBody/>}
             {guardian && (
                 <Sheet open={who.open} onClose={who.close} title={t('checkin.whoTitle')}
@@ -83,6 +85,25 @@ export function Home() {
     );
 }
 
+/**
+ * The función cards above today's classes, two at most so the day stays in view: the next
+ * performance, then rating the teachers (with the results, when they're the same función's), then
+ * the results.
+ */
+function ShowcaseCards({role}: { role: 's' | 'g' }) {
+    const rating = ratingShowcase(role);
+    const results = recentResults(BOARD_READERS[role] ?? [])[0];
+    const together = Boolean(rating && results && rating.id === results.id);
+    const room = 2 - (nextPerformance(role) ? 1 : 0) - (rating ? 1 : 0);
+    return (
+        <>
+            <NextPerformance role={role}/>
+            <RatePrompt role={role} withResults={together}/>
+            {!together && room > 0 && <ResultsCard role={role}/>}
+        </>
+    );
+}
+
 const UPCOMING = ['oleo-2026-11-28-10:00', 'figura-2026-12-01-10:00', 'oleo-2026-12-02-10:00', 'amb-ceramica-2026-12-02-18:00'];
 
 function StudentHomeBody() {
@@ -94,11 +115,8 @@ function StudentHomeBody() {
         <>
             <button type="button" className="card card-accent"
                     onClick={() => router.navigate('/s/upload?plan=amb-ceramica')}>
-                <span className="row"><span className="strong">{t('home.dueTitle', {
-                    what: classById(SAMPLE_IDS.dueClass).name,
-                    school: SCHOOLS.ambar.name
-                })}</span></span>
-                <span className="small">{t('home.dueBody', {when: dayMonth('2026-11-30'), amount: money(1400)})}</span>
+                <span className="row"><span className="strong">{classById(SAMPLE_IDS.dueClass).name}</span><SchoolChip school="ambar"/></span>
+                <span className="small">{t('home.dueBody', {when: t('payments.dueOn', {when: dayMonth('2026-11-30')}), amount: money(1400)})}</span>
             </button>
             <h2 className="section-title">{t('home.today')}</h2>
             <SessionCard session={sessionById('figura-2026-11-26-10:00')} school="colibri"
@@ -107,9 +125,10 @@ function StudentHomeBody() {
                 <h2 className="section-title">{t('home.upcoming')}</h2>
                 <Carousel label={t('home.upcoming')} items={UPCOMING} selected={picked} onSelect={setPicked}
                           keyOf={id => id}
-                          render={id => <SessionBody session={sessionById(id)} showDate school={schoolOf(id)}/>}
+                          render={id => <SessionBody session={sessionById(id)} showDate school={schoolOf(id)}
+                                                     replacementShown={UPCOMING.includes(sessionById(id).replacementId ?? '')}/>}
                           onOpen={index => classSheet.show(sessionById(UPCOMING[index]).classId)}
-                          openLabel={() => t('home.openClass')}/>
+                          openOnTap/>
             </div>
             <ClassSheet id={classSheet.item} student="sofia" open={classSheet.open} onClose={classSheet.close}/>
         </>
@@ -174,7 +193,7 @@ function GuardianHomeBody() {
                               keyOf={session => session.id}
                               render={session => <SessionBody session={session} showDate/>}
                               onOpen={index => classSheet.show(upcoming[index].classId)}
-                              openLabel={() => t('home.openClass')}/>
+                              openOnTap/>
                 </>
             )}
             </>
@@ -381,27 +400,72 @@ function basePlans(guardian: boolean): Plan[] {
     ];
 }
 
-/** A trial class booked for a class: one per-visit payment at the school's trial price. */
-function trialPlan(classId: string, date: string, kid?: string): Plan {
+/** The school's price of a kind (its own, or Colibrí's in the prototype). */
+const priceAt = (school: SchoolId, kind: 'trial' | 'fee') => PRICES.find(price => price.kind === kind && (price.school ?? 'colibri') === school)?.amount
+    ?? PRICES.find(price => price.id === kind)?.amount ?? 0;
+
+/** The day a month's plans are due after today: the student's payment day (the 15th, or the 30th; February: its last day). */
+function nextPayDay(paymentDay: number): string {
+    for (const month of [TODAY.slice(0, 7), shiftMonth(`${TODAY.slice(0, 7)}-01`, 1).slice(0, 7)]) {
+        const last = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
+        const due = `${month}-${String(Math.min(paymentDay, last)).padStart(2, '0')}`;
+        if (due >= TODAY) return due;
+    }
+    return TODAY;
+}
+
+/**
+ * A trial class booked for a class: one per-visit payment at the school's trial price, before the
+ * session booked (`at`: its id, or the first one from that date).
+ */
+function trialPlan(classId: string, at: string, kid?: string): Plan {
     const item = classById(classId);
-    const session = SESSIONS.find(s => s.classId === classId && s.date >= date && s.status !== 'cancelled');
+    const session = SESSIONS.find(s => s.id === at) ?? SESSIONS.find(s => s.classId === classId && s.date >= at && s.status !== 'cancelled');
+    const school = schoolOfClass(item);
     return {
-        key: `trial-${classId}${kid ? `-${kid}` : ''}`,
+        key: `trial:${classId}${kid ? `:${kid}` : ''}`,
         kind: 'trial',
         title: `${kid ? `${studentById(kid).name.split(' ')[0]} · ` : ''}${t('payments.trialOf', {name: item.name})}`,
-        school: schoolOfClass(item),
-        amount: PRICES.find(price => price.id === 'trial')?.amount ?? 200,
+        school,
+        amount: priceAt(school, 'trial'),
         due: session ? t('payments.beforeClass', {when: `${dayShort(session.date)} ${time(session.start)}`}) : '',
         proofs: () => false,
+        ref: session ? {student: kid ?? ME.student, sessionId: session.id} : undefined,
     };
 }
 
-/** The plan a link names; a trial just booked (trial-<class>[-<kid>]) isn't in the list yet. */
-function findPlan(plans: Plan[], key: string | null): Plan {
-    const found = plans.find(plan => plan.key === key);
-    if (found || !key?.startsWith('trial-')) return found ?? plans[0];
-    const [, classId, kid] = key.split('-');
-    return trialPlan(classId, TODAY, kid);
+/** The prototype's plan for a class or package just joined (the live app links the saved one). */
+function joinedPlan(id: string, kid?: string): Plan | undefined {
+    const pack = PACKAGES.find(item => item.id === id);
+    const item = pack ? undefined : CLASSES.find(other => other.id === id);
+    const price = pack?.price ?? item?.monthly?.price;
+    if (price === undefined) return undefined;
+    const who = kid ? `${studentById(kid).name.split(' ')[0]} · ` : '';
+    return {
+        key: `new:${id}${kid ? `:${kid}` : ''}`,
+        kind: pack ? 'package' : 'monthly',
+        title: `${who}${pack ? (pack.id === 'pk2' ? t('payments.package2') : pack.id === 'pk3' ? t('payments.package3') : packageLabel(pack.id)) : `${item?.name ?? ''} · ${t('payments.monthlyPlan')}`}`,
+        school: pack ? pack.school ?? 'colibri' : schoolOfClass(item ?? classById(id)),
+        amount: price,
+        due: t('payments.dueOn', {when: dayMonth(nextPayDay(studentById(kid ?? ME.student).paymentDay))}),
+        proofs: () => false,
+        ref: {student: kid ?? ME.student},
+    };
+}
+
+/** The registration fee a student still owes at a school, if any. */
+export function owedFee(plans: Plan[], school: string, student: string, guardian: boolean): Plan | undefined {
+    return plans.find(plan => plan.kind === 'fee' && plan.owed && plan.school === school
+        && (plan.ref ? plan.ref.student === student : !guardian || plan.key.startsWith(student)));
+}
+
+/** The plan a link names: one in the list, or one just joined (`new`, `trial`) that isn't in it yet. */
+function findPlan(plans: Plan[], query: URLSearchParams): Plan {
+    const key = query.get('plan');
+    const kid = query.get('kid') ?? undefined;
+    if (key === 'trial') return trialPlan(query.get('c') ?? '', query.get('s') ?? TODAY, kid);
+    if (key === 'new') return joinedPlan(query.get('c') ?? '', kid) ?? plans[0];
+    return plans.find(plan => plan.key === key) ?? plans[0];
 }
 
 /** Payments: tap a plan's card to select it; the screenshots and the upload button follow it. */
@@ -443,7 +507,7 @@ export function Payments() {
                               {item.used && <span className="small">{item.used}</span>}
                               {item.progress !== undefined &&
                                   <Progress value={item.progress}/>}
-                              {item.kind === 'trial' && <span className="small">{t('payments.trialSub')}</span>}
+                              {item.kind === 'trial' && <span className="small">{t('payments.trialSub', {methods: listOf(methodsFor(item.school, 'trial').map(value => methodText(item.school, value)))})}</span>}
                               {item.kind === 'fee' && <span className="small">{t('payments.feeSub')}</span>}
                               <div className="row">
                                   <span className="num strong">{money(item.amount)}</span>
@@ -453,7 +517,7 @@ export function Payments() {
                               </div>
                           </>
                       )}/>
-            <h2 className="section-title">{t('payments.screenshots')}</h2>
+            <h2 className="section-title">{t('payments.screenshotsOf', {plan: plan.title})}</h2>
             {proofs.length === 0 ? <p className="empty">{t('payments.noneYet')}</p> : (
                 <ul className="list">
                     {proofs.map(proof => (
@@ -479,7 +543,7 @@ export function Upload() {
     const {base, router, guardian} = useWho();
     const toast = useToast();
     const plans = plansFor(guardian);
-    const linked = findPlan(plans, router.query.get('plan'));
+    const linked = findPlan(plans, router.query);
     const choices = plans.some(item => item.key === linked.key) ? plans : [...plans, linked];
     const fixed = router.query.has('plan');
     const [planKey, setPlanKey] = useState(linked.key);
@@ -491,6 +555,8 @@ export function Upload() {
     const plan = choices.find(item => item.key === planKey) ?? choices[0];
     const methods = methodsFor(plan.school, plan.kind);
     const ready = Boolean(file && method);
+    // Just joined (a class, a package, a trial): it says so, then what's left is this screenshot.
+    const joined = router.query.get('joined');
     return (
         <Screen title={t('upload.title')} back={`${base}/payments`} nav={false}
                 note={ready ? t('upload.hint') : t('upload.need')}
@@ -508,9 +574,21 @@ export function Upload() {
                         method,
                         kind: plan.kind,
                     });
+                    // Joining a school's first class: its registration fee comes next, with its own screenshot.
+                    const fee = joined ? owedFee(plansFor(guardian), plan.school, plan.ref?.student ?? ME.student, guardian) : undefined;
+                    if (fee && fee.key !== plan.key) {
+                        toast(t('upload.sentFeeNext'));
+                        router.replace(`${base}/upload?plan=${encodeURIComponent(fee.key)}&fee=1`);
+                        return;
+                    }
                     toast(t('upload.sent'));
-                    router.back(`${base}/payments`);
+                    if (joined || router.query.has('fee')) router.replace(`${base}/home`);
+                    else router.back(`${base}/payments`);
                 }}>{t(sending ? 'upload.sending' : 'upload.send')}</button>}>
+            {joined && <>
+                <Confetti/>
+                <Banner tone="ok">{t('upload.joined', {name: joined})}</Banner>
+            </>}
             {fixed ? (
                 <section className="card card-accent pay-what" aria-label={t('upload.what')}>
                     <span className="small muted">{t('upload.paying')}</span>
@@ -596,7 +674,7 @@ export function CardEdit({id}: { id: string }) {
 
 // ---- Account ----
 
-/** Account. "Quiero borrar mis datos" and "Cerrar sesión" are pinned at the bottom, sign out last. */
+/** Account. "Cerrar sesión" is pinned at the bottom; asking to delete one's data is the list's last row, red. */
 export function Account() {
     const {base, router, guardian} = useWho();
     const confirm = useConfirm();
@@ -607,20 +685,14 @@ export function Account() {
     const schools = (guardian ? GUARDIAN_SCHOOLS : SOFIA_SCHOOLS).map(id => ({value: id, label: SCHOOLS[id].name}));
     const email = LIVE.on ? ME.email : guardian ? 'prueba.daniela.vega@kokoasoft.com' : 'prueba.sofia.ramirez@kokoasoft.com';
     return (
-        <Screen title={t('account.title')}
-                footer={<>
-                    <button type="button" className="btn btn-danger-outline" onClick={() => sheet.show()}>
-                        <Icon name="trash"/>{t('account.wantDelete')}
-                    </button>
-                    <SignOutButton/>
-                </>}>
+        <Screen title={t('account.title')} footer={<SignOutButton/>}>
             <ul className="list">
                 {guardian &&
                     <NavRow label={t('account.profile')} sub={LIVE.on ? [ME.fullName, ME.phone].filter(Boolean).join(' · ') : 'Daniela Vega · 55 2222 3333'} to={`${base}/profile`}
                             icon="user"/>}
+                {!guardian && <CardRow sub={t('account.cardSub')}/>}
                 <PasswordRow email={email}/>
             </ul>
-            {!guardian && <p className="hint">{t('account.detailsInCard')}</p>}
             <LanguageRow/>
             <ThemeRow/>
             <LegalRow/>
@@ -628,8 +700,21 @@ export function Account() {
             <ul className="list">
                 {schools.map(({value, label}, index) => {
                     const accepted = LIVE.on ? ME.accepted.find(item => item.school === value) : {version: index === 0 ? 3 : 1, when: index === 0 ? '2026-11-21' : '2026-09-02'};
-                    return <ListRow key={value} title={label} sub={accepted ? t('account.termsAccepted', {n: accepted.version, when: dayMonth(accepted.when)}) : t('account.termsNotYet')}/>;
+                    return <ListRow key={value} title={label} sub={accepted ? t('account.termsAccepted', {n: accepted.version, when: dayMonth(accepted.when)}) : t('account.termsNotYet')}
+                                    onClick={() => router.navigate(`${base}/terms/${value}`)}/>;
                 })}
+            </ul>
+            <ul className="list">
+                <li>
+                    <button type="button" className="list-row text-rejected" onClick={() => sheet.show()}>
+                        <Icon name="trash"/>
+                        <span className="grow">
+                            <span className="list-row-title">{t('account.wantDelete')}</span>
+                            <span className="list-row-sub">{t('account.wantDeleteSub')}</span>
+                        </span>
+                        <span className="chev"><Icon name="chevron" size={18}/></span>
+                    </button>
+                </li>
             </ul>
             <Sheet open={sheet.open} onClose={sheet.close} title={t('account.yourData')}
                    footer={<>
@@ -663,6 +748,13 @@ export function Account() {
             </Sheet>
         </Screen>
     );
+}
+
+/** A school's terms, read again from Account (nothing to accept). */
+export function ReadTerms({school}: { school: string }) {
+    const {base, router} = useWho();
+    if (!LIVE.on) return <TermsReader mode="read"/>;
+    return <TermsStep school={school} schoolName={SCHOOLS[school]?.name ?? ''} names={[]} onClose={() => router.back(`${base}/account`)}/>;
 }
 
 /** A guardian's own details (name, phone, email); students edit theirs with their card. */

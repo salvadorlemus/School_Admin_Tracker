@@ -58,10 +58,10 @@ export async function sendNow(change: () => PromiseLike<{
 
 export const live = {
     /** New terms: the row names the file (the database numbers the version and notifies the students), then the PDF goes up. */
-    publishTerms: (school: string, file: File) => send(async () => {
+    publishTerms: (school: string, file: File, changes: string) => send(async () => {
         const id = crypto.randomUUID();
         const path = `${school}/terms/${id}.pdf`;
-        const {error} = await supabase.from('terms').insert({id, school_id: school, file_path: path});
+        const {error} = await supabase.from('terms').insert({id, school_id: school, file_path: path, changes: changes.trim() || null});
         if (error) return {error};
         const {error: fileError} = await supabase.storage.from('lyra').upload(path, file, {
             contentType: 'application/pdf',

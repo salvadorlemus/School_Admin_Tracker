@@ -58,6 +58,7 @@ import {
     SearchField,
     Segmented,
     SelectField,
+    TextArea,
     TextField
 } from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
@@ -587,7 +588,6 @@ export function More() {
         <Screen title={t('more.title')} subtitle={SCHOOLS[currentSchool()].name} wide>
             <h2 className="section-title">{t('more.school')}</h2>
             <ul className="list">
-                <NavRow label={t('more.setup')} sub={t('setup.progress', {done: 7, of: 7})} to="/d/setup" icon="check"/>
                 <NavRow label={t('more.rooms')}
                         sub={t('more.roomsSub', {n: roomsHere().filter(r => !r.archived).length})} to="/d/rooms"
                         icon="room"/>
@@ -1268,6 +1268,8 @@ export function Terms() {
     const waiting = termsState().waiting;
     const [showAll, setShowAll] = useState(false);
     const [, redraw] = useState(0);
+    // What changed: students read it above the new version before accepting it.
+    const [changes, setChanges] = useState('');
     return (
         <Screen title={t('more.terms')} back="/d/more"
                 footer={<button type="button" className="btn btn-lg" onClick={() => input.current?.click()}><Icon
@@ -1281,28 +1283,35 @@ export function Terms() {
                     done: termsState().accepted,
                     of: termsState().students
                 })}</span>
+                {termsState().changes && <span className="small muted">{t('terms.changes', {text: termsState().changes ?? ''})}</span>}
             </div>
             <input ref={input} type="file" accept="application/pdf" hidden onChange={async event => {
                 const file = event.target.files?.[0];
                 if (!file) return;
                 const ok = await confirm({
                     title: t('dterms.confirmTitle'),
-                    body: t('dterms.confirmBodyFile', {
-                        n: termsState().students,
-                        file: file.name,
-                        version: termsState().version + 1
-                    }),
+                    body: <>
+                        <p>{t('dterms.confirmBodyFile', {
+                            n: termsState().students,
+                            file: file.name,
+                            version: termsState().version + 1
+                        })}</p>
+                        {changes.trim() && <p>{t('terms.changes', {text: changes.trim()})}</p>}
+                    </>,
                     confirm: t('dterms.confirmButton')
                 });
                 event.target.value = '';
                 if (ok) {
-                    if (LIVE.on) live.publishTerms(currentSchool(), file);
-                    publishTerms();
+                    if (LIVE.on) live.publishTerms(currentSchool(), file, changes);
+                    publishTerms(changes.trim() || undefined);
+                    setChanges('');
                     redraw(n => n + 1);
                     toast(t('dterms.uploadedToast', {n: termsState().version}));
                 }
             }}/>
             {fresh && <p className="small">{t('dterms.freshBody')}</p>}
+            <TextArea id="terms-changes" label={t('dterms.changesLabel')} hint={t('dterms.changesHint')} rows={2}
+                      maxLength={300} value={changes} onChange={setChanges}/>
             <h2 className="section-title">{t('dterms.notYet', {n: waiting.length})}</h2>
             <ul id="terms-waiting" className={showAll ? 'list list-max-5' : 'list'}>
                 {(showAll ? waiting : waiting.slice(0, 2)).map(name => (

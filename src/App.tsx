@@ -39,6 +39,7 @@ import {
     Home,
     Payments,
     Profile,
+    ReadTerms,
     Upload
 } from './screens/student/Student';
 import {ClassDetail, ClassDone, Classes} from './screens/student/Classes';
@@ -83,12 +84,10 @@ const ROUTES: Route[] = [
     ['/invite', () => <InviteLanding kind="adult"/>],
     ['/invite/card', InviteCard],
     ['/invite/terms', () => <TermsReader mode="invite"/>],
-    ['/invite/done', () => <InviteDone kind="adult"/>],
     ['/invite/minor', () => <InviteLanding kind="minor"/>],
     ['/invite/minor/family', InviteFamily],
     ['/invite/minor/child/:id', ({id}) => <InviteChild id={id}/>],
     ['/invite/minor/terms', () => <TermsReader mode="invite-minor"/>],
-    ['/invite/minor/done', () => <InviteDone kind="minor"/>],
     ['/invite/teacher', () => <InviteLanding kind="teacher"/>],
     ['/invite/teacher/card', () => <InviteTeacherCard/>],
     ['/invite/teacher/done', () => <InviteDone kind="teacher"/>],
@@ -112,6 +111,7 @@ const ROUTES: Route[] = [
         [`/${role}/card/:id`, ({id}) => <CardEdit id={id}/>],
         [`/${role}/account`, Account],
         [`/${role}/delete-sent`, DeleteSent],
+        [`/${role}/terms/:school`, ({school}) => <ReadTerms school={school}/>],
         [`/${role}/showcase/:id`, ({id}) => <ShowcaseView id={id} role={role}/>],
         [`/${role}/showcase/:id/buy`, ({id}) => <BuyTickets id={id} role={role}/>],
         [`/${role}/showcase/:id/rate/:student/:teacher`, ({id, student, teacher}) => <RateTeacher id={id} student={student} teacher={teacher} role={role}/>],

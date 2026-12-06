@@ -546,6 +546,7 @@ p { margin: 0; }
 }
 
 .icon-btn:hover { background: var(--color-surface-2); }
+.icon-btn[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
 
 .badge {
     position: absolute;
@@ -835,6 +836,7 @@ button.list-row:hover { background: var(--color-surface-2); }
 .field { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
 .label { font-size: var(--fs-ui); font-weight: 600; }
 .hint { font-size: var(--fs-sm); color: var(--color-muted); }
+ul.hint { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-4); }
 .field-error { font-size: var(--fs-sm); color: var(--color-rejected); font-weight: 600; }
 /* A value that looks like a typo but may be right (a performance of 5 hours): said, never blocking. */
 .warning-line { color: var(--color-warning-text); }

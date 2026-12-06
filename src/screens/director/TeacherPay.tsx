@@ -29,9 +29,13 @@ import {
 } from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useToast} from '../../ui/Layers';
-import {PayView, schemeLine} from '../shared/PayView';
+import {PayRules, PayView, schemeLine} from '../shared/PayView';
 import {Banner, Chip, ConfirmFacts} from '../../ui/Display';
 
+/** A range of students as typed ("…" while empty); one number when it starts and ends on it. */
+const tierRangeText = (from: number, to?: number) => from && from === to
+    ? t('tpaySet.tierOne', {n: from})
+    : t('tpaySet.tierRange', {from: from || '…', to: to || '…'});
 const digits = (value: string) => Number(value.replace(/\D/g, '')) || 0;
 const copyRule = (rule: PayRule): PayRule => ({
     ...rule,
@@ -194,10 +198,7 @@ export function PaySettings() {
                         {rule.tiers.map((tier, i) => (
                             <ListRow key={tierIds[i]} title={
                                                           <span className="tier-summary">
-                                    <span>{i === last ? t('pay.orMore', {n: tier.from || '…'}) : t('tpaySet.tierRange', {
-                                        from: tier.from || '…',
-                                        to: tier.to || '…'
-                                    })}</span>
+                                    <span>{i === last ? t('pay.orMore', {n: tier.from || '…'}) : tierRangeText(tier.from, tier.to)}</span>
                                                               {(tierValueChanged(i, 'from') || (i !== last && tierValueChanged(i, 'to'))) &&
                                                                   <span className="tier-change-mark"
                                                                         title={t('tpaySet.changed')} role="img"
@@ -219,10 +220,7 @@ export function PaySettings() {
                     <Sheet open={Boolean(editingTier)} onClose={() => setEditingTierId(null)}
                            title={editingTier ? (editingTierIndex === last
                                ? t('pay.orMore', {n: editingTier.from || '…'})
-                               : t('tpaySet.tierRange', {
-                                   from: editingTier.from || '…',
-                                   to: editingTier.to || '…'
-                               })) : ''}
+                               : tierRangeText(editingTier.from, editingTier.to)) : ''}
                            footer={<button type="button" className="btn btn-lg"
                                            onClick={() => setEditingTierId(null)}>{t('common.done')}</button>}
                            actions={rule.tiers.length > 2 &&
@@ -276,7 +274,7 @@ export function PaySettings() {
                                 hint={t('tpaySet.emptyHint')}/>
                 </>
             )}
-            <p className="hint">{t('pay.rules')}</p>
+            <PayRules/>
             <h2 className="section-title">{t('tpaySet.preview', {
                 from: Number(period.from.slice(8)),
                 to: dayMonth(period.to)

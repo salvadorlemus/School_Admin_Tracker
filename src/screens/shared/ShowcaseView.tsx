@@ -114,10 +114,13 @@ export function ShowcaseDayCards({date, role, school}: { date: string; role: 's'
  * On a student's (or guardian's) Home: their next performance in a función, until it's given, as a
  * card opening the función (the board's post says the same, but it scrolls away with other posts).
  */
+/** Their (or their children's) next performance, until it's given. */
+export const nextPerformance = (role: 's' | 'g') => performancesOf(BOARD_READERS[role] ?? []).filter(item => item.slot.date >= TODAY)
+    .sort((a, b) => (a.slot.date + a.slot.start).localeCompare(b.slot.date + b.slot.start))[0];
+
 export function NextPerformance({role}: { role: 's' | 'g' }) {
     const router = useRouter();
-    const next = performancesOf(BOARD_READERS[role] ?? []).filter(item => item.slot.date >= TODAY)
-        .sort((a, b) => (a.slot.date + a.slot.start).localeCompare(b.slot.date + b.slot.start))[0];
+    const next = nextPerformance(role);
     if (!next) return null;
     const {showcase, slot, performer} = next;
     return (

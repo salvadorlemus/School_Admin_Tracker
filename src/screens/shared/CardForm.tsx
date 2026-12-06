@@ -31,6 +31,35 @@ export interface Kid {
 
 const relationChoices = () => RELATIONS.map(relation => ({value: relation, label: relationText(relation)}));
 
+/** The first emergency contact an adult adds while registering, typed in the form itself (no popup). */
+const FIRST = 'first-contact';
+
+/**
+ * The first contact's fields, right in the card form: once name, relationship and phone are there,
+ * it's in the list like any other (and leaves it again if one is cleared).
+ */
+function FirstContact({people, setPeople}: { people: Person[]; setPeople: (update: (list: Person[]) => Person[]) => void }) {
+    const saved = people.find(person => person.id === FIRST);
+    const [draft, setDraft] = useState({name: saved?.name ?? '', relation: saved?.relation ?? '', phone: saved?.phone ?? ''});
+    const update = (change: Partial<typeof draft>) => {
+        const next = {...draft, ...change};
+        setDraft(next);
+        const ready = next.name.trim().length > 1 && Boolean(next.relation.trim()) && next.phone.replace(/\D/g, '').length >= 10;
+        setPeople(list => [...list.filter(person => person.id !== FIRST),
+            ...(ready ? [{id: FIRST, ...next, emergency: true, pickup: false, kids: []}] : [])]);
+    };
+    return (
+        <>
+            <TextField id="first-name" label={t('form.contactName')} value={draft.name}
+                       onChange={event => update({name: event.target.value})} autoComplete="off"/>
+            <SelectField id="first-rel" label={t('form.relation')} options={relationChoices()} other
+                         placeholder={t('common.pick')} value={draft.relation} onChange={relation => update({relation})}/>
+            <PhoneField id="first-phone" label={t('form.phone')} value={draft.phone}
+                        onChange={event => update({phone: event.target.value})} hint={t('people.phoneHint')}/>
+        </>
+    );
+}
+
 /**
  * Emergency contacts and pickup people, saved as small cards with edit and delete buttons; the
  * form opens in a popup. For a minor, an emergency contact can also pick them up (on by default).
@@ -45,6 +74,8 @@ export function PeopleEditor({people, setPeople, minor, kids, mode}: {
 }) {
     const confirm = useConfirm();
     const sheet = useSheetRoute('person');
+    // An adult registering types their first contact in the form; more are added in the popup.
+    const inline = !minor && mode === 'register' && !people.some(person => person.emergency && person.id !== FIRST);
     const editing = people.find(person => person.id === sheet.item);
     const kind = sheet.item?.startsWith('new-') ? sheet.item.slice(4) as 'emergency' | 'pickup' : editing?.emergency ? 'emergency' : 'pickup';
     const kidNames = (ids: string[]) => kids.length > 1
@@ -89,10 +120,12 @@ export function PeopleEditor({people, setPeople, minor, kids, mode}: {
             <h3 className="section-title">{t('card.emergency')}</h3>
             {kids.length > 1 &&
                 <p className="hint">{t('people.shared', {names: listOf(kids.map(kid => kid.name.split(' ')[0]))})}</p>}
-            {people.filter(person => person.emergency).map(person => card(person, false))}
-            {!people.some(person => person.emergency) && <p className="empty">{t('card.noEmergency')}</p>}
+            {inline ? <FirstContact people={people} setPeople={setPeople}/> : <>
+                {people.filter(person => person.emergency).map(person => card(person, false))}
+                {!people.some(person => person.emergency) && <p className="empty">{t('card.noEmergency')}</p>}
+            </>}
             <button type="button" className="btn btn-secondary" onClick={() => sheet.show('new-emergency')}>
-                <Icon name="plus"/>{t('btn.addContact')}
+                <Icon name="plus"/>{t(inline ? 'btn.addAnotherContact' : 'btn.addContact')}
             </button>
             {minor && (
                 <>
@@ -270,7 +303,8 @@ export function useCardForm({
         ...(ownEmail === undefined || /\S+@\S+\.\S+/.test(email) ? [] : [t('miss.email')]),
         ...(!showPeople || minor || people.some(person => person.emergency) ? [] : [t('miss.contact')]),
         ...(hasPickup && newPickup && !consent ? [t('miss.consent')] : []),
-        ...(declared ? [] : [t('miss.declare')]),
+        // Registering, the declaration comes with accepting the terms, the step after.
+        ...(declared || mode === 'register' ? [] : [t('miss.declare')]),
     ];
 
     const save = async () => {
@@ -304,8 +338,7 @@ export function useCardForm({
                             hint={t('form.emailHint')}/>
             )}
             <DateField id="card-birth" label={t('form.birth')} value={birth}
-                       onChange={setBirth}
-                       hint={t('form.birthHint')}/>
+                       onChange={setBirth}/>
             <h3 className="section-title">{t('card.health')}</h3>
             <TextArea id="card-health" label={t('form.health')} value={health} hint={t('form.healthHint')} rows={4}
                       onChange={setHealth}/>
@@ -313,10 +346,10 @@ export function useCardForm({
             {hasPickup && <Check id="card-consent" label={t('form.pickupConsent')} checked={!newPickup || consent}
                                  onChange={setConsent} disabled={!newPickup}
                                  hint={newPickup ? undefined : t('form.pickupConsentKept')}/>}
-            <div className="card">
+            {mode === 'edit' && <div className="card">
                 <Check id="card-declare" label={<strong>{t('form.declare')}</strong>} hint={t('form.declareHint')}
                        checked={declared} onChange={setDeclared}/>
-            </div>
+            </div>}
         </>
     );
     const footer = (
