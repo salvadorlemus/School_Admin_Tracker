@@ -1164,7 +1164,7 @@ export function DirectorPayments() {
     const feeOwed = personName(studentById(SAMPLE_IDS.feeOwed).name);
     const colibri = currentSchool() === 'colibri';
     return (
-        <Screen title={t('dpay.title')} subtitle={SCHOOLS[currentSchool()].name} fixedList={tab === 'due'} wide>
+        <Screen title={t('dpay.title')} subtitle={SCHOOLS[currentSchool()].name} fixedList={tab === 'due' || tab === 'review'} wide>
             <Segmented label={t('dpay.title')} value={tab}
                        onChange={value => router.replace(router.withQuery('tab', value === 'review' ? null : value))}
                        options={[{value: 'review', label: t('dpay.review', {n: pending.length})}, {
@@ -1177,6 +1177,8 @@ export function DirectorPayments() {
                     {/* Oldest first: one line says how many have waited over a day, instead of a chip on each. */}
                     {pending.some(waitingOverADay) &&
                         <p className="small strong">{t('review.waitingCount', {n: pending.filter(waitingOverADay).length})}</p>}
+                    {/* A long queue scrolls in its own box: the tabs stay, and it ends above the bottom bar. */}
+                    <div className="list-fill">
                     <ul className="list">
                         {pending.map(proof => (
                             <ListRow key={proof.id} left={<Avatar name={buyerName(proof.student)}/>}
@@ -1187,6 +1189,7 @@ export function DirectorPayments() {
                         ))}
                     </ul>
                     <p className="hint">{t('dpay.totalpassHint')}</p>
+                    </div>
                 </>
             )}
             {!colibri && tab === 'fees' && <SchoolDues tab={tab} redraw={() => redraw(n => n + 1)}/>}

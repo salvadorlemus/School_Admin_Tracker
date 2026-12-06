@@ -590,10 +590,9 @@ its school; no school menu. Bottom bar: Home, Classes, Payments, Account.
   the button on; it asks once more, then emails the link. **Sign out** is pinned at the bottom.
 
 **Teacher**. One school at a time; the school line under each main tab's title switches it when they teach in several.
-- **My schedule**: the day's sessions first (today's at first, without their own name on each), then
-  the month, with the days that have classes marked (función days too, in their colour, the day's
-  función as a card opening its programme); tapping a day lists its sessions; substitutes in their
-  colour.
+- **My schedule**: the month, with the days that have classes marked (función days too, in their
+  colour, the day's función as a card opening its programme); tapping a day lists its sessions under
+  it (today's at first, without their own name on each); substitutes in their colour.
 - **Session** (one screen for the teacher and the school's directors): **Show QR** (full screen,
   changing every 30 seconds, open from 10 minutes before the start to 30 after); who's expected and
   who has checked in, guest teachers counted apart, each student with their health-conditions,
@@ -929,6 +928,8 @@ Modelled on VetClinicTracker's Plataforma (`docs/platform-admin-plan.md` there):
   something first (reading the whole PDF, ticking a box, typing a name) stay off until it's done.
 - **The live app** (`src/live/`): signing in with a real login loads what that person may see
   from Supabase into the same shapes the prototype uses (`load.ts`), so the screens read it unchanged;
+  signing in (or opening the page signed in) goes straight to the first screen, which shows a
+  skeleton (`LoadingScreen`) until that first load is in (`LIVE.loading`);
   the screens' changes are sent to the database (`actions.ts`) and everything reloads after each one
   (two rounds to the server: every table at once, then the database's computed answers at once; changes
   close together share one reload). An open app also reloads when it comes back into view after a

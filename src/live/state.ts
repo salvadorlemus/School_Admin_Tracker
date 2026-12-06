@@ -12,6 +12,8 @@ export const LIVE = {
     person: '',
     email: '',
     admin: false,
+    /** Signed in, with the first load of their data still on its way: screens show their skeleton. */
+    loading: false,
 };
 
 /** Every student the signed-in person may see, at all their schools. */

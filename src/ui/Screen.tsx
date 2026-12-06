@@ -2,7 +2,7 @@ import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'reac
 import {recallScroll, rememberScroll, useRouter} from '../lib/router';
 import {t, type TextKey} from '../lib/texts';
 import {Icon, type IconName} from './Icon';
-import {MenuText} from './Fields';
+import {MenuText, Skeleton} from './Fields';
 import {SchoolLogo} from '../screens/shared/pieces';
 import {useSheetRoute} from './Layers';
 import {NoticesSheet} from '../screens/shared/NoticesSheet';
@@ -55,6 +55,35 @@ const NAVS: Record<Role, NavItem[]> = {
         {label: 'nav.account', path: '/a/account', icon: 'user'},
     ],
 };
+
+/**
+ * The first screen while the signed-in person's data loads: the top bar with the tab's name, cards
+ * that shimmer, and the role's bottom bar, so the app is open at once and fills in when it's ready.
+ */
+export function LoadingScreen() {
+    const {path} = useRouter();
+    const items = NAVS[roleOf(path)];
+    const tab = items.find(item => path === item.path || path.startsWith(`${item.path}/`));
+    return (
+        <div className="screen" aria-busy="true">
+            <header className="topbar">
+                <div className="topbar-title"><h1>{tab ? t(tab.label) : t('app.name')}</h1></div>
+            </header>
+            <div className="scroll">
+                <Skeleton card rows={4}/>
+                <Skeleton card rows={3}/>
+                <Skeleton card rows={3}/>
+            </div>
+            <nav className="nav" aria-label={t('nav.label')}>
+                {items.map(item => (
+                    <button key={item.path} type="button" disabled aria-current={item === tab ? 'page' : undefined}>
+                        <Icon name={item.icon}/>{t(item.label)}
+                    </button>
+                ))}
+            </nav>
+        </div>
+    );
+}
 
 export function roleOf(path: string): Role {
     const prefix = path.split('/')[1];

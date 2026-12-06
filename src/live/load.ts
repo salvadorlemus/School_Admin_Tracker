@@ -675,5 +675,6 @@ async function loadOnce(): Promise<void> {
     replace(LIVE_FEES, fees.filter(fee => !fee.done_at).map(fee => ({id: str(fee.id), student: str(fee.student_id), school: str(fee.school_id), amount: num(fee.amount)})));
 
     LIVE.on = true;
+    LIVE.loading = false;
     liveChanged();
 }

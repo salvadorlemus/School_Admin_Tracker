@@ -2,7 +2,7 @@ import {loadAdmin} from './admin';
 import {onAdminHost, onAppHost} from '../lib/hosts';
 import type {User} from '@supabase/supabase-js';
 import {supabase, supabaseReady} from '../lib/supabase';
-import {LIVE} from './state';
+import {LIVE, liveChanged} from './state';
 import type {TextKey} from '../lib/texts';
 import {loadLive} from './load';
 import {startRefresh} from './refresh';
@@ -95,22 +95,27 @@ async function identify(user: User): Promise<void> {
     PENDING.registration = ((roles ?? []) as { role: string; status: string }[]).some(m => (m.role === 'student' || m.role === 'guardian') && m.status === 'invited');
     // Every school they belong to is disabled: the database returns nothing else, and the app says so.
     const mine = [...new Set(((roles ?? []) as { school_id: string; status: string }[]).filter(m => m.status !== 'inactive').map(m => m.school_id))];
-    const {data: open} = mine.length ? await supabase.from('school').select('name, enabled').in('id', mine) : {data: []};
-    const schools = (open ?? []) as { name: string; enabled: boolean }[];
-    PENDING.disabled = schools.length && schools.every(x => !x.enabled) ? schools.map(x => x.name) : [];
-    PENDING.terms = await termsToAccept((roles ?? []) as { role: string; status: string; school_id: string }[]);
-    PENDING.consent = await consentToWait((roles ?? []) as { role: string; status: string; school_id: string; own_account?: boolean }[]);
     for (const key of Object.keys(ROLES) as (keyof typeof ROLES)[]) {
         ROLES[key] = ((roles ?? []) as {
             role: string;
             status: string
         }[]).some(m => m.role === key && m.status !== 'inactive');
     }
-    // A guardian whose children have all left (deleted from the school) has nothing to act for: no guardian screens.
-    if (ROLES.guardian && !PENDING.registration) {
-        const {count} = await supabase.from('guardian_link').select('student_id', {count: 'exact', head: true}).eq('guardian_id', LIVE.person);
-        ROLES.guardian = Boolean(count);
-    }
+    // What only needs the memberships is asked at once (one round to the server, not one after another).
+    const [{data: open}, terms, consent, children] = await Promise.all([
+        mine.length ? supabase.from('school').select('name, enabled').in('id', mine) : Promise.resolve({data: []}),
+        termsToAccept((roles ?? []) as { role: string; status: string; school_id: string }[]),
+        consentToWait((roles ?? []) as { role: string; status: string; school_id: string; own_account?: boolean }[]),
+        // A guardian whose children have all left (deleted from the school) has nothing to act for: no guardian screens.
+        ROLES.guardian && !PENDING.registration
+            ? supabase.from('guardian_link').select('student_id', {count: 'exact', head: true}).eq('guardian_id', LIVE.person)
+            : Promise.resolve(null),
+    ]);
+    const schools = (open ?? []) as { name: string; enabled: boolean }[];
+    PENDING.disabled = schools.length && schools.every(x => !x.enabled) ? schools.map(x => x.name) : [];
+    PENDING.terms = terms;
+    PENDING.consent = consent;
+    if (children) ROLES.guardian = Boolean(children.count);
 }
 
 /** Loads what the person may see; the screens redraw (and start fresh) once it's in. */
@@ -118,6 +123,21 @@ async function load(): Promise<void> {
     await loadLive();
     startRefresh();
     if (LIVE.admin) await loadAdmin();
+}
+
+/**
+ * Signing in (or opening the page signed in) goes straight to the first screen, which shows its
+ * skeleton while the data loads behind it (a few seconds on a phone: every table the person may see,
+ * then what the database works out from them); the screen fills in once it's there.
+ */
+function loadBehind(): void {
+    LIVE.loading = true;
+    liveChanged();
+    void load().catch(reason => {
+        LIVE.loading = false;
+        liveChanged();
+        console.error('first load:', reason);
+    });
 }
 
 /**
@@ -149,7 +169,7 @@ export async function restoreSession(): Promise<boolean> {
         await supabase.auth.signOut({scope: 'local'});
         return false;
     }
-    await load();
+    loadBehind();
     return true;
 }
 
@@ -164,7 +184,7 @@ export async function signIn(email: string, password: string): Promise<TextKey |
         await supabase.auth.signOut({scope: 'local'});
         return nowhere;
     }
-    await load();
+    loadBehind();
     return null;
 }
 
