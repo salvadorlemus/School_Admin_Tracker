@@ -238,9 +238,10 @@ export function TicketPay({id, orderId}: { id: string; orderId: string }) {
     const router = useRouter();
     const toast = useToast();
     const order = ordersOf([STAFF_ME.t], id).find(item => item.id === orderId);
-    const [method, setMethod] = useState('');
-    const [photo, setPhoto] = useState<File | null>(null);
-    const [preview, setPreview] = useState<string | null>(null);
+    // Kept with the page: the live app's reload redraws the screen, and the photo picked stays.
+    const [method, setMethod] = useEntryState('method', '');
+    const [photo, setPhoto] = useEntryState<File | null>('photo', null);
+    const [preview, setPreview] = useEntryState<string | null>('preview', null);
     const [sending, setSending] = useState(false);
     const [problem, setProblem] = useState('');
     const input = useRef<HTMLInputElement>(null);
