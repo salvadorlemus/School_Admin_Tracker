@@ -253,7 +253,7 @@ export function TicketPay({id, orderId}: { id: string; orderId: string }) {
     const ready = Boolean(preview && method);
     return (
         <Screen title={t('upload.title')} subtitle={showcaseById(id)?.name} back={back} nav={false}
-                note={ready ? t('tickets.payHint') : t('upload.need')}
+                note={ready ? undefined : t('upload.need')}
                 footer={<button type="button" className="btn btn-lg" disabled={!ready || sending} onClick={async () => {
                     if (LIVE.on && photo) {
                         setSending(true);

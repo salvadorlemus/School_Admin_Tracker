@@ -580,7 +580,7 @@ export function Upload() {
     const joined = router.query.get('joined');
     return (
         <Screen title={t('upload.title')} back={`${base}/payments`} nav={false}
-                note={ready ? t('upload.hint') : t('upload.need')}
+                note={ready ? undefined : t('upload.need')}
                 footer={<button type="button" className="btn btn-lg" disabled={!ready || sending} onClick={async () => {
                     if (LIVE.on && photo) {
                         setSending(true);

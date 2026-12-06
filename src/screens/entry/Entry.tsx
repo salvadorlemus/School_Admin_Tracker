@@ -186,7 +186,6 @@ export function InviteCard() {
             <BackButton to="/invite"/>
             <p className="small muted">{t('invite.step', {at: 2, of: STEPS.adult})}</p>
             <h1 className="huge">{t('invite.cardTitle')}</h1>
-            <p className="muted">{t('card.whoSees')}</p>
             {form.body}
         </BareScreen>
     );

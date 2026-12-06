@@ -128,7 +128,7 @@ export function OwnAccountPanel({student, onChange}: { student: Student; onChang
                 <button type="button" className="btn btn-secondary" onClick={() => pick.current?.click()}>
                     <Icon name="camera"/>{t(photo ? 'own.photoChange' : 'own.photoAdd')}</button>
                 {photo && <span className="small">{t('own.photoReady')}</span>}
-                <input ref={pick} type="file" accept="image/*" capture="environment" hidden onChange={event => setPhoto(event.target.files?.[0] ?? null)}/>
+                <input ref={pick} type="file" accept="image/*" hidden onChange={event => setPhoto(event.target.files?.[0] ?? null)}/>
             </Sheet>
         </>
     );
