@@ -48,14 +48,13 @@ import {
 } from '../../mock/data';
 import {Screen} from '../../ui/Screen';
 import {Empty, ListRow, MenuText, Segmented, SelectField, SearchField} from '../../ui/Fields';
-import {useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
+import {useSheetRoute, useToast} from '../../ui/Layers';
 import {ShowcaseDayCards} from '../shared/ShowcaseView';
-import {DoneMessage, NoClassesBanner, SchoolChip, SchoolLogo, SessionCard, sessionDot} from '../shared/pieces';
+import {NoClassesBanner, SchoolChip, SchoolLogo, SessionCard, sessionDot} from '../shared/pieces';
 import {KIDS, owedFee, plansFor, useWho} from './Student';
 import {ClassSheet} from './ClassSheet';
 import {ENDED_ENROLLMENTS} from '../../mock/changes';
 import {Banner, Chip} from '../../ui/Display';
-import {SAMPLE_IDS} from '../../mock/samples';
 
 /**
  * Students (and guardians, for each child) choose their own classes: the school's weekly classes,
@@ -68,6 +67,16 @@ const TRIAL_PRICE = PRICES.find(price => price.id === 'trial')?.amount ?? 200;
 const slots = classSlots;
 /** A package's name: the prototype's two have their own text; the others, the price's label. */
 const packName = (id: string) => id === 'pk3' || id === 'pk2' ? t(id === 'pk3' ? 'payments.package3' : 'payments.package2') : packageLabel(id);
+/** A free-hours session's places left: the class's maximum minus who has booked it. */
+const freeLeft = (session: typeof SESSIONS[number]) => Math.max(0, (classById(session.classId).max ?? 0) - (session.expected ?? 0));
+
+/** Free hours' price per person with that many attendants: the school's row for the most attendants up to it. */
+export function freePrice(school: string, attendants: number): number {
+    const rows = PRICES.filter(price => price.kind === 'free' && (price.school ?? 'colibri') === school)
+        .map(price => ({at: parseInt(price.label, 10) || 1, amount: price.amount})).sort((a, b) => a.at - b.at);
+    return [...rows].reverse().find(row => row.at <= attendants)?.amount ?? rows[0]?.amount ?? 0;
+}
+
 const placesLeft = (item: SchoolClass) => Math.max(0, (item.max ?? 99) - item.students);
 
 function enrolledIn(student: string) {
@@ -118,6 +127,12 @@ export function Classes() {
         .sort((a, b) => rank(a) - rank(b) || (a.slots[0]?.weekday ?? 0) - (b.slots[0]?.weekday ?? 0) || (a.slots[0]?.start ?? '').localeCompare(b.slots[0]?.start ?? ''));
     const mine = mineAll.filter(enrollment => school === 'all' || (enrollment.classId ? schoolOfClass(classById(enrollment.classId)) : PACKAGES.find(pack => pack.id === enrollment.packageId)?.school ?? 'colibri') === school);
     const many = offered.length > 8;
+    // Free hours: each coming session of the school's free-hours classes, with places left or not.
+    const freeSessions = SESSIONS.filter(session => {
+        const item = classById(session.classId);
+        return item.kind === 'free' && session.date >= TODAY && session.status !== 'cancelled' && Boolean(item.forKids) === guardian
+            && memberOf.has(schoolOfClass(item)) && (school === 'all' || schoolOfClass(item) === school);
+    });
     const packs = PACKAGES.filter(pack => !pack.retired && memberOf.has(pack.school ?? 'colibri') && (school === 'all' || (pack.school ?? 'colibri') === school));
     const view = router.query.get('view') === 'cal' ? 'cal' : 'list';
     // Their own classes' schools and the ones they could join: the calendar filters by them too.
@@ -247,15 +262,21 @@ export function Classes() {
                             </ul>
                         </>
                     )}
-                    {join === 'free' && (school === 'all' || school === 'colibri') && (
+                    {join === 'free' && (freeSessions.length === 0 ? <Empty>{t('classes.noFreeHours')}</Empty> : (
                         <ul className="list">
-                            <ListRow title={classById(SAMPLE_IDS.freeHours).name} oneLineTitle
-                                     corner={<SchoolChip school={schoolOfClass(classById(SAMPLE_IDS.freeHours))}/>}
-                                     sub={`${dayShort('2026-11-27')} · ${timeRange('18:00', '20:00')} · ${teacherName(classById(SAMPLE_IDS.freeHours).teacher)}`}
-                                     chips={<Chip>{t('classes.placesLeft', {n: 1})}</Chip>}
-                                     onClick={() => router.navigate(`${base}/classes/libre${guardian ? `?kid=${student}` : ''}`)}/>
+                            {freeSessions.map(session => {
+                                const item = classById(session.classId);
+                                const left = freeLeft(session);
+                                return (
+                                    <ListRow key={session.id} title={item.name} oneLineTitle
+                                             corner={<SchoolChip school={schoolOfClass(item)}/>}
+                                             sub={`${dayShort(session.date)} · ${timeRange(session.start, session.end)} · ${teacherName(item.teacher)}`}
+                                             chips={left === 0 ? <Chip tone="cancelled">{t('classes.full')}</Chip> : <Chip>{t('classes.placesLeft', {n: left})}</Chip>}
+                                             onClick={() => router.navigate(`${base}/classes/libre?s=${session.id}${guardian ? `&kid=${student}` : ''}`)}/>
+                                );
+                            })}
                         </ul>
-                    )}
+                    ))}
                 </section>
             </>}
             <ClassSheet id={classSheet.item} student={student} open={classSheet.open} onClose={classSheet.close}/>
@@ -442,9 +463,12 @@ function ClassesCalendar({student, offered, school, onOpenClass, onJoin}: {
  */
 export function ClassDetail({id}: { id: string }) {
     const {base, router, guardian, student} = useStudent();
-    const confirm = useConfirm();
     const pack = PACKAGES.find(item => item.id === id);
     const free = id === 'libre';
+    // Free hours: one session (?s=), booked on its own; its price per person goes by how many come.
+    const freeSession = free ? SESSIONS.find(session => session.id === router.query.get('s')) : undefined;
+    const freeClass = freeSession ? classById(freeSession.classId) : undefined;
+    const freeTaken = freeSession?.expected ?? 0;
     const item = pack || free ? null : classById(id);
     const trialMode = router.query.get('trial') === '1' && Boolean(item);
     // From the calendar (?start=), the first session on or after the day tapped comes first.
@@ -459,8 +483,9 @@ export function ClassDetail({id}: { id: string }) {
     const trialTaken = item ? (TRIALS_TAKEN[student] ?? []).includes(item.id) : true;
     const back = `${base}/classes${guardian ? `?kid=${student}` : ''}`;
     const kidQuery = guardian ? `&kid=${student}` : '';
-    const name = pack ? packName(pack.id) : free ? classById(SAMPLE_IDS.freeHours).name : item?.name ?? '';
-    const school: SchoolId = pack ? pack.school ?? 'colibri' : item ? schoolOfClass(item) : 'colibri';
+    const name = pack ? packName(pack.id) : freeClass?.name ?? item?.name ?? '';
+    const school: SchoolId = pack ? pack.school ?? 'colibri' : item ? schoolOfClass(item) : freeClass ? schoolOfClass(freeClass) : 'colibri';
+    const freeAmount = freePrice(school, freeTaken + 1);
     const visitPrice = PRICES.find(price => price.kind === 'visit' && (price.school ?? 'colibri') === school)?.amount ?? 250;
     const trialPrice = PRICES.find(price => price.kind === 'trial' && (price.school ?? 'colibri') === school)?.amount ?? TRIAL_PRICE;
     // A first class at a school also owes its registration fee: said here, paid with its own screenshot.
@@ -505,11 +530,10 @@ export function ClassDetail({id}: { id: string }) {
 
     const enroll = async () => {
         if (free) {
-            if (await confirm({
-                title: t('detail.confirmTitle', {name}),
-                body: t('detail.confirmFree', {price: money(300)}),
-                confirm: t('detail.book'),
-            }) && await saved('free', start)) router.replace(`${base}/classes/done?c=${id}${kidQuery}`);
+            // Booked: its screenshot is next, like a trial's.
+            if (freeSession && await saved('free', freeSession.id)) {
+                router.replace(`${base}/upload?plan=free&s=${freeSession.id}&joined=${encodeURIComponent(name)}${kidQuery}`);
+            }
             return;
         }
         if (await saved(pack ? 'package' : 'enroll', start)) joined();
@@ -523,7 +547,7 @@ export function ClassDetail({id}: { id: string }) {
     // A student holds a package once: taking it again would charge twice for the same classes.
     const hasPack = pack ? ENROLLMENTS.some(enrollment => enrollment.student === student && enrollment.packageId === pack.id) : false;
     const clash = item ? clashOf(student, item) : undefined;
-    const canEnroll = pack ? !hasPack : free ? true : left > 0 && !covered && !clash && Boolean(how) && Boolean(start);
+    const canEnroll = pack ? !hasPack : free ? Boolean(freeSession) && freeLeft(freeSession as typeof SESSIONS[number]) > 0 : left > 0 && !covered && !clash && Boolean(how) && Boolean(start);
     const why = hasPack ? t('detail.whyHasPackage') : item && left === 0 ? t('detail.whyFull') : clash ? t('detail.whyClash', {name: clash})
         : covered ? undefined : item && !how ? t('detail.whyHow') : undefined;
     const canTrial = Boolean(item) && !trialTaken && !covered && !clash && left > 0;
@@ -585,13 +609,15 @@ export function ClassDetail({id}: { id: string }) {
             {pack && (
                 <PackageWeek pack={pack}/>
             )}
-            {free && (
+            {free && (freeSession && freeClass ? (
                 <div className="card">
-                    <span className="small">{dayShort('2026-11-27')} · {timeRange('18:00', '20:00')} · Sala aérea 1 · Fernanda Gil</span>
-                    <span className="small">{t('detail.freeBody', {amount: money(300), n: 4})}</span>
-                    <Chip>{t('plan.booked', {n: 3, of: 4})}</Chip>
+                    <div className="row"><span className="small">{dayShort(freeSession.date)} · {timeRange(freeSession.start, freeSession.end)}</span>
+                        <SchoolChip school={school}/></div>
+                    <span className="small">{teacherName(freeClass.teacher)} · {roomName(freeSession.room)}</span>
+                    <span className="small">{t('detail.freeBody', {amount: money(freeAmount), n: freeTaken + 1})}</span>
+                    <Chip tone={freeLeft(freeSession) === 0 ? 'cancelled' : undefined}>{t('plan.booked', {n: freeTaken, of: freeClass.max ?? 0})}</Chip>
                 </div>
-            )}
+            ) : <Empty>{t('classes.noFreeHours')}</Empty>)}
             {covered && (
                 <>
                     <Banner tone="ok">{t('detail.whyCovered')}</Banner>
@@ -624,25 +650,6 @@ export function ClassDetail({id}: { id: string }) {
                 </>
             )}
             {item && trialTaken && !covered && <p className="hint">{t('detail.trialTaken')}</p>}
-        </Screen>
-    );
-}
-
-/** Booking free hours: the place is kept, its screenshot is next. */
-export function ClassDone() {
-    const {base, router, guardian} = useWho();
-    const kid = router.query.get('kid');
-    return (
-        <Screen title={t('classes.title')} nav={false} back={`${base}/classes`}
-                footer={
-                    <div className="btn-row">
-                        <button type="button" className="btn btn-secondary btn-lg"
-                                onClick={() => router.replace(`${base}/payments`)}>{t('done.toPayments')}</button>
-                        <button type="button" className="btn btn-lg"
-                                onClick={() => router.back(`${base}/classes${guardian && kid ? `?kid=${kid}` : ''}`)}>{t('done.toClasses')}</button>
-                    </div>
-                }>
-            <DoneMessage title={t('done.freeTitle')}/>
         </Screen>
     );
 }
