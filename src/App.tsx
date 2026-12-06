@@ -42,7 +42,7 @@ import {
     ReadTerms,
     Upload
 } from './screens/student/Student';
-import {ClassDetail, ClassDone, Classes} from './screens/student/Classes';
+import {ClassDetail, Classes} from './screens/student/Classes';
 import {
     AddAttendance, PostNotice, QrScreen, Schedule, SessionScreen, StaffCardEdit, StudentCard, Students,
     TeacherAccount, TeacherPayments,
@@ -104,7 +104,6 @@ const ROUTES: Route[] = [
         [`/${role}/checkin/scan`, CheckIn],
         [`/${role}/checkin/result`, CheckInResult],
         [`/${role}/classes`, Classes],
-        [`/${role}/classes/done`, ClassDone],
         [`/${role}/classes/:id`, ({id}) => <ClassDetail id={id}/>],
         [`/${role}/payments`, Payments],
         [`/${role}/upload`, Upload],

@@ -723,16 +723,11 @@
   "detail.freeBody": "Precio por persona con {n} asistentes: {amount}.",
   "detail.enroll": "Inscribirme",
   "detail.book": "Apartar",
-  "detail.confirmTitle": "¿Inscribirte en {name}?",
-  "detail.confirmFree": "Apartas tu lugar por {price}. Sube tu comprobante antes de la sesión.",
   "detail.trialButton": "Clase de prueba · {price}",
   "detail.trialTaken": "Ya tomaste tu clase de prueba de esta clase.",
   "detail.whyFull": "La clase está llena: no se puede inscribir nadie más.",
   "detail.whyCovered": "Ya está en tu paquete: puedes venir sin inscribirte.",
   "detail.whyHow": "Elige cómo vas a pagar para activar el botón.",
-  "done.freeTitle": "¡Lugar apartado!",
-  "done.toPayments": "Pagos",
-  "done.toClasses": "Mis clases",
   "schedule.today": "Hoy",
   "schedule.prevMonth": "Mes anterior",
   "schedule.nextMonth": "Mes siguiente",
@@ -1995,5 +1990,6 @@
   "terms.declares": "Al aceptar, también declaras que todo lo que escribiste en tu tarjeta es verdad. Guardamos quién y cuándo.",
   "terms.declaresCards": "Al aceptar, también declaras que todo lo que escribiste en las tarjetas es verdad. Guardamos quién y cuándo.",
   "dterms.changesLabel": "Qué cambia en la versión nueva",
-  "dterms.changesHint": "Los alumnos lo leen antes de aceptarla. Escríbelo antes de subir el PDF."
+  "dterms.changesHint": "Los alumnos lo leen antes de aceptarla. Escríbelo antes de subir el PDF.",
+  "classes.noFreeHours": "No hay horas libres próximas."
 }

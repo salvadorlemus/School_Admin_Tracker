@@ -14,6 +14,7 @@ import {dayLong, dayMonth, dayShort, listOf, money, personName, time, timeRange}
 import {useRouter} from '../../lib/router';
 import {shiftMonth} from '../../lib/months';
 import {TermsReader} from '../entry/Entry';
+import {freePrice} from './Classes';
 import {TermsStep} from '../entry/LiveRegister';
 import {classById, classesOf, CLASSES, FAMILY, PACKAGES, packageLabel, PRICES, PROOFS, SCHOOLS, schoolOfClass, sessionById, SESSIONS, SOFIA_SCHOOLS, studentById, TODAY, GUARDIAN_KIDS, methodsFor, type Proof, type SchoolId, ME, GUARDIAN_SCHOOLS} from '../../mock/data';
 import {Screen, roleOf} from '../../ui/Screen';
@@ -434,6 +435,25 @@ function trialPlan(classId: string, at: string, kid?: string): Plan {
     };
 }
 
+/** A free-hours place just booked: one per-visit payment, before the session, at the price for its attendants. */
+function freePlan(sessionId: string, kid?: string): Plan | undefined {
+    const session = SESSIONS.find(s => s.id === sessionId);
+    if (!session) return undefined;
+    const item = classById(session.classId);
+    const school = schoolOfClass(item);
+    return {
+        key: `free:${session.id}${kid ? `:${kid}` : ''}`,
+        kind: 'visit',
+        title: `${kid ? `${studentById(kid).name.split(' ')[0]} · ` : ''}${item.name} · ${dayShort(session.date)}`,
+        school,
+        // The live app reloads after booking, so the session already counts this place; the prototype adds it.
+        amount: freePrice(school, Math.max(1, (session.expected ?? 0) + (LIVE.on ? 0 : 1))),
+        due: t('payments.beforeClass', {when: `${dayShort(session.date)} ${time(session.start)}`}),
+        proofs: () => false,
+        ref: {student: kid ?? ME.student, sessionId: session.id},
+    };
+}
+
 /** The prototype's plan for a class or package just joined (the live app links the saved one). */
 function joinedPlan(id: string, kid?: string): Plan | undefined {
     const pack = PACKAGES.find(item => item.id === id);
@@ -465,6 +485,7 @@ function findPlan(plans: Plan[], query: URLSearchParams): Plan {
     const kid = query.get('kid') ?? undefined;
     if (key === 'trial') return trialPlan(query.get('c') ?? '', query.get('s') ?? TODAY, kid);
     if (key === 'new') return joinedPlan(query.get('c') ?? '', kid) ?? plans[0];
+    if (key === 'free') return freePlan(query.get('s') ?? '', kid) ?? plans[0];
     return plans.find(plan => plan.key === key) ?? plans[0];
 }
 

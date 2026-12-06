@@ -723,16 +723,11 @@
   "detail.freeBody": "Price per person with {n} attendants: {amount}.",
   "detail.enroll": "Enroll",
   "detail.book": "Book",
-  "detail.confirmTitle": "Enroll in {name}?",
-  "detail.confirmFree": "You book your place for {price}. Upload your screenshot before the session.",
   "detail.trialButton": "Trial class · {price}",
   "detail.trialTaken": "You already took your trial of this class.",
   "detail.whyFull": "The class is full: no one else can enroll.",
   "detail.whyCovered": "It’s already in your package: you can come without enrolling.",
   "detail.whyHow": "Choose how you’ll pay to turn the button on.",
-  "done.freeTitle": "Place booked!",
-  "done.toPayments": "Payments",
-  "done.toClasses": "My classes",
   "schedule.today": "Today",
   "schedule.prevMonth": "Previous month",
   "schedule.nextMonth": "Next month",
@@ -1995,5 +1990,6 @@
   "terms.declares": "By accepting, you also declare that everything you wrote on your card is true. We keep who and when.",
   "terms.declaresCards": "By accepting, you also declare that everything you wrote on the cards is true. We keep who and when.",
   "dterms.changesLabel": "What changes in the new version",
-  "dterms.changesHint": "Students read it before accepting. Write it before uploading the PDF."
+  "dterms.changesHint": "Students read it before accepting. Write it before uploading the PDF.",
+  "classes.noFreeHours": "No free hours coming up."
 }
