@@ -70,6 +70,13 @@ export function Device({children}: { children: ReactNode }) {
         setAsk(null);
     };
     const shown = ask ?? closing;
+    // Leaving the screen (back, a link, a typed address) answers the box "no": it belongs to the screen it asked on.
+    const {path} = useRouter();
+    const askedOn = useRef(path);
+    useEffect(() => {
+        if (ask && askedOn.current !== path) answer(false);
+        askedOn.current = path;
+    }, [path]);
 
     return (
         <LayerContext.Provider value={{root, hold, confirm, toast: setMessage}}>

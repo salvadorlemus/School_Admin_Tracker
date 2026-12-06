@@ -587,7 +587,7 @@ async function loadOnce(): Promise<void> {
             versions.slice(1).map(v => ({
                 version: num(v.version),
                 uploaded: str(v.uploaded_at).slice(0, 10)
-            })), current.map(st => st.name));
+            })), current.map(st => st.name), latest.changes ? str(latest.changes) : undefined);
     }
 
 

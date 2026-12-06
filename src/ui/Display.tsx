@@ -106,12 +106,14 @@ export function ConfirmFacts({rows, notes = []}: { rows: [ReactNode, ReactNode][
  * leaving a number alone at the start of a line.
  */
 export function Parts({items, className}: { items: ReactNode[]; className?: string }) {
+    const facts = items.filter(item => item !== '' && item !== null && item !== undefined && item !== false);
     return (
         <span className={className ? `parts ${className}` : 'parts'}>
-            {items.map((item, index) => (
+            {/* An empty fact (no method, no date) leaves no lone "·"; the dot ends a fact, so a wrapped line never starts with one. */}
+            {facts.map((item, index) => (
                 // A long fact may wrap inside itself; a short one (a number, a date, a time) never splits.
                 <span key={index}
-                      className={typeof item === 'string' && item.length > 28 ? 'part part-long' : 'part'}>{index > 0 && '· '}{item}</span>
+                      className={typeof item === 'string' && item.length > 28 ? 'part part-long' : 'part'}>{item}{index < facts.length - 1 && ' ·'}</span>
             ))}
         </span>
     );

@@ -12,7 +12,6 @@ import {
     PACKAGES,
     PRICES,
     PROOFS,
-    SCHOOLS,
     schoolOfClass,
     SESSIONS,
     studentById,
@@ -27,7 +26,7 @@ import {Carousel, Empty, TextField, useQueryIndex} from '../../ui/Fields';
 import {Icon} from '../../ui/Icon';
 import {useSheetRoute} from '../../ui/Layers';
 import {Screen} from '../../ui/Screen';
-import {SessionBody, SessionCard} from '../shared/pieces';
+import {SchoolChip, SessionBody, SessionCard} from '../shared/pieces';
 import {ClassSheet} from './ClassSheet';
 import type {Plan} from './Student';
 
@@ -210,11 +209,8 @@ export function LiveStudentHome() {
             {due && (
                 <button type="button" className="card card-accent"
                         onClick={() => router.navigate(`/s/upload?plan=${encodeURIComponent(due.key)}`)}>
-                    <span className="row"><span className="strong">{t('home.dueTitle', {
-                        what: due.title,
-                        school: SCHOOLS[due.school]?.name ?? ''
-                    })}</span></span>
-                    <span className="small">{due.due} · {money(due.amount)}</span>
+                    <span className="row"><span className="strong">{due.title}</span><SchoolChip school={due.school}/></span>
+                    <span className="small">{t('home.dueBody', {when: due.due, amount: money(due.amount)})}</span>
                 </button>
             )}
             <h2 className="section-title">{t('home.today')}</h2>
@@ -228,7 +224,7 @@ export function LiveStudentHome() {
                               keyOf={s => s.id}
                               render={session => <SessionBody session={session} showDate school={schoolOf(session)}/>}
                               onOpen={index => classSheet.show(upcoming[index].classId)}
-                              openLabel={() => t('home.openClass')}/>
+                              openOnTap/>
                 </div>
             )}
             <ClassSheet id={classSheet.item} student={ME.student} open={classSheet.open} onClose={classSheet.close}/>

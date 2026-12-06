@@ -448,7 +448,7 @@ export function ListRow({title, sub, left, right, chips, onClick, fixed, oneLine
  * screen), and the selected card says so at its bottom: no separate button. The selected card sits in the middle, with a bit of its neighbours
  * showing on each side, so it's clear there are more. The dots show which one is selected.
  */
-export function Carousel<T>({label, items, selected, onSelect, render, keyOf, onOpen, openLabel}: {
+export function Carousel<T>({label, items, selected, onSelect, render, keyOf, onOpen, openLabel, openOnTap}: {
     label: string;
     items: T[];
     selected: number;
@@ -456,6 +456,8 @@ export function Carousel<T>({label, items, selected, onSelect, render, keyOf, on
     onOpen?: (index: number) => void;
     /** What tapping the selected card again opens, e.g. "See the class". */
     openLabel?: (item: T) => string;
+    /** Any card opens on the first tap (a chevron says so), for carousels whose selection changes nothing else. */
+    openOnTap?: boolean;
     render: (item: T, isSelected: boolean) => ReactNode;
     keyOf: (item: T) => string;
 }) {
@@ -525,8 +527,9 @@ export function Carousel<T>({label, items, selected, onSelect, render, keyOf, on
     }, [selected]);
     const cards = items.map((item, index) => (
         <button key={keyOf(item)} type="button" className="carousel-card" aria-pressed={index === selected}
-                onClick={() => (index === selected && onOpen ? onOpen(index) : onSelect(index))}>
+                onClick={() => ((index === selected || openOnTap) && onOpen ? onOpen(index) : onSelect(index))}>
             {render(item, index === selected)}
+            {onOpen && openOnTap && <span className="carousel-open" data-on="true" aria-hidden="true"><Icon name="chevron" size={16}/></span>}
             {onOpen && openLabel && (
                 <span className="carousel-open" data-on={index === selected} aria-hidden={index !== selected}>
                     {openLabel(item)}<Icon name="chevron" size={16}/>

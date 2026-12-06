@@ -121,7 +121,6 @@ export function LiveRegister() {
             full_name: values.name.trim(),
             birth_date: values.birth || null,
             health_notes: values.health.trim() || null,
-            declared_at: new Date().toISOString(),
         }).select('id').single();
         if (error) {
             fail(error.message);
@@ -229,8 +228,16 @@ export function LiveRegister() {
 
     return <TermsStep school={todo.school} schoolName={school} step={todo.renewal ? undefined : t('invite.step', {at, of: total})}
                       names={todo.guardian || todo.students.some(s => s.id !== LIVE.person) ? todo.students.map(s => s.name) : []}
+                      renewal={todo.renewal}
+                      declaration={todo.renewal ? undefined : t(todo.students.length > 1 || todo.guardian ? 'terms.declaresCards' : 'terms.declares')}
                       onAccept={async termsId => {
                           setBusy(true);
+                          // Registering, accepting is also the card's declaration: the database stamps who and when.
+                          if (!todo.renewal) {
+                              const {error: declareError} = await supabase.from('student_card').update({declared_at: new Date().toISOString()})
+                                  .eq('school_id', todo.school).in('student_id', todo.students.map(s => s.id)).is('declared_at', null);
+                              if (declareError) return fail(declareError.message);
+                          }
                           const {error} = await supabase.from('terms_acceptance').insert(todo.students.map(s => ({
                               school_id: todo.school,
                               terms_id: termsId,
@@ -240,9 +247,12 @@ export function LiveRegister() {
                           await refreshSession();
                           setBusy(false);
                           // New terms accepted: on to the app (or the next school's new terms); a minor with their
-                          // own account waits here for their guardian's consent first.
+                          // own account waits here for their guardian's consent first. A new registration goes
+                          // straight to choosing classes at that school.
                           if (PENDING.consent) return setTodo(await pending());
-                          router.replace(todo.renewal ? homePath() : '/register/done');
+                          if (todo.renewal) return router.replace(homePath());
+                          toast(t('register.joined', {school}));
+                          router.replace(`/${todo.guardian ? 'g' : 's'}/classes?school=${todo.school}`);
                       }}/>;
 }
 
@@ -266,7 +276,7 @@ function CardStep({title, step, school, defaultName, minor, people, setPeople, o
             <button type="button" className="btn btn-lg" disabled>{t('upload.sending')}</button> : form.footer}>
             <p className="small muted">{step} · {school}</p>
             <h1 className="huge">{title}</h1>
-            <p className="muted">{t('invite.cardBody')}</p>
+            <p className="muted">{t('card.whoSees')}</p>
             {form.body}
         </BareScreen>
     );
@@ -276,17 +286,24 @@ function CardStep({title, step, school, defaultName, minor, people, setPeople, o
  * The terms reader: the school's PDF, page by page; "Accept" turns on once the last page is reached.
  * A school whose PDF isn't uploaded yet shows that instead (nobody can accept terms they can't read).
  */
-export function TermsStep({school, schoolName, step, names, onAccept}: {
+export function TermsStep({school, schoolName, step, names, onAccept, onClose, renewal, declaration}: {
     school: string;
     schoolName: string;
     step?: string;
     names: string[];
-    onAccept: (termsId: string) => void;
+    onAccept?: (termsId: string) => void;
+    /** Reading again terms already accepted (from Account): a back arrow, nothing to accept. */
+    onClose?: () => void;
+    /** A new version for someone registered: it says what changed. */
+    renewal?: boolean;
+    /** Registering: accepting also declares the card true, said beside the button. */
+    declaration?: string;
 }) {
     const [terms, setTerms] = useState<{
         id: string;
         version: number;
-        file_path: string
+        file_path: string;
+        changes: string | null
     } | null | undefined>(undefined);
     const [pages, setPages] = useState(0);
     const [missing, setMissing] = useState(false);
@@ -298,8 +315,8 @@ export function TermsStep({school, schoolName, step, names, onAccept}: {
         // Drawn once: a second run (React's strict mode, or another school) stops the first.
         let stopped = false;
         void (async () => {
-            const {data} = await supabase.from('terms').select('id, version, file_path').eq('school_id', school).order('version', {ascending: false}).limit(1).maybeSingle();
-            const row = data as { id: string; version: number; file_path: string } | null;
+            const {data} = await supabase.from('terms').select('id, version, file_path, changes').eq('school_id', school).order('version', {ascending: false}).limit(1).maybeSingle();
+            const row = data as { id: string; version: number; file_path: string; changes: string | null } | null;
             setTerms(row);
             if (!row) return;
             const {data: file} = await supabase.storage.from('lyra').download(row.file_path);
@@ -321,22 +338,21 @@ export function TermsStep({school, schoolName, step, names, onAccept}: {
     return (
         <div className="screen screen-no-bottom">
             <header className="topbar">
+                {onClose && <button type="button" className="icon-btn" aria-label={t('common.back')} onClick={onClose}>
+                    <Icon name="back"/>
+                </button>}
                 <div className="topbar-title">
                     <h1>{t('terms.title')}</h1>
                     <span>{step ? `${step} · ` : ''}{schoolName}{terms ? ` · ${t('terms.version', {n: terms.version})}` : ''}</span>
                 </div>
             </header>
             <div className="stack-sm reader-head">
-                <p className="small muted">{t('legal.alsoRead')} <a href="#/legal">{t('legal.link')}</a></p>
+                {renewal && <p className="small">{terms?.changes ? t('terms.changes', {text: terms.changes}) : t('terms.newBody')}</p>}
+                {onAccept && <p className="small muted">{t('legal.alsoRead')} <a href="#/legal">{t('legal.link')}</a></p>}
                 {names.length > 1 &&
                     <p className="small">{t('terms.forKids', {names: listOf(names.map(n => n.split(' ')[0]))})}</p>}
-                <Progress value={progress} max={1} label={t('terms.progress')}/>
-                <p className={reached ? 'small strong text-confirmed' : 'small muted'} aria-live="polite">
-                    {reached ? <><Icon name="check" size={14}/> {t('terms.reached')}</> : pages ? t('terms.page', {
-                        at: Math.min(pages, Math.floor(progress * pages) + 1),
-                        of: pages
-                    }) : ''}
-                </p>
+                {onAccept && <Progress value={progress} max={1} label={t('terms.progress')}/>}
+                {onAccept && reached && <p className="small strong text-confirmed" aria-live="polite"><Icon name="check" size={14}/> {t('terms.reached')}</p>}
             </div>
             {missing || terms === null ? <div className="pdf"><p className="empty">{t('register.noPdf')}</p></div> : (
                 <div ref={box} className="pdf" tabIndex={0} aria-label={t('terms.document')} onScroll={event => {
@@ -347,11 +363,12 @@ export function TermsStep({school, schoolName, step, names, onAccept}: {
                     if (pages && value > 0.98) setReached(true);
                 }}/>
             )}
-            <div className="footer">
+            {onAccept && <div className="footer">
+                {declaration && <p className="small center">{declaration}</p>}
                 {!reached && <p className="hint center">{t('terms.readFirst')}</p>}
                 <button type="button" className="btn btn-lg" disabled={!reached || !terms}
                         onClick={() => terms && onAccept(terms.id)}>{t('terms.accept')}</button>
-            </div>
+            </div>}
         </div>
     );
 }

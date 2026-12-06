@@ -1,4 +1,4 @@
-import {attendanceOf, CLASSES, SESSIONS, STRESS, studentsOf, TEACHERS, PROOFS, REVIEWED, isPass, TODAY, NOW} from './data';
+import {attendanceOf, CLASSES, SESSIONS, STRESS, studentsOf, TEACHERS} from './data';
 
 // The platform admin panel's data: invented for the prototype, filled from the database in the live
 // app (src/live/admin.ts). Counts only, never a school's records.
@@ -37,21 +37,6 @@ export const billingOf = (school: string): Billing =>
  */
 export function directorGrowthPaused(school: string): boolean {
     return billingOf(school).billing === 'late';
-}
-
-/** Screenshots waiting: worth a banner on the dashboard once ten wait, or one has waited 72 hours. */
-export function proofReviewPressure(school: string): { urgent: boolean; pending: number } {
-    const pending = PROOFS.filter(proof =>
-        proof.school === school &&
-        proof.state === 'uploaded' &&
-        !isPass(proof.method) &&
-        !REVIEWED.has(proof.id));
-    const now = Date.parse(`${TODAY}T${NOW}:00Z`);
-    const oldestHours = pending.reduce((oldest, proof) => {
-        const sent = Date.parse(`${proof.sent}T${proof.sentAt}:00Z`);
-        return Number.isFinite(sent) ? Math.max(oldest, (now - sent) / 3600000) : oldest;
-    }, 0);
-    return {urgent: pending.length >= 10 || oldestHours >= 72, pending: pending.length};
 }
 
 export const SCHOOL_ROWS: SchoolRow[] = [

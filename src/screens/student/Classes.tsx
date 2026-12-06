@@ -38,6 +38,7 @@ import {
     TODAY,
     TRIALS_TAKEN,
     type SchoolClass,
+    type SchoolId,
     SOFIA_SCHOOLS,
     ME,
     GUARDIAN_SCHOOLS,
@@ -50,10 +51,10 @@ import {Empty, ListRow, MenuText, Segmented, SelectField, SearchField} from '../
 import {useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {ShowcaseDayCards} from '../shared/ShowcaseView';
 import {DoneMessage, NoClassesBanner, SchoolChip, SchoolLogo, SessionCard, sessionDot} from '../shared/pieces';
-import {KIDS, useWho} from './Student';
+import {KIDS, owedFee, plansFor, useWho} from './Student';
 import {ClassSheet} from './ClassSheet';
 import {ENDED_ENROLLMENTS} from '../../mock/changes';
-import {Banner, Chip, ConfirmFacts} from '../../ui/Display';
+import {Banner, Chip} from '../../ui/Display';
 import {SAMPLE_IDS} from '../../mock/samples';
 
 /**
@@ -65,6 +66,8 @@ import {SAMPLE_IDS} from '../../mock/samples';
 const TRIAL_PRICE = PRICES.find(price => price.id === 'trial')?.amount ?? 200;
 
 const slots = classSlots;
+/** A package's name: the prototype's two have their own text; the others, the price's label. */
+const packName = (id: string) => id === 'pk3' || id === 'pk2' ? t(id === 'pk3' ? 'payments.package3' : 'payments.package2') : packageLabel(id);
 const placesLeft = (item: SchoolClass) => Math.max(0, (item.max ?? 99) - item.students);
 
 function enrolledIn(student: string) {
@@ -115,6 +118,7 @@ export function Classes() {
         .sort((a, b) => rank(a) - rank(b) || (a.slots[0]?.weekday ?? 0) - (b.slots[0]?.weekday ?? 0) || (a.slots[0]?.start ?? '').localeCompare(b.slots[0]?.start ?? ''));
     const mine = mineAll.filter(enrollment => school === 'all' || (enrollment.classId ? schoolOfClass(classById(enrollment.classId)) : PACKAGES.find(pack => pack.id === enrollment.packageId)?.school ?? 'colibri') === school);
     const many = offered.length > 8;
+    const packs = PACKAGES.filter(pack => !pack.retired && memberOf.has(pack.school ?? 'colibri') && (school === 'all' || (pack.school ?? 'colibri') === school));
     const view = router.query.get('view') === 'cal' ? 'cal' : 'list';
     // Their own classes' schools and the ones they could join: the calendar filters by them too.
     const allSchools = [...new Set([...classesOf(student).map(id => schoolOfClass(classById(id))), ...schools])];
@@ -123,7 +127,10 @@ export function Classes() {
         : classById(enrollment.classId ?? '').name;
 
     return (
-        <Screen title={t('classes.title')} wide titleLine={allSchools.length > 1 && (
+        <Screen title={t('classes.title')} wide
+                topActions={<button type="button" className="icon-btn" aria-pressed={view === 'cal'} aria-label={t('classes.viewCalendar')}
+                                    onClick={() => router.replace(router.withQuery('view', view === 'cal' ? null : 'cal'))}><Icon name="calendar"/></button>}
+                titleLine={allSchools.length > 1 && (
             <span className="title-school">{school !== 'all' && <SchoolLogo school={school}/>}<MenuText id="cl-school"
                                                                                                         label={t('classes.school')}
                                                                                                         value={school}
@@ -146,12 +153,6 @@ export function Classes() {
                                                                                       label: personName(kid.name)
                                                                                   }))}/></div>
             )}
-            <Segmented label={t('classes.view')} value={view}
-                       onChange={value => router.replace(router.withQuery('view', value === 'list' ? null : value))}
-                       options={[{value: 'list', label: t('classes.viewList')}, {
-                           value: 'cal',
-                           label: t('classes.viewCalendar')
-                       }]}/>
             {view === 'cal' ? (
                 <ClassesCalendar student={student} offered={offered} school={school}
                                  onOpenClass={id => classSheet.show(id)}
@@ -175,15 +176,31 @@ export function Classes() {
                 )}
                 <section className="join-area">
                     <h2 className="section-title">{t('classes.join')}</h2>
-                    {/* Classes, packages and free hours are three ways to join: tabs, so a long class list doesn't bury the others. */}
-                    <Segmented label={t('classes.join')} value={join}
+                    {/* Classes (packages first: one price for several of them) and free hours: tabs, so a long class list doesn't bury the hours. */}
+                    <Segmented label={t('classes.join')} value={join === 'free' ? 'free' : 'classes'}
                                onChange={value => router.replace(router.withQuery('join', value === 'classes' ? null : value))}
-                               options={[{value: 'classes', label: t('classes.tabClasses')}, {
-                                   value: 'packages',
-                                   label: t('classes.packages')
-                               }, {value: 'free', label: t('plan.freeHours')}]}/>
-                    {join === 'classes' && (
+                               options={[{value: 'classes', label: t('classes.tabClasses')}, {value: 'free', label: t('plan.freeHours')}]}/>
+                    {join !== 'free' && (
                         <>
+                            {packs.length > 0 && <>
+                                <h3 className="section-title">{t('classes.packages')}</h3>
+                                <ul className="list">
+                                    {packs.map(pack => (
+                                        <ListRow key={pack.id} title={packName(pack.id)} oneLineTitle
+                                                 sub={t('detail.packageChoice', {amount: money(pack.price), n: pack.perWeek})}
+                                                 corner={<SchoolChip school={pack.school ?? 'colibri'}/>}
+                                                 chips={<>
+                                                     {/* Its days as one chip, so they never crowd the row. */}
+                                                     <Chip>{[...new Set(pack.classes.flatMap(id => classById(id).slots.map(slot => slot.weekday)))]
+                                                         .sort((a, b) => a - b).map(weekday => weekdayShort(weekday)).join(' ')}</Chip>
+                                                     {mine.some(enrollment => enrollment.packageId === pack.id) &&
+                                                         <Chip tone="confirmed">{t('classes.yourPackage')}</Chip>}
+                                                 </>}
+                                                 onClick={() => router.navigate(`${base}/classes/${pack.id}${guardian ? `?kid=${student}` : ''}`)}/>
+                                    ))}
+                                </ul>
+                                <h3 className="section-title">{t('classes.tabClasses')}</h3>
+                            </>}
                             {/* One school picked: its classes are few enough for the day row alone. */}
                             {many && school === 'all' &&
                                 <SearchField id="cl-search" label={t('classes.search')} value={search}
@@ -216,6 +233,7 @@ export function Classes() {
                                                  sub={`${slots(item)} · ${teacherName(item.teacher)}`}
                                                  corner={<SchoolChip school={schoolOfClass(item)}/>}
                                                  chips={<>
+                                                     <Chip tone="outline">{item.monthly ? t('classes.monthly', {amount: money(item.monthly.price)}) : t('classes.perVisit')}</Chip>
                                                      {left === 0 ? <Chip tone="cancelled">{t('classes.full')}</Chip>
                                                          : clash ? <Chip
                                                                  tone="warning">{t('classes.clashes', {name: clash})}</Chip>
@@ -228,25 +246,6 @@ export function Classes() {
                                 })}
                             </ul>
                         </>
-                    )}
-                    {join === 'packages' && (
-                        <ul className="list">
-                            {PACKAGES.filter(pack => !pack.retired && memberOf.has(pack.school ?? 'colibri') && (school === 'all' || (pack.school ?? 'colibri') === school)).map(pack => (
-                                <ListRow key={pack.id}
-                                         title={t(pack.id === 'pk3' ? 'payments.package3' : 'payments.package2')}
-                                         oneLineTitle
-                                         sub={t('detail.packageChoice', {amount: money(pack.price), n: pack.perWeek})}
-                                         corner={<SchoolChip school={pack.school ?? 'colibri'}/>}
-                                         chips={<>
-                                             {/* Its days as one chip, so they never crowd the row. */}
-                                             <Chip>{[...new Set(pack.classes.flatMap(id => classById(id).slots.map(slot => slot.weekday)))]
-                                                 .sort((a, b) => a - b).map(weekday => weekdayShort(weekday)).join(' ')}</Chip>
-                                             {mine.some(enrollment => enrollment.packageId === pack.id) &&
-                                                 <Chip tone="confirmed">{t('classes.yourPackage')}</Chip>}
-                                         </>}
-                                         onClick={() => router.navigate(`${base}/classes/${pack.id}${guardian ? `?kid=${student}` : ''}`)}/>
-                            ))}
-                        </ul>
                     )}
                     {join === 'free' && (school === 'all' || school === 'colibri') && (
                         <ul className="list">
@@ -276,7 +275,7 @@ function PackageWeek({pack}: { pack: typeof PACKAGES[number] }) {
         <>
             <div className="card">
                 <span className="big num">{money(pack.price)} {t('detail.perMonth')}</span>
-                <span className="small">{t('detail.packageBody', {n: pack.perWeek})}</span>
+                <span className="small">{t('detail.packageBody')}</span>
             </div>
             <h2 className="section-title">{t('detail.packageSchedule')}</h2>
             <div className="day-filter">
@@ -436,30 +435,41 @@ function ClassesCalendar({student, offered, school, onOpenClass, onJoin}: {
     );
 }
 
-/** One class (or package, or free-hours session) to join: how to pay, when to start, or a trial. */
+/**
+ * One class (or package, or free-hours session) to join: how to pay, when to start, or a trial
+ * (`?trial=1`, with its own day). The button says the price, so there's no confirmation repeating
+ * it; joining a monthly plan or a package goes straight on to upload its screenshot.
+ */
 export function ClassDetail({id}: { id: string }) {
     const {base, router, guardian, student} = useStudent();
     const confirm = useConfirm();
     const pack = PACKAGES.find(item => item.id === id);
     const free = id === 'libre';
     const item = pack || free ? null : classById(id);
+    const trialMode = router.query.get('trial') === '1' && Boolean(item);
     // From the calendar (?start=), the first session on or after the day tapped comes first.
     const from = router.query.get('start');
     const next = item ? SESSIONS.filter(session => session.classId === item.id && session.date > TODAY && (!from || session.date >= from)
         && session.status !== 'cancelled' && !isVacationDate(schoolOfClass(item), session.date)).slice(0, 4) : [];
     const [chosen, setHow] = useState('');
     const [start, setStart] = useState(next[0]?.id ?? '');
+    const [trialDay, setTrialDay] = useState(next[0]?.id ?? '');
     const left = item ? placesLeft(item) : 1;
     const covered = item ? packageCovers(student, item.id) : false;
     const trialTaken = item ? (TRIALS_TAKEN[student] ?? []).includes(item.id) : true;
     const back = `${base}/classes${guardian ? `?kid=${student}` : ''}`;
-    const name = pack ? (pack.id === 'pk3' || pack.id === 'pk2' ? t(pack.id === 'pk3' ? 'payments.package3' : 'payments.package2') : packageLabel(pack.id)) : free ? classById(SAMPLE_IDS.freeHours).name : item?.name ?? '';
-    const visitPrice = PRICES.find(price => price.kind === 'visit' && (price.school ?? 'colibri') === (item ? schoolOfClass(item) : 'colibri'))?.amount ?? 250;
+    const kidQuery = guardian ? `&kid=${student}` : '';
+    const name = pack ? packName(pack.id) : free ? classById(SAMPLE_IDS.freeHours).name : item?.name ?? '';
+    const school: SchoolId = pack ? pack.school ?? 'colibri' : item ? schoolOfClass(item) : 'colibri';
+    const visitPrice = PRICES.find(price => price.kind === 'visit' && (price.school ?? 'colibri') === school)?.amount ?? 250;
+    const trialPrice = PRICES.find(price => price.kind === 'trial' && (price.school ?? 'colibri') === school)?.amount ?? TRIAL_PRICE;
+    // A first class at a school also owes its registration fee: said here, paid with its own screenshot.
+    const fee = owedFee(plansFor(guardian), school, student, guardian);
     const toast = useToast();
     /** In the live app, the database saves it (and may refuse: full, a clash, no price); the screen moves on once it's saved. */
-    const saved = async (kind: 'enroll' | 'package' | 'trial' | 'free') => {
+    const saved = async (kind: 'enroll' | 'package' | 'trial' | 'free', sessionId: string) => {
         if (!LIVE.on) return true;
-        const problem = await liveJoin({student, kind, classId: item?.id, packageId: pack?.id, how, sessionId: start});
+        const problem = await liveJoin({student, kind, classId: item?.id, packageId: pack?.id, how, sessionId});
         if (problem) toast(t('live.refused', {reason: problem}));
         return !problem;
     };
@@ -478,31 +488,36 @@ export function ClassDetail({id}: { id: string }) {
         }] : []),
     ] : [];
     const how = howOptions.length === 1 ? howOptions[0].value : chosen;
+    const monthlyPrice = pack ? pack.price : how === 'monthly' && item?.monthly ? item.monthly.price : null;
 
-    const done = (kind: string) => router.replace(`${base}/classes/done?kind=${kind}&c=${id}${guardian ? `&kid=${student}` : ''}`);
+    /** Saved: a month to pay goes on to its upload (the new plan picked); per visit there's nothing to pay yet. */
+    const joined = () => {
+        if (monthlyPrice === null) {
+            toast(t('detail.enrolledVisit', {name}));
+            router.replace(back);
+            return;
+        }
+        // The live app finds the plan it just saved; the prototype builds it from the class or package.
+        const enrollment = LIVE.on ? [...ENROLLMENTS].reverse().find(e => e.student === student && (pack ? e.packageId === pack.id : e.classId === item?.id)) : undefined;
+        const plan = LIVE.on ? (enrollment ? `${pack ? 'p' : 'm'}:${enrollment.id}` : '') : `new&c=${id}`;
+        router.replace(plan ? `${base}/upload?plan=${plan}&joined=${encodeURIComponent(name)}${kidQuery}` : `${base}/payments`);
+    };
 
     const enroll = async () => {
-        const price = pack ? money(pack.price) : free ? money(300) : how === 'monthly' && item?.monthly ? money(item.monthly.price) : money(visitPrice);
-        if (await confirm({
-            title: t('detail.confirmTitle', {name}),
-            body: t(free ? 'detail.confirmFree' : how === 'visit' ? 'detail.confirmVisit' : 'detail.confirmMonthly', {
-                price,
-                day: payDay
-            }),
-            confirm: t(free ? 'detail.book' : 'detail.enroll'),
-        }) && await saved(pack ? 'package' : free ? 'free' : 'enroll')) done(free ? 'free' : 'enroll');
+        if (free) {
+            if (await confirm({
+                title: t('detail.confirmTitle', {name}),
+                body: t('detail.confirmFree', {price: money(300)}),
+                confirm: t('detail.book'),
+            }) && await saved('free', start)) router.replace(`${base}/classes/done?c=${id}${kidQuery}`);
+            return;
+        }
+        if (await saved(pack ? 'package' : 'enroll', start)) joined();
     };
 
     const trial = async () => {
-        const session = next.find(s => s.id === start);
-        if (await confirm({
-            title: t('detail.trialTitle', {name}),
-            body: <ConfirmFacts rows={[
-                ...(session ? [[t('facts.day'), `${dayShort(session.date)} · ${time(session.start)}`] as [string, string]] : []),
-                [t('facts.price'), <span className="num">{money(TRIAL_PRICE)}</span>],
-            ]} notes={[t('detail.trialBody')]}/>,
-            confirm: t('detail.trialButton', {price: money(TRIAL_PRICE)}),
-        }) && await saved('trial')) done('trial');
+        if (!item || !await saved('trial', trialDay)) return;
+        router.replace(`${base}/upload?plan=trial&c=${item.id}&s=${trialDay}&joined=${encodeURIComponent(t('payments.trialOf', {name}))}${kidQuery}`);
     };
 
     // A student holds a package once: taking it again would charge twice for the same classes.
@@ -511,6 +526,28 @@ export function ClassDetail({id}: { id: string }) {
     const canEnroll = pack ? !hasPack : free ? true : left > 0 && !covered && !clash && Boolean(how) && Boolean(start);
     const why = hasPack ? t('detail.whyHasPackage') : item && left === 0 ? t('detail.whyFull') : clash ? t('detail.whyClash', {name: clash})
         : covered ? undefined : item && !how ? t('detail.whyHow') : undefined;
+    const canTrial = Boolean(item) && !trialTaken && !covered && !clash && left > 0;
+    const feeLine = fee && <p className="hint">{t('detail.feeToo', {amount: money(fee.amount)})}</p>;
+
+    if (trialMode && item) {
+        return (
+            <Screen title={name} subtitle={guardian ? studentById(student).name : undefined} back={back} nav={false}
+                    footer={<button type="button" className="btn btn-lg" disabled={!canTrial || !trialDay} onClick={trial}>
+                        {t('detail.book')}</button>}>
+                <div className="card">
+                    <span className="strong">{t('detail.trialHeading')}</span>
+                    <span className="big num">{money(trialPrice)}</span>
+                    <span className="small">{teacherName(item.teacher)} · {roomName(item.slots[0]?.room ?? '')}</span>
+                </div>
+                <SelectField id="cd-trial-day" label={t('detail.trialDay')} value={trialDay} onChange={setTrialDay}
+                             options={next.map(session => ({
+                                 value: session.id,
+                                 label: `${dayShort(session.date)} · ${time(session.start)}`
+                             }))}/>
+                {feeLine}
+            </Screen>
+        );
+    }
 
     return (
         <Screen title={name} subtitle={guardian ? studentById(student).name : undefined} back={back} nav={false}
@@ -518,13 +555,14 @@ export function ClassDetail({id}: { id: string }) {
             // A class the package already covers has nothing to join: it shows when it meets instead.
                 footer={covered || hasPack ? undefined : (
                     <>
-                        {item && !trialTaken && !covered && !clash && left > 0 && (
-                            <button type="button" className="btn btn-secondary" disabled={!start} onClick={trial}>
-                                {t('detail.trialButton', {price: money(TRIAL_PRICE)})}
+                        {canTrial && (
+                            <button type="button" className="btn btn-secondary"
+                                    onClick={() => router.navigate(router.withQuery('trial', '1'))}>
+                                {t('detail.trialButton', {price: money(trialPrice)})}
                             </button>
                         )}
                         <button type="button" className="btn btn-lg" disabled={!canEnroll} onClick={enroll}>
-                            {t(free ? 'detail.book' : pack ? 'detail.takePackage' : 'detail.enroll')}
+                            {free ? t('detail.book') : monthlyPrice !== null ? t('detail.enrollMonthly', {price: money(monthlyPrice)}) : t('detail.enroll')}
                         </button>
                     </>
                 )}>
@@ -562,7 +600,10 @@ export function ClassDetail({id}: { id: string }) {
                 </>
             )}
             {hasPack && <Banner tone="ok">{t('detail.hasPackage')}</Banner>}
-            {pack && !hasPack && <p className="hint">{t('detail.payDay', {day: payDay})}</p>}
+            {pack && !hasPack && <>
+                <p className="hint">{t('detail.packagePayDay', {day: payDay})}</p>
+                {feeLine}
+            </>}
             {clash && <Banner tone="warning">{t('detail.clash', {name: clash})}</Banner>}
             {item && left > 0 && !covered && !clash && (
                 <>
@@ -578,7 +619,8 @@ export function ClassDetail({id}: { id: string }) {
                                      value: session.id,
                                      label: `${dayShort(session.date)} · ${time(session.start)}`
                                  }))}/>
-                    <p className="hint">{t('detail.payDay', {day: payDay})}</p>
+                    <p className="hint">{how === 'visit' ? t('detail.visitPays', {price: money(visitPrice)}) : t('detail.payDay', {day: payDay})}</p>
+                    {feeLine}
                 </>
             )}
             {item && trialTaken && !covered && <p className="hint">{t('detail.trialTaken')}</p>}
@@ -586,26 +628,21 @@ export function ClassDetail({id}: { id: string }) {
     );
 }
 
+/** Booking free hours: the place is kept, its screenshot is next. */
 export function ClassDone() {
     const {base, router, guardian} = useWho();
-    const kind = router.query.get('kind') ?? 'enroll';
-    const id = router.query.get('c') ?? '';
-    const pack = PACKAGES.find(item => item.id === id);
-    const name = pack ? t(pack.id === 'pk3' ? 'payments.package3' : 'payments.package2') : classById(id).name;
     const kid = router.query.get('kid');
     return (
         <Screen title={t('classes.title')} nav={false} back={`${base}/classes`}
                 footer={
                     <div className="btn-row">
                         <button type="button" className="btn btn-secondary btn-lg"
-                                onClick={() => router.replace(kind === 'trial' ? `${base}/upload?plan=trial-${id}${kid ? `-${kid}` : ''}` : `${base}/payments`)}>{t(kind === 'trial' ? 'done.toUpload' : 'done.toPayments')}</button>
+                                onClick={() => router.replace(`${base}/payments`)}>{t('done.toPayments')}</button>
                         <button type="button" className="btn btn-lg"
                                 onClick={() => router.back(`${base}/classes${guardian && kid ? `?kid=${kid}` : ''}`)}>{t('done.toClasses')}</button>
                     </div>
                 }>
-            <DoneMessage
-                title={t(kind === 'trial' ? 'done.trialTitle' : kind === 'free' ? 'done.freeTitle' : 'done.enrollTitle')}
-                body={t(kind === 'trial' ? 'done.trialBody' : 'done.enrollBody', {name, price: money(TRIAL_PRICE)})}/>
+            <DoneMessage title={t('done.freeTitle')}/>
         </Screen>
     );
 }

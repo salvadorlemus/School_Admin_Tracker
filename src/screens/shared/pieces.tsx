@@ -56,13 +56,17 @@ export function DotLegend({showcase}: { showcase?: boolean }) {
     );
 }
 
-export function SessionBody({session, showDate, school, extra, hideClass}: {
+export function SessionBody({session, showDate, school, extra, hideClass, viewer, replacementShown}: {
     session: Session;
     showDate?: boolean;
     school?: SchoolId;
     extra?: ReactNode;
     /** Inside the class's own popup, where its name is the title. */
     hideClass?: boolean;
+    /** The teacher looking (their own schedule): their own name isn't repeated on each session. */
+    viewer?: string;
+    /** A cancelled session whose replacement is the next card: the line naming it would repeat it. */
+    replacementShown?: boolean;
 }) {
     const item = classById(session.classId);
     const cancelled = session.status === 'cancelled';
@@ -91,10 +95,10 @@ export function SessionBody({session, showDate, school, extra, hideClass}: {
             )}
             <span className="small">
                 {/* The Suplente chip says it's a substitute: the line just names who gives it. */}
-                {teacherName(session.substitute ?? teacherOf(session))}
-                {' · '}{roomName(session.room)}
+                {(session.substitute ?? teacherOf(session)) === viewer ? roomName(session.room)
+                    : `${teacherName(session.substitute ?? teacherOf(session))} · ${roomName(session.room)}`}
             </span>
-            {cancelled && replacement && (
+            {cancelled && replacement && !replacementShown && (
                 <span className="small">{t('session.replacementOn', {
                     when: `${dayShort(replacement.date)}, ${timeRange(replacement.start, replacement.end)}`,
                 })}</span>
@@ -131,17 +135,20 @@ export function NoClassesBanner({school, date}: { school: SchoolId; date: string
 }
 
 /** A session as a card; a substitute or a cancellation shows in its colour. */
-export function SessionCard({session, showDate, school, onClick, extra, hideClass}: {
+export function SessionCard({session, showDate, school, onClick, extra, hideClass, viewer, replacementShown}: {
     session: Session;
     showDate?: boolean;
     school?: SchoolId;
     onClick?: () => void;
     extra?: ReactNode;
     hideClass?: boolean;
+    viewer?: string;
+    replacementShown?: boolean;
 }) {
     const css = noClasses(schoolOfSession(session), session.date) ? 'card card-vacation'
         : session.status === 'cancelled' ? 'card card-cancelled' : session.substitute ? 'card card-substitute' : 'card';
-    const body = <SessionBody session={session} showDate={showDate} school={school} extra={extra} hideClass={hideClass}/>;
+    const body = <SessionBody session={session} showDate={showDate} school={school} extra={extra} hideClass={hideClass}
+                              viewer={viewer} replacementShown={replacementShown}/>;
     return onClick
         ? <button type="button" className={css} onClick={onClick}>{body}</button>
         : <div className={css}>{body}</div>;
@@ -279,7 +286,6 @@ export function DetailsCard({title, name, phone, email, own}: {
                     <dt>{t('signIn.email')}</dt>
                     <dd>{own ? email : <a href={`mailto:${email}`}>{email}</a>}</dd>
                 </dl>
-                {own && <p className="hint">{t('card.detailsInEdit')}</p>}
             </div>
         </>
     );

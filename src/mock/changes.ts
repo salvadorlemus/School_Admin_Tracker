@@ -314,9 +314,11 @@ const ROSTER: string[] = (() => {
  * every current student accept it again. Students who were deactivated don't count: they no longer
  * use the school.
  */
-function termsOf(version: number, uploaded: string, pending: string[], earlier: { version: number; uploaded: string }[], roster: () => string[], gone: () => Set<string>) {
+function termsOf(version: number, uploaded: string, pending: string[], earlier: { version: number; uploaded: string }[], roster: () => string[], gone: () => Set<string>, changes?: string) {
     return {
         version, uploaded, pending, earlier, roster,
+        /** The director's line on what changed from the version before (none for a first version). */
+        changes,
         get students() {
             const left = gone();
             return roster().filter(name => !left.has(name)).length;
@@ -335,7 +337,8 @@ const goneFrom = (school: string) => () => new Set(studentsOf(school).filter(stu
 
 const TERMS = {
     colibri: termsOf(3, '2026-11-20', [...STUDENTS.filter(student => student.termsPending).map(student => student.name), ...TERMS_WAITING],
-        [{version: 2, uploaded: '2026-03-02'}, {version: 1, uploaded: '2025-08-15'}], () => ROSTER, goneFrom('colibri')),
+        [{version: 2, uploaded: '2026-03-02'}, {version: 1, uploaded: '2025-08-15'}], () => ROSTER, goneFrom('colibri'),
+        'El efectivo ahora se paga en recepción, no a la maestra, y una clase se cancela con 12 horas de aviso.'),
     helios: termsOf(1, '2026-08-01', studentsOf('helios').filter(student => student.termsPending).map(student => student.name), [],
         () => studentsOf('helios').filter(student => student.status === 'active').map(student => student.name), goneFrom('helios')),
 };
@@ -343,18 +346,19 @@ const TERMS = {
 /** The terms of the school a director is working in (Colibrí's for students: the sample's). */
 /** The live app's terms, by school (from the database). */
 export const LIVE_TERMS: Record<string, ReturnType<typeof termsOf>> = {};
-export function setLiveTerms(school: string, version: number, uploaded: string, pending: string[], earlier: { version: number; uploaded: string }[], roster: string[]) {
-    LIVE_TERMS[school] = termsOf(version, uploaded, pending, earlier, () => roster, () => new Set());
+export function setLiveTerms(school: string, version: number, uploaded: string, pending: string[], earlier: { version: number; uploaded: string }[], roster: string[], changes?: string) {
+    LIVE_TERMS[school] = termsOf(version, uploaded, pending, earlier, () => roster, () => new Set(), changes);
 }
 
 export const termsState = () => LIVE_TERMS[currentSchool()] ?? (currentSchool() === 'helios' ? TERMS.helios : TERMS.colibri);
 export const TERMS_STATE = TERMS.colibri;
 
-export function publishTerms() {
+export function publishTerms(changes?: string) {
     const terms = termsState();
     terms.earlier.unshift({version: terms.version, uploaded: terms.uploaded});
     terms.version += 1;
     terms.uploaded = TODAY;
+    terms.changes = changes;
     terms.pending = [...terms.roster()];
 }
 
