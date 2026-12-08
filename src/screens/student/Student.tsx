@@ -662,6 +662,8 @@ export function Upload() {
                     setFile(URL.createObjectURL(chosen));
                     setPhoto(chosen);
                 }
+                // The registration fee after a trial reuses this screen: picking the same picture again still counts.
+                event.target.value = '';
             }}/>
         </Screen>
     );
