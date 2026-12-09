@@ -41,7 +41,7 @@ async function pending(): Promise<Pending | null> {
     const rows = (data ?? []) as { school_id: string; role: string }[];
     const own = rows.find(m => m.role === 'student');
     if (own) {
-        const todo = await withProgress({school: own.school_id, students: [{id: LIVE.person, name: ME.name}], guardian: false, familyDone: true, cardsDone: []});
+        const todo = await withProgress({school: own.school_id, students: [{id: LIVE.person, name: ME.fullName}], guardian: false, familyDone: true, cardsDone: []});
         // Their card and the terms are done: what's left is their guardian's consent.
         const waiting = PENDING.consent?.school === own.school_id ? PENDING.consent : null;
         return waiting && todo.cardsDone.includes(LIVE.person) && await acceptedLatest(own.school_id) ? {...todo, waiting} : todo;
@@ -51,7 +51,7 @@ async function pending(): Promise<Pending | null> {
     if (!guardian) {
         if (PENDING.terms) return {...PENDING.terms, guardian: false, familyDone: true, cardsDone: PENDING.terms.students.map(s => s.id), renewal: true};
         // Accepted, and their guardian's consent for the new terms still to come.
-        return PENDING.consent ? {school: PENDING.consent.school, students: [{id: LIVE.person, name: ME.name}], guardian: false, familyDone: true,
+        return PENDING.consent ? {school: PENDING.consent.school, students: [{id: LIVE.person, name: ME.fullName}], guardian: false, familyDone: true,
             cardsDone: [LIVE.person], renewal: true, waiting: PENDING.consent} : null;
     }
     const {data: links} = await supabase.from('guardian_link').select('student_id').eq('school_id', guardian.school_id).eq('guardian_id', LIVE.person);
@@ -252,6 +252,14 @@ export function LiveRegister() {
                           if (PENDING.consent) return setTodo(await pending());
                           if (todo.renewal) return router.replace(homePath());
                           toast(t('register.joined', {school}));
+                          // Registered by another school too: that one's card and terms come next, before the app.
+                          const next = await pending();
+                          if (next && next.school !== todo.school && !next.renewal) {
+                              setPeople([]);
+                              setConsent(false);
+                              setTodo(next);
+                              return setStep(firstStep(next));
+                          }
                           router.replace(`/${todo.guardian ? 'g' : 's'}/classes?school=${todo.school}`);
                       }}/>;
 }
@@ -268,7 +276,7 @@ function CardStep({title, step, school, defaultName, minor, people, setPeople, o
     busy: boolean;
 }) {
     const form = useCardForm({
-        minor, mode: 'register', ownPhone: minor ? undefined : '', onSave, defaultName, people, setPeople, kids: [],
+        minor, mode: 'register', ownPhone: minor ? undefined : ME.phone, onSave, defaultName, people, setPeople, kids: [],
         showPeople: !minor,
     });
     return (

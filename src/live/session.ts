@@ -120,9 +120,10 @@ async function identify(user: User): Promise<void> {
 
 /** Loads what the person may see; the screens redraw (and start fresh) once it's in. */
 async function load(): Promise<void> {
+    // The panel's lists first: loading the rest ends the skeleton, and the panel would show the prototype's schools until then.
+    if (LIVE.admin) await loadAdmin();
     await loadLive();
     startRefresh();
-    if (LIVE.admin) await loadAdmin();
 }
 
 /**

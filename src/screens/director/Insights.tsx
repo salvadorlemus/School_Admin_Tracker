@@ -3,6 +3,7 @@ import {currentSchool} from '../../state/school';
 import type {ReactNode} from 'react';
 import {t, type TextKey} from '../../lib/texts';
 import {perRender} from '../../lib/frameCache';
+import {shiftMonth} from '../../lib/months';
 import {dayMonth, decimal, money, monthInSentence, monthName, personName, weekdayLetter, weekdayLong, weekdayShort} from '../../lib/format';
 import {useRouter} from '../../lib/router';
 import {classById, rosterOf, schoolOfClass, SESSIONS, studentById, TODAY, teacherName} from '../../mock/data';
@@ -61,7 +62,7 @@ export function Trend({now, last, higherIsBetter, kind, against}: {
     const amount = kind === 'points' ? t('ins.points', {n: Math.abs(diff)}) : kind === 'money' ? money(Math.abs(diff)) : String(Math.abs(diff));
     return (
         <span className="trend" data-tone={tone}>
-            {diff > 0 ? '▲' : diff < 0 ? '▼' : '='} {against ? t('sum.vs', {amount, name: against}) : t('ins.vs', {amount, month: inSentence('2026-10-01')})}
+            {diff > 0 ? '▲' : diff < 0 ? '▼' : '='} {against ? t('sum.vs', {amount, name: against}) : t('ins.vs', {amount, month: inSentence(shiftMonth(`${TODAY.slice(0, 7)}-01`, -1))})}
         </span>
     );
 }

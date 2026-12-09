@@ -7,7 +7,7 @@ import {recentResults} from '../../mock/evaluations';
 import {ResultsCard} from '../shared/Evaluations';
 import {saveCardEdit, saveOwnDetails} from '../../live/cards';
 import {LIVE} from '../../live/state';
-import {LiveCheckIn, LiveCheckInResult, LiveGuardianHome, LiveStudentHome, livePlans, uploadProof, todayLine} from './LiveStudent';
+import {LiveCheckIn, LiveCheckInResult, LiveGuardianHome, LiveStudentHome, livePlans, sendFee, uploadProof, todayLine} from './LiveStudent';
 import {useEffect, useRef, useState} from 'react';
 import {t} from '../../lib/texts';
 import {dayLong, dayMonth, dayShort, listOf, money, personName, time, timeRange} from '../../lib/format';
@@ -475,7 +475,7 @@ function joinedPlan(id: string, kid?: string): Plan | undefined {
 
 /** The registration fee a student still owes at a school, if any. */
 export function owedFee(plans: Plan[], school: string, student: string, guardian: boolean): Plan | undefined {
-    return plans.find(plan => plan.kind === 'fee' && plan.owed && plan.school === school
+    return plans.find(plan => plan.kind === 'fee' && sendFee(plan) && plan.school === school
         && (plan.ref ? plan.ref.student === student : !guardian || plan.key.startsWith(student)));
 }
 
@@ -502,7 +502,7 @@ export function Payments() {
     const plan = plans[picked] as Plan | undefined;
     const proofs = plan ? PROOFS.filter(plan.proofs) : [];
     // Needed while nothing valid covers it: a fee owed, nothing sent yet, or a rejected screenshot.
-    const needed = plan ? Boolean(plan.owed) || !plan.state || plan.state === 'rejected' : false;
+    const needed = plan ? !plan.state || plan.state === 'rejected' : false;
     // Nothing to pay yet: a new student, before they choose a class.
     if (!plan) return <Screen title={t('payments.title')}><p className="empty">{t('payments.nothing')}</p></Screen>;
     return (
@@ -532,8 +532,8 @@ export function Payments() {
                               {item.kind === 'fee' && <span className="small">{t('payments.feeSub')}</span>}
                               <div className="row">
                                   <span className="num strong">{money(item.amount)}</span>
-                                  {item.owed ? <Chip tone="rejected">{t('chip.feeOwed')}</Chip>
-                                      : item.state ? <ProofChip state={item.state}/>
+                                  {item.state ? <ProofChip state={item.state}/>
+                                      : item.owed ? <Chip tone="rejected">{t('chip.feeOwed')}</Chip>
                                           : <span className="small">{t('payments.notYet')}</span>}
                               </div>
                           </>
@@ -560,6 +560,14 @@ export function Payments() {
  * month, a package or the registration fee is transfer, card or cash. The picture area takes the
  * room left on the screen.
  */
+const celebratedBefore = (plan: string) => {
+    try {
+        return sessionStorage.getItem(`lyra.celebrated:${plan}`) === '1';
+    } catch {
+        return false;
+    }
+};
+
 export function Upload() {
     const {base, router, guardian} = useWho();
     const toast = useToast();
@@ -575,10 +583,17 @@ export function Upload() {
     const [file, setFile] = useEntryState<string | null>(`file:${linked.key}`, null);
     const [photo, setPhoto] = useEntryState<File | null>(`photo:${linked.key}`, null);
     // The confetti for joining plays once, not again when the screen is redrawn.
-    const [celebrated, setCelebrated] = useEntryState(`celebrated:${linked.key}`, false);
+    // A page reload (the phone's photo picker can cause one) remembers it for the tab too.
+    const [celebrated, setCelebrated] = useEntryState(`celebrated:${linked.key}`, () => celebratedBefore(linked.key));
     const [confetti] = useState(!celebrated);
     useEffect(() => {
-        if (!celebrated) setCelebrated(true);
+        if (celebrated) return;
+        setCelebrated(true);
+        try {
+            sessionStorage.setItem(`lyra.celebrated:${linked.key}`, '1');
+        } catch {
+            // No storage (a private window): it may play again after a reload, nothing worse.
+        }
     }, []);
     const [sending, setSending] = useState(false);
     const input = useRef<HTMLInputElement>(null);

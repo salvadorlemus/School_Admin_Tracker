@@ -1,6 +1,6 @@
 import {supabase} from '../lib/supabase';
 import type {FamilyPerson} from '../mock/data';
-import {saveCardPhoto, saveStaffPhoto} from './files';
+import {saveCardPhoto, saveOwnStaffCard, saveStaffPhoto} from './files';
 import {loadLive} from './load';
 import {LIVE} from './state';
 
@@ -68,8 +68,8 @@ export async function sendPasswordLink(email: string): Promise<string | null> {
 export async function saveStaffCard(values: { name: string; phone: string; health: string; people: FamilyPerson[]; photo?: File }, email?: string): Promise<string | null> {
     const person = await supabase.from('person').update({full_name: values.name, phone: values.phone || null}).eq('id', LIVE.person);
     if (person.error) return person.error.message;
-    const card = await supabase.from('staff_card').upsert({person_id: LIVE.person, health_notes: values.health || null});
-    if (card.error) return card.error.message;
+    const card = await saveOwnStaffCard({health_notes: values.health || null});
+    if (card) return card;
     const removed = await supabase.from('staff_emergency_contact').delete().eq('person_id', LIVE.person);
     if (removed.error) return removed.error.message;
     const rows = values.people.filter(p => p.emergency && p.phone).map(p => ({person_id: LIVE.person, name: p.name, relation: p.relation, phone: p.phone}));

@@ -11,7 +11,7 @@ import {LIVE, LIVE_STUDENTS} from '../live/state';
 
 import {currentSchool} from '../state/school';
 import {HELIOS_CLASSES, HELIOS_PACKAGES, HELIOS_PRICES, HELIOS_ROOM, HELIOS_SCHOOL, HELIOS_STUDENTS, HELIOS_TEACHERS, heliosExceptions, heliosHistory, type Attendance} from './helios';
-import type {TextKey} from '../lib/texts';
+import {t, type TextKey} from '../lib/texts';
 
 /**
  * Stress data, for testing the screens with a lot in them: open the prototype as
@@ -93,7 +93,8 @@ export const schoolMethods = (school: SchoolId): PaymentMethod[] =>
  */
 export function methodsFor(school: SchoolId, kind: 'monthly' | 'package' | 'trial' | 'visit' | 'fee' | 'tickets'): string[] {
     const on = schoolMethods(school).filter(method => method.enabled).map(method => method.key);
-    if (kind === 'fee' || kind === 'tickets') return on.filter(key => !isPass(key));
+    // TotalPass and Wellhub pay a visit, never a month, a package, a fee or tickets.
+    if (kind === 'fee' || kind === 'tickets' || kind === 'monthly' || kind === 'package') return on.filter(key => !isPass(key));
     if (kind === 'trial' || kind === 'visit') return on.filter(key => isPass(key) || key === 'cash');
     return on;
 }
@@ -221,6 +222,8 @@ if (STRESS) for (let i = 0; i < 30; i++) TEACHERS.push({
 
 /** A teacher as shown in lists, cards and sentences: first name and first surname (their own card keeps the full name). */
 export const teacherName = (id: string) => {
+    // A class waiting for its teacher.
+    if (!id) return t('teacher.toAssign');
     const full = TEACHERS.find(teacher => teacher.id === id)?.name ?? id;
     const words = full.trim().split(/\s+/).filter(word => !['de', 'del', 'la', 'las', 'los', 'y'].includes(word.toLowerCase()));
     return words.length < 3 ? full : `${words[0]} ${words[words.length - 2]}`;
@@ -559,6 +562,8 @@ export interface Student {
     turns18?: string;
     /** An enrollment the director hasn't looked at yet: the class and when the student enrolled. */
     newEnrollment?: { what: string; when: string };
+    /** The day their card last changed, while the director hasn't looked (the real data). */
+    cardChangedOn?: string;
     status: 'active' | 'invited' | 'inactive';
     /** Set by their teachers (or a director): beginner, intermediate or advanced. */
     level?: StudentLevel;
@@ -876,6 +881,8 @@ export interface Proof {
     sentAt: string;
     state: ProofState;
     reason?: string;
+    /** The registration fee it pays (on the real data). */
+    feeId?: string;
 }
 
 /** Wellhub and TotalPass check-ins: their screenshots aren't for the director to check. */
@@ -1319,6 +1326,10 @@ export interface Enrollment {
     packageId?: string;
     how: 'monthly' | 'visit' | 'package';
     from: string;
+    /** Its last day, once ended (the real data). */
+    until?: string;
+    /** The school a package is at (a class's comes from the class). */
+    school?: SchoolId;
 }
 
 export const ENROLLMENTS: Enrollment[] = [

@@ -1,4 +1,6 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
+import {LIVE} from '../../live/state';
+import {live} from '../../live/actions';
 import {priceLine} from './Tickets';
 import {t} from '../../lib/texts';
 import {dayMonth, listOf, shortName} from '../../lib/format';
@@ -34,6 +36,14 @@ export function NoticesSheet({role, open, onClose, keepNav}: {
     // A student in many schools can keep to one school's board.
     const [only, setOnly] = useState('all');
     const [limit, setLimit] = useState(10);
+    // Opened: its notices are read (they stay marked new while it shows, and the count clears on closing).
+    useEffect(() => {
+        if (!open || !LIVE.on || role === 'a') return;
+        void live.markNoticesRead();
+        return () => PERSONAL[role].forEach(item => {
+            item.unread = false;
+        });
+    }, [open, role]);
     if (role === 'a') return null;
     const personal = [...(role === 'd' ? payReminders(current) : []), ...PERSONAL[role].filter(item => role === 's' || role === 'g' || item.school === current)].sort((a, b) => Number(Boolean(b.unread)) - Number(Boolean(a.unread)));
     // Students see all their schools' boards; guardians their children's school; staff the school they're working in.

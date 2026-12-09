@@ -2,7 +2,7 @@ import {LevelField} from '../shared/Level';
 import {saveStaffCard} from '../../live/cards';
 import {showcasesOn} from '../../mock/showcases';
 import {ShowcaseDayCards} from '../shared/ShowcaseView';
-import {LIVE} from '../../live/state';
+import {LIVE, SESSION_LOG} from '../../live/state';
 import {LiveQr} from './LiveQr';
 import {monthRange, pickedMonth, shiftMonth} from '../../lib/months';
 import {live} from '../../live/actions';
@@ -21,7 +21,7 @@ import {
     weekdayOf,
     weekdayShort, listOf} from '../../lib/format';
 import {useRouter} from '../../lib/router';
-import {AMBAR_STUDENTS, classById, CLASSES, isVacationDate, PACKAGES, PROOFS, roomName, SCHOOLS, schoolOfClass, schoolOfSession, sessionById, SESSIONS, STRESS, STUDENTS, studentById, teacherName, TEACHERS, sessionWindow, TODAY, TODAY_ROSTER, type Session, rosterOf, guestsOf, studentsOf, classStudents, hasClasses, noClasses} from '../../mock/data';
+import {AMBAR_STUDENTS, HISTORY, classById, CLASSES, isVacationDate, PACKAGES, PROOFS, roomName, SCHOOLS, schoolOfClass, schoolOfSession, sessionById, SESSIONS, STRESS, STUDENTS, studentById, teacherName, TEACHERS, sessionWindow, TODAY, TODAY_ROSTER, type Session, rosterOf, guestsOf, studentsOf, classStudents, hasClasses, noClasses} from '../../mock/data';
 import {teacherOf} from '../../mock/changes';
 import {Screen, roleOf, STAFF_ME} from '../../ui/Screen';
 import {Avatar, Check, Empty, ListRow, MenuText, SearchField, Segmented, SelectField, TextArea} from '../../ui/Fields';
@@ -168,7 +168,10 @@ export function SessionScreen({id}: { id: string }) {
     const record = director ? arrived.find(entry => entry.student === recordSheet.item) : undefined;
     const recordOf = record ? studentById(record.student) : null;
     // Every correction stays in the history (stress data: a dozen of them).
-    const history = schoolOfSession(session) !== 'colibri' ? [] : [
+    const history = LIVE.on ? SESSION_LOG.filter(row => row.session === session.id).map(row => ({
+        title: t(row.change === 'added' ? 'att.logAdded' : row.change === 'removed' ? 'att.logRemoved' : 'att.logCorrected', {name: row.name}),
+        sub: `${row.by} · ${time(row.time)}`,
+    })) : schoolOfSession(session) !== 'colibri' ? [] : [
         {title: t('att.logAdded', {name: personName(studentById(SAMPLE_IDS.feeOwed).name)}), sub: `${teacherName(SAMPLE_IDS.recordedBy)} · ${time('10:11')}`},
         ...(STRESS ? STUDENTS.slice(0, 12).map((student, index) => ({
             title: t(index % 2 ? 'att.logAdded' : 'att.logRemoved', {name: student.name}),
@@ -241,10 +244,11 @@ export function SessionScreen({id}: { id: string }) {
                                  onClick={() => director ? recordSheet.show(student.id) : router.navigate(`/t/student/${student.id}`)}/>
                     );
                 })}
-                {held && (
-                    <ListRow left={<Avatar name={teacherName(SAMPLE_IDS.guestTeacher)}/>} title={teacherName(SAMPLE_IDS.guestTeacher)} sub={t('att.guestRow')}
+                {/* Guest teachers who checked in (the prototype's sample one on its own sessions). */}
+                {(LIVE.on ? HISTORY.guests.get(session.id) ?? [] : held && guestsOf(session) ? [SAMPLE_IDS.guestTeacher] : []).map(guest => (
+                    <ListRow key={guest} left={<Avatar name={teacherName(guest)}/>} title={teacherName(guest)} sub={t('att.guestRow')}
                              chips={<Chip>{t('att.guestChip')}</Chip>}/>
-                )}
+                ))}
             </ul>
             {director && (
                 <>
@@ -555,6 +559,8 @@ export function StaffCardEdit() {
     const role = base(router.path);
     const teacher = me(router.path);
     const home = role === '/d' ? '/d/home' : '/t/schedule';
+    // Right after accepting the invitation: the registration's second step, then the app (a director's first steps).
+    const first = router.query.has('first');
     const card = useStaffCard({
         name: teacher.name,
         phone: teacher.phone,
@@ -566,6 +572,7 @@ export function StaffCardEdit() {
     const [busy, setBusy] = useState(false);
     return (
         <Screen title={t('staff.myCard')} back={home} nav={false}
+                subtitle={first ? t('invite.step', {at: 2, of: 2}) : undefined}
                 note={card.missing.length ? t('activity.missing', {list: listOf(card.missing)}) : undefined}
                 footer={<button type="button" className="btn btn-lg" disabled={card.missing.length > 0 || busy} onClick={async () => {
                     if (LIVE.on) {
@@ -575,8 +582,9 @@ export function StaffCardEdit() {
                         if (problem) return toast(t('live.refused', {reason: problem}));
                     }
                     toast(card.emailChanged ? t('form.emailSent', {email: card.email}) : t('form.saved'));
-                    router.back(home);
-                }}>{t('form.saveChanges')}</button>}>
+                    if (first) router.replace(role === '/d' ? '/d/setup' : home);
+                    else router.back(home);
+                }}>{t(first ? 'join.continue' : 'form.saveChanges')}</button>}>
             {card.body}
             <p className="hint">{t('account.profileHint')}</p>
         </Screen>

@@ -1,6 +1,7 @@
 import {monthRange, shiftMonth} from '../../lib/months';
 import {showcasesOn} from '../../mock/showcases';
-import {live} from '../../live/actions';
+import {createFreeLive, live} from '../../live/actions';
+import {CARD_LOG, LIVE, LIVE_FEES} from '../../live/state';
 import {currentSchool} from '../../state/school';
 import {useState} from 'react';
 import {t} from '../../lib/texts';
@@ -48,11 +49,13 @@ import {
     type Session,
     teacherSchools,
     isPass,
+    methodsFor,
     roomsHere,
     studentsHere,
     pricesHere,
     type Student,
-    STAFF_ME
+    STAFF_ME,
+    SCHOOL_PAYMENT_METHODS
 } from '../../mock/data';
 import {Screen} from '../../ui/Screen';
 import {useWide} from '../../ui/media';
@@ -63,6 +66,7 @@ import {
     DateField,
     Empty,
     ListRow,
+    MoneyField,
     NumberField,
     SearchField,
     Segmented,
@@ -91,7 +95,7 @@ import {savePaymentMethods} from '../../mock/changes';
 import {trackEvent} from '../../lib/analytics';
 import {SummaryView} from './Insights';
 import {paymentState, payRule, periodsOf, teacherPay} from '../../mock/pay';
-import {coversText, methodText, planText} from '../shared/labels';
+import {coversText, methodText, planText, LOG_TEXT} from '../shared/labels';
 import {
     cancelSession,
     changeTeacher,
@@ -139,6 +143,7 @@ export function Dashboard() {
         .map(teacher => ({teacher, state: paymentState(teacher.id, currentSchool(), lastClosed.from)})) : [];
     const flaggedPay = payStates.filter(row => row.state === 'flagged');
     const unpaidPay = payStates.filter(row => row.state === 'unpaid');
+    const noTeacher = CLASSES.filter(item => schoolOfClass(item) === currentSchool() && !item.teacher && item.until >= TODAY);
     const todos: { title: string; sub: string; to: string; chip?: JSX.Element }[] = [
         ...(pendingProofs.length ? [{
             title: t('todo.proofs', {n: pendingProofs.length}),
@@ -151,6 +156,12 @@ export function Dashboard() {
             to: `/d/payments/review/${oldestPendingProof?.id ?? pendingProofs[0].id}`,
             // The count is in the title (and on the bottom bar): the chip only says when they've waited over a day.
             chip: oldestPendingProof && waitingOverADay(oldestPendingProof) ? <Chip tone="warning">{t('review.waitingOver24h')}</Chip> : undefined
+        }] : []),
+        // Classes set up before their teacher joined: each waits until the director gives it to one who accepted.
+        ...(noTeacher.length ? [{
+            title: t('todo.noTeacher', {n: noTeacher.length}),
+            sub: noTeacher.map(item => item.name).join(' · '),
+            to: '/d/calendar?tab=plan'
         }] : []),
         ...(flaggedPay.length ? [{
             title: t('todo.payFlagged', {n: flaggedPay.length}),
@@ -208,6 +219,17 @@ export function Dashboard() {
             }),
             to: '/d/students/emilio'
         }]),
+        // The real data's card changes, each until the director opens that student's change history.
+        ...(LIVE.on ? here.filter(s => s.cardChangedOn && !SEEN.has(`card:${s.id}`)).map(s => ({
+            title: t('todo.cardChanged', {n: 1}),
+            // What changed last, in the history's own words.
+            sub: t('todo.cardChangedWhat', {
+                name: personName(s.name),
+                what: t(LOG_TEXT[CARD_LOG.find(item => item.student === s.id && item.school === currentSchool())?.change ?? 'card']).toLowerCase(),
+                when: dayMonth(s.cardChangedOn ?? TODAY)
+            }),
+            to: `/d/students/${s.id}?tab=log`
+        })) : []),
         ...(newOnes.length ? [{
             title: t('todo.newEnrollments', {n: newOnes.length}),
             sub: t('todo.newEnrollmentsSub', {names: newOnes.map(s => `${personName(s.name)} (${s.newEnrollment?.what})`).join(' · ')}),
@@ -238,6 +260,8 @@ export function Dashboard() {
     const allTodos = useSheetRoute('todos');
     const FEW = 6;
     const view = router.query.get('view') === 'summary' ? 'summary' : 'today';
+    const steps = setupSteps();
+    const setup = {done: steps.filter(step => step.done).length, of: steps.length};
     const sessionExtra = (session: Session) => <span className="small strong">{session.checkedIn !== undefined
         ? t('schedule.arrived', {n: session.checkedIn, of: session.expected ?? 0})
         : t('schedule.expected', {n: session.expected ?? 0})}</span>;
@@ -258,6 +282,14 @@ export function Dashboard() {
                        }]}/>
             {view === 'summary' ? <SummaryView/> : (
                 <>
+                    {/* A school still setting up: its first steps stay one tap away until they're all done. */}
+                    {LIVE.on && setup.done < setup.of && (
+                        <button type="button" className="card card-accent" onClick={() => router.navigate('/d/setup')}>
+                            <span className="strong">{t('setup.title')}</span>
+                            <span className="small">{t('setup.progress', {done: setup.done, of: setup.of})}</span>
+                            <Progress value={setup.done} max={setup.of}/>
+                        </button>
+                    )}
                     {/* A función day: checking and selling tickets one tap away, not under More. */}
                     {showcasesOn(TODAY).map(({showcase, slots}) => (
                         <article key={showcase.id} className="card card-showcase">
@@ -358,11 +390,11 @@ export function PaymentMethods() {
         setCustom('');
     };
     return (
-        <Screen title={t('paymentMethods.title')} back="/d/setup" nav={false}
+        <Screen title={t('paymentMethods.title')} back="/d/more" nav={false}
                 footer={<button type="button" className="btn btn-lg" onClick={() => {
                     savePaymentMethods(methods);
                     toast(t('paymentMethods.saved'));
-                    router.back('/d/setup');
+                    router.back('/d/more');
                 }}>{t('form.saveChanges')}</button>}>
             <p className="hint">{t('paymentMethods.intro')}</p>
             {methods.map(method => (
@@ -392,22 +424,40 @@ export function PaymentMethods() {
  * options take them), the classes in Plan, then the students. Each row opens its screen and shows
  * whether it's done; the sample school (Colibrí) has them all done, `?new=1` shows a new one.
  */
+export function setupSteps(fresh = false): { title: string; sub: string; to: string; done: boolean }[] {
+    // The live school's own state; the prototype's sample school has them all done (`fresh`: none).
+    const school = currentSchool();
+    const classes = CLASSES.filter(item => schoolOfClass(item) === school).length > 0;
+    const real = {
+        terms: termsState().version > 0,
+        rooms: roomsHere().some(room => !room.archived),
+        // A class needs whoever gives it: a teacher invited, or the director teaching it.
+        teachers: classes || TEACHERS.some(teacher => !teacher.director && teacher.status !== 'inactive' && teacherSchools(teacher).includes(school)),
+        methods: Boolean(SCHOOL_PAYMENT_METHODS[school]?.length),
+        prices: pricesHere().length > 0,
+        classes,
+        students: studentsHere().length > 0,
+    };
+    const done = (key: keyof typeof real) => LIVE.on ? real[key] : !fresh;
+    return [
+        {title: t('setup.terms'), sub: t('setup.termsSub'), to: '/d/terms', done: done('terms')},
+        {title: t('setup.rooms'), sub: t('setup.roomsSub'), to: '/d/rooms', done: done('rooms')},
+        {title: t('setup.teachers'), sub: t('setup.teachersSub'), to: '/d/teachers', done: done('teachers')},
+        {title: t('setup.paymentMethods'), sub: t('setup.paymentMethodsSub'), to: '/d/payment-methods', done: done('methods')},
+        {title: t('setup.prices'), sub: t('setup.pricesSub'), to: '/d/prices', done: done('prices')},
+        {title: t('setup.classes'), sub: t('setup.classesSub'), to: '/d/calendar?tab=plan', done: done('classes')},
+        {title: t('setup.students'), sub: t('setup.studentsSub'), to: '/d/register', done: done('students')},
+    ];
+}
+
 export function Setup() {
     const router = useRouter();
     const fresh = router.query.get('new') === '1';
-    const steps: { title: string; sub: string; to: string; done: boolean }[] = [
-        {title: t('setup.terms'), sub: t('setup.termsSub'), to: '/d/terms', done: !fresh},
-        {title: t('setup.rooms'), sub: t('setup.roomsSub'), to: '/d/rooms', done: !fresh},
-        {title: t('setup.teachers'), sub: t('setup.teachersSub'), to: '/d/teachers', done: !fresh},
-        {title: t('setup.paymentMethods'), sub: t('setup.paymentMethodsSub'), to: '/d/payment-methods', done: !fresh},
-        {title: t('setup.prices'), sub: t('setup.pricesSub'), to: '/d/prices', done: !fresh},
-        {title: t('setup.classes'), sub: t('setup.classesSub'), to: '/d/calendar?tab=plan', done: !fresh},
-        {title: t('setup.students'), sub: t('setup.studentsSub'), to: '/d/register', done: !fresh},
-    ];
+    const steps = setupSteps(fresh);
     const done = steps.filter(step => step.done).length;
     const next = steps.findIndex(step => !step.done);
     return (
-        <Screen title={t('setup.title')} subtitle={fresh ? NEW_SCHOOL : SCHOOLS[currentSchool()].name} back="/d/home"
+        <Screen title={t('setup.title')} subtitle={fresh && !LIVE.on ? NEW_SCHOOL : SCHOOLS[currentSchool()].name} back="/d/home"
                 nav={false}
                 footer={next >= 0
                     ? <button type="button" className="btn btn-lg"
@@ -743,7 +793,8 @@ export function ActivityForm({id}: { id: string }) {
     const paused = !editing && directorGrowthPaused(currentSchool());
     const isGrabado = id === 'grabado';
     const [name, setName] = useState(source ? source.name : '');
-    const [teacher, setTeacher] = useState(source?.teacher ?? '');
+    // A class can wait for its teacher ("to assign") until one accepts their invitation; one that has a teacher keeps one.
+    const [teacher, setTeacher] = useState(source ? source.teacher || NO_TEACHER : '');
     // Which kind it is was chosen already: the button (Actividad or Horas libres), or the activity itself.
     const kind = router.query.get('kind') === 'free' || source?.kind === 'free' ? 'free' : 'weekly';
     const [days, setDays] = useState<number[]>((editing || after) && source ? source.slots.map(slot => slot.weekday) : []);
@@ -758,12 +809,29 @@ export function ActivityForm({id}: { id: string }) {
     const [end, setEnd] = useState(isGrabado ? '15:30' : source?.slots[0]?.end ?? '');
     const [room, setRoom] = useState(source?.slots[0]?.room ?? '');
     const [max, setMax] = useState(source?.max ? String(source.max) : '');
+    // A children's class: guardians enroll their children in it (and adults don't see it).
+    const [forKids, setForKids] = useState(Boolean(source?.forKids));
+    const [freeDate, setFreeDate] = useState(source?.kind === 'free' ? source.from : starts);
     const [pays, setPays] = useState({
         pkg: Boolean(source?.inPackages),
         monthly: Boolean(source?.monthly),
         visit: Boolean(source?.perVisit)
     });
-    const capacity = days.includes(6) && room === 's1' && start >= '13:00' && start < '15:00';
+    // A class taking a monthly plan for the first time sets its price and sessions here; later, the price changes in Prices.
+    const [monthlyPrice, setMonthlyPrice] = useState('');
+    const [monthlySessions, setMonthlySessions] = useState('');
+    const newMonthly = pays.monthly && !source?.monthly;
+    // Invited teachers give classes once they accept: until then they can't be picked, and the field says so.
+    const invited = TEACHERS.filter(item => item.status === 'invited' && (item.schools ?? ['colibri']).includes(currentSchool())).map(item => personName(item.name));
+    // Room capacity (rule 9, a warning only): the other classes in that room at the same time, on the same days and dates.
+    const roomRow = roomsHere().find(item => item.id === room);
+    const together = room && start && end ? CLASSES.filter(item => item.id !== id && schoolOfClass(item) === currentSchool() && !item.ending
+        && item.from <= until && item.until >= from
+        && item.slots.some(slot => slot.room === room && (kind === 'free' || days.includes(slot.weekday)) && slot.start < end && start < slot.end)) : [];
+    const studentsTogether = together.reduce((sum, item) => sum + item.students, 0) + (Number(max) || 0);
+    const overClasses = Boolean(roomRow?.classesAtOnce && together.length + 1 > roomRow.classesAtOnce);
+    const overStudents = Boolean(roomRow?.students && together.length && studentsTogether > roomRow.students);
+    const capacity = LIVE.on ? overClasses || overStudents : days.includes(6) && room === 's1' && start >= '13:00' && start < '15:00';
     // Editing: the name is the first field, so the title says what's being done and the subtitle which one.
     const title = editing ? t(kind === 'free' ? 'activity.editFreeTitle' : 'activity.editTitle') : after ? t('activity.replaceTitle') : copyOf ? t('activity.copyTitle') : t(kind === 'free' ? 'activity.newFreeTitle' : 'activity.newTitle');
     const missing = [
@@ -775,6 +843,7 @@ export function ActivityForm({id}: { id: string }) {
         !room && t('activity.room'),
         !Number(max) && t('activity.max'),
         kind === 'weekly' && !pays.pkg && !pays.monthly && !pays.visit && t('activity.howPaid'),
+        kind === 'weekly' && newMonthly && (!Number(monthlyPrice) || !Number(monthlySessions)) && t('activity.monthlyFields'),
     ].filter(Boolean) as string[];
 
     return (
@@ -796,17 +865,24 @@ export function ActivityForm({id}: { id: string }) {
                                 if (kind === 'weekly') {
                                     const fields: ClassFields = {
                                         name: name.trim(),
-                                        teacher,
+                                        teacher: teacher === NO_TEACHER ? '' : teacher,
                                         from,
                                         until,
                                         max: Number(max),
                                         inPackages: pays.pkg,
                                         perVisit: pays.visit,
-                                        monthly: pays.monthly ? source?.monthly : undefined,
+                                        monthly: pays.monthly ? source?.monthly ?? {price: Number(monthlyPrice), sessions: Number(monthlySessions)} : undefined,
                                         slots: [...days].sort().map(weekday => ({weekday, start, end, room})),
+                                        forKids,
                                     };
                                     if (editing) editClass(id, fields, since);
                                     else createClass(fields, after && notify ? copyOf ?? undefined : undefined);
+                                } else if (LIVE.on && !editing) {
+                                    // Free hours: the class and its session, saved together.
+                                    const problem = await createFreeLive(currentSchool(), {
+                                        name: name.trim(), teacher: teacher === NO_TEACHER ? '' : teacher, max: Number(max), forKids,
+                                    }, freeDate, start, end, room);
+                                    if (problem) return toast(t('live.refused', {reason: problem}));
                                 }
                                 toast(t(after && notify ? 'activity.savedNotified' : 'activity.saved', {n: source?.students ?? 0}));
                                 if (after) router.leave(1, '/d/calendar?tab=plan');
@@ -831,10 +907,14 @@ export function ActivityForm({id}: { id: string }) {
                        onChange={event => setName(event.target.value)}/>
             <SelectField id="ac-teacher" label={t('activity.teacher')} value={teacher} disabled={paused}
                          onChange={setTeacher} placeholder={t('common.pick')}
-                         options={TEACHERS.filter(item => item.status === 'active' && (item.schools ?? ['colibri']).includes(currentSchool())).map(item => ({
-                             value: item.id,
-                             label: item.name
-                         }))}/>
+                         hint={teacher === NO_TEACHER ? t('activity.noTeacherHint')
+                             : invited.length ? t('activity.invitedHint', {names: listOf(invited)}) : undefined}
+                         options={[
+                             ...(source?.teacher ? [] : [{value: NO_TEACHER, label: t('activity.noTeacher')}]),
+                             ...TEACHERS.filter(item => item.status === 'active' && (item.schools ?? ['colibri']).includes(currentSchool())).map(item => ({
+                                 value: item.id,
+                                 label: item.name
+                             }))]}/>
             {kind === 'weekly' ? (
                 <>
                     <div className="field">
@@ -863,7 +943,7 @@ export function ActivityForm({id}: { id: string }) {
                     </div>
                 </>
             ) : (
-                <DateField id="ac-date" label={t('activity.date')} defaultValue="2026-11-27" disabled={paused}/>
+                <DateField id="ac-date" label={t('activity.date')} value={freeDate} onChange={setFreeDate} min={TODAY} disabled={paused || editing}/>
             )}
             <div className="two">
                 <TimeField id="ac-start" label={t('activity.start')} value={start} disabled={paused}
@@ -877,7 +957,17 @@ export function ActivityForm({id}: { id: string }) {
                 <Banner tone="warning" role="status">
                     <span className="strong row-start"><Icon name="alert"
                                                              size={18}/>{t('activity.capacityTitle')}</span>
-                    <span>{t('activity.capacityBody', {
+                    <span>{LIVE.on ? overStudents ? t('activity.capacityBody', {
+                        room: roomName(room),
+                        n: studentsTogether,
+                        max: roomRow?.students ?? 0,
+                        other: listOf(together.map(item => item.name))
+                    }) : t('activity.capacityClasses', {
+                        room: roomName(room),
+                        n: together.length + 1,
+                        max: roomRow?.classesAtOnce ?? 0,
+                        other: listOf(together.map(item => item.name))
+                    }) : t('activity.capacityBody', {
                         room: roomName(SAMPLE_IDS.capacityRoom),
                         n: 32,
                         max: 30,
@@ -887,6 +977,8 @@ export function ActivityForm({id}: { id: string }) {
                 </Banner>
             )}
             <h2 className="section-title">{t('activity.students')}</h2>
+            <Check id="ac-kids" label={t('activity.forKids')} checked={forKids} disabled={paused}
+                   onChange={setForKids} hint={t('activity.forKidsHint')}/>
             <NumberField id="ac-max" label={t(kind === 'free' ? 'activity.maxFree' : 'activity.max')} value={max}
                          disabled={paused} onChange={event => setMax(event.target.value)}
                          hint={t(kind === 'free' ? 'activity.maxFreeHint' : 'activity.maxHint')}/>
@@ -909,6 +1001,15 @@ export function ActivityForm({id}: { id: string }) {
                                amount: money(source.monthly.price),
                                n: source.monthly.sessions
                            }) : undefined}/>
+                    {newMonthly && (
+                        <div className="two">
+                            <MoneyField id="ac-monthly-price" label={t('activity.monthlyAmount')} value={monthlyPrice} disabled={paused}
+                                        onChange={event => setMonthlyPrice(event.target.value.replace(/\D/g, ''))}/>
+                            <TextField id="ac-monthly-sessions" label={t('activity.monthlySessions')} inputMode="numeric" pattern="[0-9]*"
+                                       value={monthlySessions} disabled={paused}
+                                       onChange={event => setMonthlySessions(event.target.value.replace(/\D/g, ''))}/>
+                        </div>
+                    )}
                     <Check id="ac-visit" label={t('activity.perVisit')} checked={pays.visit} disabled={paused}
                            onChange={visit => setPays({...pays, visit})}/>
                     <p className="hint">{t('activity.pricesHint')}</p>
@@ -926,6 +1027,9 @@ function datesOf(item: SchoolClass, since: string, count = 16): string[] {
     }
     return out;
 }
+
+/** The teacher field's "to assign": the class is saved with no teacher. */
+const NO_TEACHER = 'none';
 
 const ourRooms = () => roomsHere().filter(r => !r.archived).map(r => ({value: r.id, label: r.name}));
 
@@ -1188,7 +1292,8 @@ export function DirectorPayments() {
                                      onClick={() => router.navigate(`/d/payments/review/${proof.id}`)}/>
                         ))}
                     </ul>
-                    <p className="hint">{t('dpay.totalpassHint')}</p>
+                    {/* Only for a school that takes TotalPass or Wellhub. */}
+                    {methodsFor(currentSchool(), 'visit').some(isPass) && <p className="hint">{t('dpay.totalpassHint')}</p>}
                     </div>
                 </>
             )}
@@ -1201,7 +1306,7 @@ export function DirectorPayments() {
             {tab === 'fees' && colibri && (
                 <ul className="list">
                     <ListRow left={<Avatar name={feeOwed}/>} title={feeOwed}
-                             sub={t('dpay.feeSub', {amount: money(800)})}
+                             sub={t('dpay.feeSub', {months: '3', amount: money(800)})}
                              right={feeDone
                                  ? <Chip tone="confirmed">{t('dpay.feeDone')}</Chip>
                                  : <button type="button" className="btn btn-secondary btn-sm" onClick={async () => {
@@ -1248,17 +1353,24 @@ function SchoolDues({tab, redraw}: { tab: string; redraw: () => void }) {
     const confirm = useConfirm();
     const here = studentsHere().filter(student => student.status === 'active');
     if (tab === 'fees') {
-        const fee = pricesHere().find(price => price.kind === 'fee')?.amount ?? 0;
+        const feePrice = pricesHere().find(price => price.kind === 'fee');
+        const fee = feePrice?.amount ?? 0;
+        // The months without paying after which the school charges it again (its own setting).
+        const months = feePrice?.extra ?? '3';
         const owing = here.filter(student => student.feeOwed);
         if (owing.length === 0) return <Empty>{t('dpay.noFees')}</Empty>;
         return (
             <ul className="list">
-                {owing.map(student => (
+                {owing.map(student => {
+                    // The real data's own fee row: what it was charged at, and since when.
+                    const owed = LIVE_FEES.find(item => item.student === student.id && item.school === currentSchool());
+                    const since = owed?.since ?? student.since;
+                    return (
                     <ListRow key={student.id} left={<Avatar name={student.name}/>} title={personName(student.name)}
-                             sub={student.since && student.since >= addDays(TODAY, -31) ? t('dpay.feeNewSub', {
-                                 when: dayMonth(student.since),
-                                 amount: money(fee)
-                             }) : t('dpay.feeSub', {amount: money(fee)})}
+                             sub={since && since >= addDays(TODAY, -31) ? t('dpay.feeNewSub', {
+                                 when: dayMonth(since),
+                                 amount: money(owed?.amount ?? fee)
+                             }) : t('dpay.feeSub', {months, amount: money(owed?.amount ?? fee)})}
                              right={FEES_DONE.has(student.id)
                                  ? <Chip tone="confirmed">{t('dpay.feeDone')}</Chip>
                                  : <button type="button" className="btn btn-secondary btn-sm" onClick={async () => {
@@ -1273,14 +1385,15 @@ function SchoolDues({tab, redraw}: { tab: string; redraw: () => void }) {
                                          toast(t('dpay.feeSaved'));
                                      }
                                  }}>{t('dpay.markDone')}</button>}/>
-                ))}
+                    );
+                })}
             </ul>
         );
     }
     // Who pays monthly, and where this month's payment stands.
     const month = TODAY.slice(0, 7);
     const dueOf = (student: Student) => `${month}-${student.paymentDay === 15 ? '15' : '30'}`;
-    const stateOf = (student: Student) => PROOFS.filter(proof => proof.student === student.id && proof.covers.endsWith(`· ${month}`))
+    const stateOf = (student: Student) => PROOFS.filter(proof => proof.student === student.id && proof.school === currentSchool() && proof.covers.endsWith(`· ${month}`))
         .sort((a, b) => (b.sent + b.sentAt).localeCompare(a.sent + a.sentAt))[0]?.state;
     const monthly = here.filter(student => (student.plan === 'package' || student.plan === 'monthly' || student.passExtra) && (student.since ?? '') <= dueOf(student) && stateOf(student) !== 'confirmed');
     const upcoming = monthly.filter(student => dueOf(student) >= TODAY);
@@ -1332,7 +1445,6 @@ export function Review({id}: { id: string }) {
     const queue = PROOFS.filter(item => item.school === currentSchool() && (item.state === 'uploaded' || REVIEWED.has(item.id)) && !isPass(item.method))
         .sort(byOldest);
     const left = queue.filter(item => !REVIEWED.has(item.id));
-    const position = queue.findIndex(item => item.id === id) + 1;
     // A teacher's own ticket purchase has no student behind it.
     const student = findStudent(proof.student);
 
@@ -1358,7 +1470,7 @@ export function Review({id}: { id: string }) {
     }
 
     return (
-        <Screen title={buyerName(proof.student)} subtitle={t('review.position', {at: position, of: queue.length})}
+        <Screen title={buyerName(proof.student)} subtitle={t('review.left', {n: left.length})}
                 back="/d/payments" nav={false} note={t('review.autoNext')} wide
                 footer={
                     <div className="btn-row">

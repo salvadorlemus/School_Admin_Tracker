@@ -9,7 +9,7 @@ import {DateField, EmailField, ListRow, MenuText, MoneyField, PhotoPicker, Searc
 import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {DoneMessage, SchoolLogo} from '../shared/pieces';
-import {SCHOOL_LOGOS} from '../../mock/data';
+import {SCHOOL_LOGOS, TODAY} from '../../mock/data';
 import {ADMIN_LOG, APP_USAGE, BILLING_PAYMENTS, detailsOf, SCHOOL_ROWS, type UsageRow, schoolRowName} from '../../mock/admin';
 import {LanguageRow, PasswordRow, SignOutButton, ThemeRow, LegalRow} from '../shared/Common';
 import {Chip, Progress, Stat} from '../../ui/Display';
@@ -22,8 +22,8 @@ const PLATFORM_GB = 100;
 
 const billingChip = (billing: 'ok' | 'soon' | 'late', due?: { month: string; on: string }) => ({
     ok: <Chip tone="confirmed">{t('admin.upToDate')}</Chip>,
-    soon: <Chip tone="warning">{t('admin.dueSoon', {when: dayMonth(due?.on ?? '2026-12-01')})}</Chip>,
-    late: <Chip tone="rejected">{t('admin.overdue', {month: monthShort(due?.month ?? '2026-10-01')})}</Chip>,
+    soon: <Chip tone="warning">{t('admin.dueSoon', {when: dayMonth(due?.on ?? TODAY)})}</Chip>,
+    late: <Chip tone="rejected">{t('admin.overdue', {month: monthShort(due?.month ?? TODAY)})}</Chip>,
 }[billing]);
 
 export function Schools() {

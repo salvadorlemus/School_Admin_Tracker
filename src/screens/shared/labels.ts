@@ -3,6 +3,7 @@ import {dayMonth, dayMonthYear, dayShort, listOf, monthInSentence, time} from '.
 import {isKnownMethod, packageLabel, PRICES, RELATIONS, schoolMethods, TODAY, type Notice, type Price, type SchoolId, type Student} from '../../mock/data';
 import {slotDays, type Showcase} from '../../mock/showcases';
 import {orderById, ticketsLabel} from '../../mock/tickets';
+import type {CardChange} from '../../live/state';
 
 /**
  * What the app writes about the data, in the reader's language. The data keeps names (classes,
@@ -56,7 +57,8 @@ export function coversText(covers: string): string {
     }
     const [what, period] = covers.split(' · ');
     const pack = PRICES.find(price => price.kind === 'package' && price.id === what);
-    const name = pack ? priceLabel(pack) : what;
+    // The registration fee's screenshots are kept as 'Inscripción' (and the database's own word, 'fee').
+    const name = pack ? priceLabel(pack) : what === 'Inscripción' || what === 'fee' ? t('payments.fee') : what;
     return period ? `${name} · ${dateText(period)}` : name;
 }
 
@@ -82,3 +84,10 @@ export function showcaseWhen(showcase: Showcase): string {
     const days = slotDays(showcase).map(day => dayShort(day.date));
     return days.length ? `${listOf(days)} · ${t('showcase.slotsCount', {n: showcase.slots.length})}` : t('showcase.noSlots');
 }
+
+/** How each kind of card change reads in a student's history (and the director's to-do about it). */
+export const LOG_TEXT: Record<CardChange['change'], TextKey> = {
+    created: 'dstu.logCreated', card: 'dstu.logCard', health: 'dstu.logHealth', photo: 'dstu.logPhoto', name: 'dstu.logName',
+    birth: 'dstu.logBirth', contactAdded: 'dstu.logContact', contactChanged: 'dstu.logContactChanged', contactRemoved: 'dstu.logContactRemoved',
+    familyAdded: 'dstu.logFamilyAdded', familyChanged: 'dstu.logFamilyChanged', familyRemoved: 'dstu.logFamilyRemoved',
+};

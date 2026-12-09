@@ -51,6 +51,21 @@ To refresh the history (for example a month later, so it reaches today), run `cl
 and then `helios_sample.sql`. Each script says in its result what it did, or which one to run instead.
 Before Helios starts using Lyra for real, run `clear_helios_sample.sql` once.
 
+## On the local database
+
+`supabase db reset` rebuilds the local database and runs `supabase/seed.sql`, which makes Helios with
+its classes and sample students but no logins (it wipes them). To add the five accounts again:
+
+1. Create each login through the local Auth admin API, with the service role key from
+   `npx supabase status` and the passwords from `.env.test.local` (`email_confirm: true`):
+   `POST http://127.0.0.1:54321/auth/v1/admin/users` with `{"email", "password", "email_confirm": true}`.
+2. Run `supabase/scripts/test_users.sql` against the local database
+   (`docker exec -i supabase_db_ArtSchoolManagement psql -U postgres < supabase/scripts/test_users.sql`).
+3. The seed gives `prueba.maestra` a class only when she already exists, so after a reset hand her one
+   (the Saturday "Danza aérea": set `class.teacher_id`, and `session.teacher_id` for its upcoming sessions).
+
+Invitations sent locally aren't mailed: their links are in `email_outbox.vars->>'token'`.
+
 ## Changing a password
 
 Authentication → Users → the account's **⋯** → **Reset password** sends an email, which the `prueba.`

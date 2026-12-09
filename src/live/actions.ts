@@ -69,6 +69,7 @@ export const live = {
         });
         return {error: fileError};
     }),
+    /** Confirming a registration fee's screenshot is the fee received: the database marks it in the same call. */
     decideProof: (id: string, confirmed: boolean, reason: string) =>
         send(() => supabase.rpc('decide_proof', {proof_id: id, confirmed, reason: reason || null})),
     cancelSession: (id: string) => send(() => supabase.rpc('cancel_session', {session_id: id})),
@@ -123,6 +124,20 @@ export const live = {
             attendants: kind === 'free' ? Number(price.label) || 1 : null,
         }));
     },
+    /**
+     * The person's notices, read once the popup shows them (a director's to-dos about a new enrollment
+     * or a card change stay until they open the student's file).
+     */
+    markNoticesRead: () => supabase.from('notification').update({read_at: new Date().toISOString()})
+        .is('read_at', null).not('kind', 'in', '(new_enrollment,card_changed)').then(() => undefined),
+    /** A director opened a student's file: its new enrollments (and card changes, from its history) are seen. */
+    markStudentSeen: (student: string, cardChanges: boolean) => send(() => supabase.from('notification').update({read_at: new Date().toISOString()})
+        .is('read_at', null).eq('vars->>student_id', student).in('kind', cardChanges ? ['new_enrollment', 'card_changed'] : ['new_enrollment'])),
+    /** A school's first price of a kind (a new school has none): the fee, per visit, a trial, or free hours for a number of attendants. */
+    addPrice: (kind: 'fee' | 'visit' | 'trial' | 'free', amount: number, from: string, attendants?: number) =>
+        send(() => supabase.from('price').insert({
+            school_id: currentSchool(), kind, amount, starts_on: from, attendants: kind === 'free' ? attendants ?? 1 : null,
+        })),
     setStudentStatus: (id: string, status: 'active' | 'inactive') => {
         const school = studentById(id).school ?? currentSchool();
         send(() => supabase.from('membership').update({status}).eq('school_id', school).eq('person_id', id).eq('role', 'student'));
@@ -225,11 +240,12 @@ type Fields = {
     inPackages: boolean;
     perVisit?: boolean;
     monthly?: { sessions: number; price: number };
+    /** Taken by guardians for their children (the children's classes). */
+    forKids?: boolean;
 };
 type Result = { error: { message: string } | null };
 const ok: Result = {error: null};
 const first = (...results: Result[]): Result => results.find(r => r.error) ?? ok;
-const dayBefore = (date: string) => new Date(Date.parse(`${date}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
 const schoolToday = (school: string) => new Intl.DateTimeFormat('en-CA', {timeZone: zoneOf(school)}).format(new Date());
 
 const slotRow = (school: string, classId: string, slot: Fields['slots'][number], firstDate: string, lastDate: string) => ({
@@ -258,11 +274,12 @@ export async function createClassLive(school: string, fields: Fields): Promise<s
         id,
         school_id: school,
         name: fields.name.trim(),
-        teacher_id: fields.teacher,
+        teacher_id: fields.teacher || null,
         kind: 'weekly',
         max_students: fields.max ?? null,
         monthly_sessions: fields.monthly?.sessions ?? null,
         per_visit: fields.perVisit ?? !fields.monthly,
+        for_kids: Boolean(fields.forKids),
     });
     if (made.error) return made.error.message;
     const result = first(
@@ -280,62 +297,49 @@ export async function createClassLive(school: string, fields: Fields): Promise<s
     return result.error?.message ?? null;
 }
 
+/** New free hours: the class (a teacher, or none yet; the maximum of attendants) and its one session, set by hand. */
+export async function createFreeLive(school: string, fields: { name: string; teacher: string; max: number; forKids: boolean },
+                                     date: string, start: string, end: string, room: string): Promise<string | null> {
+    const id = crypto.randomUUID();
+    const made = await supabase.from('class').insert({
+        id, school_id: school, name: fields.name.trim(), teacher_id: fields.teacher || null, kind: 'free',
+        max_students: fields.max, for_kids: fields.forKids, per_visit: true,
+    });
+    if (made.error) return made.error.message;
+    const zone = zoneOf(school);
+    const session = await supabase.rpc('add_free_session', {
+        class_id: id, starts: instant(date, start, zone), ends: instant(date, end, zone), room,
+    });
+    await loadLive().catch(() => undefined);
+    return session.error?.message ?? null;
+}
+
 /**
  * Editing a weekly class from one of its sessions on (`since`): the sessions before it never change.
- * New days or times end the old slots the day before and start the new ones that day.
+ * One call (`edit_class`), so the details, teacher, slots, monthly price and packages are saved
+ * together or not at all; the database decides which slots end and which start.
  */
 export async function editClassLive(classId: string, before: Fields, fields: Fields, since: string): Promise<string | null> {
-    const school = CLASSES.find(c => c.id === classId)?.school ?? currentSchool();
-    const results: Result[] = [];
-    results.push(await supabase.from('class').update({
-        name: fields.name.trim(), max_students: fields.max ?? null, monthly_sessions: fields.monthly?.sessions ?? null,
-        per_visit: fields.perVisit ?? !fields.monthly,
-    }).eq('id', classId));
-    if (fields.teacher !== before.teacher) {
-        const from = SESSIONS.find(s => s.classId === classId && s.date >= since && s.status === 'scheduled');
-        if (from) results.push(await supabase.rpc('change_teacher', {
-            class_id: classId,
-            from_session: from.id,
-            teacher: fields.teacher
-        }));
-    }
-    const key = (slots: Fields['slots']) => slots.map(x => `${x.weekday} ${x.start} ${x.end} ${x.room}`).sort().join('|');
-    const {data} = await supabase.from('schedule').select('id, first_date').eq('class_id', classId);
-    const schedules = (data ?? []) as { id: string; first_date: string }[];
-    if (key(before.slots) === key(fields.slots)) {
-        if (fields.until !== before.until) results.push(await supabase.from('schedule').update({last_date: fields.until}).eq('class_id', classId));
-    } else {
-        const waiting = [...fields.slots];
-        for (const old of schedules) {
-            if (old.first_date < since) results.push(await supabase.from('schedule').update({last_date: dayBefore(since)}).eq('id', old.id));
-            else {
-                // A slot that hasn't started yet takes one of the new ones (or ends on its first day).
-                const slot = waiting.shift();
-                results.push(await supabase.from('schedule').update(slot
-                    ? {
-                        weekday: slot.weekday,
-                        start_time: slot.start,
-                        end_time: slot.end,
-                        room_id: slot.room,
-                        last_date: fields.until
-                    }
-                    : {last_date: old.first_date}).eq('id', old.id));
-            }
-        }
-        if (waiting.length) results.push(await supabase.from('schedule').insert(waiting.map(slot => slotRow(school, classId, slot, since, fields.until))));
-    }
-    if (fields.monthly && fields.monthly.price !== before.monthly?.price) {
-        results.push(await supabase.from('price').insert({
-            school_id: school,
-            kind: 'monthly',
-            class_id: classId,
-            amount: fields.monthly.price,
-            starts_on: schoolToday(school)
-        }));
-    }
-    if (fields.inPackages !== before.inPackages) results.push(await setInPackages(school, classId, fields.inPackages));
+    const {error} = await supabase.rpc('edit_class', {
+        edited: classId,
+        since,
+        fields: {
+            name: fields.name.trim(),
+            max: fields.max ?? null,
+            monthly_sessions: fields.monthly?.sessions ?? null,
+            per_visit: fields.perVisit ?? !fields.monthly,
+            for_kids: Boolean(fields.forKids),
+            // A teacher is given (or changed) from that day on, never taken away here.
+            teacher: fields.teacher || null,
+            slots: fields.slots,
+            until: fields.until,
+            monthly_price: fields.monthly?.price ?? null,
+            // Packages only when this edit changes them: a class in some of them keeps those otherwise.
+            ...(fields.inPackages !== before.inPackages ? {in_packages: fields.inPackages} : {}),
+        },
+    });
     await loadLive().catch(() => undefined);
-    return first(...results).error?.message ?? null;
+    return error?.message ?? null;
 }
 
 export const setup = {

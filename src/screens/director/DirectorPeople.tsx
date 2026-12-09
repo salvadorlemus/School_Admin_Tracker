@@ -2,7 +2,7 @@ import {OwnAccountAgeRow, OwnAccountPanel} from './OwnAccount';
 import {exportSchool} from '../../live/exportData';
 import {invitePerson, resendInvite, setup, inviteOwnAccount} from '../../live/actions';
 import {live} from '../../live/actions';
-import {LIVE} from '../../live/state';
+import {CARD_LOG, LIVE, LIVE_FEES} from '../../live/state';
 import {currentSchool} from '../../state/school';
 import {useEffect, useLayoutEffect, useRef, useState, type ComponentType} from 'react';
 import {t} from '../../lib/texts';
@@ -41,6 +41,7 @@ import {
     pricesHere,
     packageLabel,
     PACKAGES,
+    ENROLLMENTS,
     teacherName,
     ownAccountAge
 } from '../../mock/data';
@@ -116,7 +117,7 @@ import {
     removePackage,
     offerPackageAgain
 } from '../../mock/changes';
-import {coversText, methodText, planText, priceLabel, showcaseWhen} from '../shared/labels';
+import {coversText, LOG_TEXT, methodText, planText, priceLabel, showcaseWhen} from '../shared/labels';
 import {isOver, showcasesHere} from '../../mock/showcases';
 import {Banner, Chip, ConfirmFacts, Progress} from '../../ui/Display';
 import {REGISTER_SAMPLE} from '../../mock/samples';
@@ -220,6 +221,15 @@ export function DirectorStudent({id}: { id: string }) {
     return <StudentFile id={id} frame={StudentScreen}/>;
 }
 
+/** A student's next payment day from today: the 15th, or the 30th (February: its last day). */
+function nextPayDay(paymentDay: number): string {
+    const [year, month, day] = TODAY.split('-').map(Number);
+    const dayIn = (y: number, m: number) => paymentDay === 15 ? 15 : Math.min(30, new Date(y, m, 0).getDate());
+    const iso = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}-${String(dayIn(y, m)).padStart(2, '0')}`;
+    if (day <= dayIn(year, month)) return iso(year, month);
+    return month === 12 ? iso(year + 1, 1) : iso(year, month + 1);
+}
+
 /**
  * One student's file, in tabs so each part stays one screen tall: card, classes, payments,
  * history. Students enroll themselves; the director sees their classes and can end one.
@@ -228,7 +238,8 @@ function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
     const router = useRouter();
     const toast = useToast();
     const confirm = useConfirm();
-    const student = studentById(id);
+    // Their place at this school (a student in several has a payment day and plan at each).
+    const student = studentsHere().find(row => row.id === id) ?? studentById(id);
     const tab = router.query.get('tab') ?? 'card';
     const proofs = PROOFS.filter(proof => proof.student === id && proof.school === currentSchool());
     const since = dayMonth(student.since ?? '2026-09-01');
@@ -257,16 +268,33 @@ function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
                         title: student.planLabel.split(' · ')[0],
                         sub: t('dstu.enrollmentSub', {from: dayMonth(student.since ?? '2026-09-03')})
                     }];
-    const endsOn = (title: string) => ENDED_ENROLLMENTS.get(`${id}:${title}`);
-    // The end of the month already paid: their next payment day.
-    const paidUntil = student.paymentDay === 30 ? '2026-11-30' : '2026-12-15';
-    const open = classes.filter(item => !endsOn(item.title)).length;
+    // The real data: each of their enrollments here (classes and a package), with its own end once ended.
+    const enrolled = LIVE.on ? ENROLLMENTS.filter(e => e.student === id && (e.classId ? schoolOfClass(classById(e.classId)) : e.school) === currentSchool())
+        .map(e => ({
+            key: e.id,
+            title: e.classId ? classById(e.classId).name : packageLabel(e.packageId ?? ''),
+            sub: t(e.how === 'package' ? 'dstu.packageSub' : e.how === 'visit' ? 'dstu.visitSub' : 'dstu.enrollmentSub', {
+                classes: t('dstu.anyClass'),
+                from: dayMonth(e.from)
+            }),
+            until: e.until,
+        })) : classes.map(item => ({key: item.title, ...item, until: ENDED_ENROLLMENTS.get(`${id}:${item.title}`)}));
+    const endsOn = (key: string) => enrolled.find(item => item.key === key)?.until;
+    // The end of the month already paid: their next payment day at this school.
+    const paidUntil = nextPayDay(student.paymentDay);
+    const open = enrolled.filter(item => !item.until).length;
+    // What they owe, as it was charged (the real data's own fee row).
+    const feeAmount = LIVE_FEES.find(fee => fee.student === id && fee.school === currentSchool())?.amount
+        ?? pricesHere().find(price => price.kind === 'fee')?.amount ?? 0;
+    const history = LIVE.on ? CARD_LOG.filter(item => item.student === id && item.school === currentSchool()) : [];
     const inactive = student.status === 'inactive';
     const [, redraw] = useState(0);
     useEffect(() => {
         SEEN.add(`new:${id}`);
         SEEN.add(`over:${id}`);
         if (tab === 'log') SEEN.add(`card:${id}`);
+        // On the real data, the director's notices about it are read, so its to-dos stay cleared.
+        if (LIVE.on && (student.newEnrollment || tab === 'log' && student.cardChangedOn)) live.markStudentSeen(id, tab === 'log');
     }, [id, tab]);
     return (
         <Frame title={student.name} subtitle={planText(student)}
@@ -311,7 +339,7 @@ function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
             })}</Banner>}
             {student.termsPending && <Banner tone="terms">{t('dstu.termsPending')}</Banner>}
             {student.overPlan && <Banner tone="over">{t('dstu.overPlan', {count: student.overPlan})}</Banner>}
-            {student.feeOwed && <Banner tone="error">{t('dstu.feeOwed', {amount: money(800)})}</Banner>}
+            {student.feeOwed && <Banner tone="error">{t('dstu.feeOwed', {amount: money(feeAmount)})}</Banner>}
             <Segmented label={t('dstu.sections')} value={tab}
                        onChange={value => router.replace(router.withQuery('tab', value === 'card' ? null : value))}
                        options={[{value: 'card', label: t('dstu.tabCard')}, {
@@ -329,10 +357,11 @@ function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
             {tab === 'classes' && (
                 <>
                     <ul className="list">
-                        {classes.map(item => (
-                            <ListRow key={item.title} title={item.title} sub={item.sub}
-                                     right={endsOn(item.title) ?
-                                         <Chip>{t('dstu.endsOn', {when: dayMonth(endsOn(item.title) ?? '')})}</Chip> :
+                        {enrolled.length === 0 && <Empty>{t('dstu.noClasses')}</Empty>}
+                        {enrolled.map(item => (
+                            <ListRow key={item.key} title={item.title} sub={item.sub}
+                                     right={endsOn(item.key) ?
+                                         <Chip>{t('dstu.endsOn', {when: dayMonth(endsOn(item.key) ?? '')})}</Chip> :
                                          <button type="button" className="btn btn-danger-outline btn-sm"
                                                  onClick={async () => {
                                                      if (await confirm({
@@ -344,7 +373,7 @@ function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
                                                          confirm: t('dstu.end'),
                                                          danger: true
                                                      })) {
-                                                         endEnrollment(id, item.title, paidUntil);
+                                                         endEnrollment(id, LIVE.on ? item.key : item.title, paidUntil);
                                                          redraw(n => n + 1);
                                                          toast(t('dstu.ended'));
                                                      }
@@ -366,7 +395,15 @@ function StudentFile({id, frame: Frame}: { id: string; frame: ComponentType<Fram
                     </ul>
                 )
             )}
-            {tab === 'log' && (
+            {tab === 'log' && LIVE.on && (history.length === 0 ? <Empty>{t('dstu.noLog')}</Empty> : (
+                <ul className="list list-max-5">
+                    {history.map((item, index) => (
+                        <ListRow key={index} title={t(LOG_TEXT[item.change])}
+                                 sub={`${item.by ? `${item.by.split(' ')[0]} · ` : ''}${dayShort(item.date)} · ${time(item.time)}`}/>
+                    ))}
+                </ul>
+            ))}
+            {tab === 'log' && !LIVE.on && (
                 <ul className="list">
                     <ListRow title={t('dstu.logHealth')}
                              sub={`${student.name.split(' ')[0]} · ${dayShort('2026-11-24')} · ${time('21:14')}`}/>
@@ -601,7 +638,8 @@ export function More() {
                 <NavRow label={t('more.payRule')} sub={schemeName(payRule(currentSchool()))} to="/d/teacher-pay"
                         icon="chart"/>
                 <NavRow label={t('more.terms')}
-                        sub={t('todo.termsSub', {done: termsState().accepted, of: termsState().students})} to="/d/terms"
+                        sub={termsState().version ? t('todo.termsSub', {done: termsState().accepted, of: termsState().students}) : t('dterms.noneSub')}
+                        to="/d/terms"
                         icon="file"/>
                 <OwnAccountAgeRow/>
                 <NavRow label={t('more.export')} sub={t('more.exportSub')} to="/d/export" icon="download"/>
@@ -665,7 +703,7 @@ export function Rooms() {
                     ))}
                 </ul>
                 {(!many || tab === 'active') && <p className="hint">{t('rooms.hint')}</p>}
-                {!many && <h2 className="section-title">{t('rooms.archived')}</h2>}
+                {!many && shown.some(r => r.archived) && <h2 className="section-title">{t('rooms.archived')}</h2>}
                 <ul className="list">
                     {shown.filter(r => r.archived && (!many || tab === 'archived')).map(r => <ListRow key={r.id}
                                                                                                       title={r.name}
@@ -1006,6 +1044,9 @@ export function Reassign({id}: { id: string }) {
     );
 }
 
+/** The prices a school sets once (then changes from a date); free hours have one per number of attendants. */
+const FIRST_PRICES: Price['kind'][] = ['fee', 'visit', 'trial'];
+
 const PRICE_GROUPS: { kind: Price['kind']; label: Parameters<typeof t>[0] }[] = [
     {kind: 'fee', label: 'prices.fee'}, {kind: 'package', label: 'prices.packages'}, {
         kind: 'monthly',
@@ -1024,8 +1065,12 @@ export function Prices() {
     const paused = directorGrowthPaused(currentSchool());
     const sheet = useSheetRoute('price');
     const [amount, setAmount] = useState('');
-    const [from, setFrom] = useState('2027-01-01');
+    const [from, setFrom] = useState(TODAY);
     const price = PRICES.find(p => p.id === sheet.item);
+    // A price the school doesn't have yet (`new-fee`…): a new school starts with none of them.
+    const fresh = PRICE_GROUPS.find(group => sheet.item === `new-${group.kind}`);
+    const [attendants, setAttendants] = useState('');
+    const [startOn, setStartOn] = useState(TODAY);
     const label = priceLabel;
     const router = useRouter();
     return (
@@ -1057,10 +1102,47 @@ export function Prices() {
                                      </>}
                                      onClick={() => p.kind === 'package' ? router.navigate(`/d/package/${p.id}`) : sheet.show(p.id)}/>
                         ))}
+                        {(group.kind === 'free' || (FIRST_PRICES.includes(group.kind) && !pricesHere().some(p => p.kind === group.kind))) && (
+                            <ListRow title={t(group.kind === 'free' ? 'prices.addFree' : 'prices.setFirst')}
+                                     left={<Icon name="plus"/>} onClick={() => sheet.show(`new-${group.kind}`)}/>
+                        )}
+                        {group.kind === 'monthly' && !pricesHere().some(p => p.kind === 'monthly') && (
+                            <p className="hint">{t('prices.monthlyHint')}</p>
+                        )}
                     </ul>
                 </section>
             ))}
-            <Sheet open={sheet.open} onClose={sheet.close} title={price ? label(price) : ''}
+            <Sheet open={sheet.open && Boolean(fresh)} onClose={sheet.close} title={fresh ? t(fresh.label) : ''}
+                   footer={<button type="button" className="btn btn-lg"
+                                   disabled={!amount || !startOn || (fresh?.kind === 'free' && !Number(attendants))}
+                                   onClick={async () => {
+                                       if (!fresh || fresh.kind === 'package' || fresh.kind === 'monthly') return;
+                                       const kind = fresh.kind;
+                                       if (!await confirm({
+                                           title: t('prices.confirmTitleWhat'),
+                                           body: <ConfirmFacts rows={[
+                                               [kind === 'free' ? t('prices.freeRow', {n: attendants}) : t(fresh.label),
+                                                   <span className="num">{money(Number(amount))}</span>],
+                                               [t('prices.from'), dayMonthYear(startOn)],
+                                           ]} notes={[t('prices.confirmBody')]}/>,
+                                           confirm: t('prices.confirmButton')
+                                       })) return;
+                                       if (LIVE.on) live.addPrice(kind, Number(amount), startOn, Number(attendants) || undefined);
+                                       toast(t('prices.saved'));
+                                       setAmount('');
+                                       setAttendants('');
+                                       sheet.close();
+                                   }}>{t('prices.save')}</button>}>
+                <MoneyField id="pr-first" label={t('prices.amount')} value={amount}
+                            onChange={event => setAmount(event.target.value.replace(/\D/g, ''))}/>
+                {fresh?.kind === 'free' && (
+                    <TextField id="pr-attendants" label={t('prices.attendants')} inputMode="numeric" pattern="[0-9]*"
+                               value={attendants} onChange={event => setAttendants(event.target.value.replace(/\D/g, ''))}
+                               hint={t('prices.attendantsHint')}/>
+                )}
+                <DateField id="pr-first-from" label={t('prices.from')} min={TODAY} value={startOn} onChange={setStartOn}/>
+            </Sheet>
+            <Sheet open={sheet.open && !fresh} onClose={sheet.close} title={price ? label(price) : ''}
                    footer={<>
                        {!amount && <p className="hint center">{t('prices.needAmount')}</p>}
                        <button type="button" className="btn btn-lg" disabled={!amount || !from} onClick={async () => {
@@ -1270,11 +1352,18 @@ export function Terms() {
     const [, redraw] = useState(0);
     // What changed: students read it above the new version before accepting it.
     const [changes, setChanges] = useState('');
+    // A new school has none yet: students can't be registered until the first version is up.
+    const none = termsState().version === 0;
     return (
         <Screen title={t('more.terms')} back="/d/more"
                 footer={<button type="button" className="btn btn-lg" onClick={() => input.current?.click()}><Icon
                     name="upload"/>{t('dterms.upload')}</button>}>
-            <div className="card">
+            {none ? (
+                <div className="card">
+                    <span className="big">{t('dterms.none')}</span>
+                    <span className="small">{t('dterms.noneBody')}</span>
+                </div>
+            ) : <div className="card">
                 <div className="row"><span className="big">{t('terms.version', {n: termsState().version})}</span><Chip
                     tone="confirmed">{t('dterms.current')}</Chip></div>
                 <span className="small muted">{t('dterms.uploaded', {when: dayMonthYear(termsState().uploaded)})}</span>
@@ -1284,14 +1373,14 @@ export function Terms() {
                     of: termsState().students
                 })}</span>
                 {termsState().changes && <span className="small muted">{t('terms.changes', {text: termsState().changes ?? ''})}</span>}
-            </div>
+            </div>}
             <input ref={input} type="file" accept="application/pdf" hidden onChange={async event => {
                 const file = event.target.files?.[0];
                 if (!file) return;
                 const ok = await confirm({
                     title: t('dterms.confirmTitle'),
                     body: <>
-                        <p>{t('dterms.confirmBodyFile', {
+                        <p>{none ? t('dterms.confirmBodyFirst', {file: file.name}) : t('dterms.confirmBodyFile', {
                             n: termsState().students,
                             file: file.name,
                             version: termsState().version + 1
@@ -1309,10 +1398,10 @@ export function Terms() {
                     toast(t('dterms.uploadedToast', {n: termsState().version}));
                 }
             }}/>
-            {fresh && <p className="small">{t('dterms.freshBody')}</p>}
-            <TextArea id="terms-changes" label={t('dterms.changesLabel')} hint={t('dterms.changesHint')} rows={2}
-                      maxLength={300} value={changes} onChange={setChanges}/>
-            <h2 className="section-title">{t('dterms.notYet', {n: waiting.length})}</h2>
+            {fresh && termsState().students > 0 && <p className="small">{t('dterms.freshBody')}</p>}
+            {!none && <TextArea id="terms-changes" label={t('dterms.changesLabel')} hint={t('dterms.changesHint')} rows={2}
+                      maxLength={300} value={changes} onChange={setChanges}/>}
+            {waiting.length > 0 && <h2 className="section-title">{t('dterms.notYet', {n: waiting.length})}</h2>}
             <ul id="terms-waiting" className={showAll ? 'list list-max-5' : 'list'}>
                 {(showAll ? waiting : waiting.slice(0, 2)).map(name => (
                     <ListRow key={name} left={<Avatar name={name}/>} title={personName(name)} right={<TermsChip/>}/>
@@ -1324,7 +1413,7 @@ export function Terms() {
                 <button type="button" className="btn btn-secondary btn-sm self-center" aria-controls="terms-waiting"
                         onClick={() => setShowAll(false)}>{t('dterms.showLess')}</button>
             )}
-            <h2 className="section-title">{t('dterms.versions')}</h2>
+            {termsState().earlier.length > 0 && <h2 className="section-title">{t('dterms.versions')}</h2>}
             <ul className="list">
                 {termsState().earlier.map(item => <ListRow key={item.version}
                                                            title={t('terms.version', {n: item.version})}

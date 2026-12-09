@@ -15,6 +15,7 @@ import {
     schoolOfClass,
     SESSIONS,
     studentById,
+    studentsOf,
     TODAY,
     type SchoolId,
     type Session,
@@ -57,10 +58,16 @@ function addDays(iso: string, days: number): string {
 
 const sessionsFor = (student: string) => {
     const classes = new Set(usualClasses(student));
-    return SESSIONS.filter(s => classes.has(s.classId) && s.status === 'scheduled' && s.date >= TODAY && hasClasses(s));
+    // An enrollment counts from the session they chose to start on, not the class's first.
+    const starts = new Map<string, string>();
+    for (const e of ENROLLMENTS) if (e.student === student && e.classId && (!starts.has(e.classId) || e.from < (starts.get(e.classId) ?? ''))) starts.set(e.classId, e.from);
+    return SESSIONS.filter(s => classes.has(s.classId) && s.status === 'scheduled' && s.date >= TODAY && s.date >= (starts.get(s.classId) ?? '') && hasClasses(s));
 };
 
 const schoolOf = (session: Session): SchoolId => schoolOfClass(classById(session.classId));
+
+/** A fee owed with no screenshot sent for it yet (one sent waits for the director, rejected asks again). */
+export const sendFee = (plan: Plan) => Boolean(plan.owed) && (!plan.state || plan.state === 'rejected');
 
 // ---- What they pay for ----
 
@@ -80,7 +87,9 @@ export function livePlans(guardian: boolean): Plan[] {
     for (const id of scope(guardian)) {
         const student = studentById(id);
         const who = guardian ? `${student.name.split(' ')[0]} · ` : '';
-        const latest = (covers: string) => PROOFS.filter(p => p.student === id && p.covers === covers)
+        // Each school has its own payment day, and its own screenshots (two schools can name a class the same).
+        const payDayAt = (school: string) => (studentsOf(school).find(row => row.id === id) ?? student).paymentDay;
+        const latest = (covers: string, school: string) => PROOFS.filter(p => p.student === id && p.covers === covers && p.school === school)
             .sort((a, b) => (b.sent + b.sentAt).localeCompare(a.sent + a.sentAt))[0]?.state;
         for (const enrollment of ENROLLMENTS.filter(e => e.student === id)) {
             if (enrollment.packageId) {
@@ -95,10 +104,10 @@ export function livePlans(guardian: boolean): Plan[] {
                     title: `${who}${label}`,
                     school: pack?.school ?? student.school ?? '',
                     amount: pack?.price ?? 0,
-                    due: t('payments.dueOn', {when: dayMonth(dueDay(month, student.paymentDay))}),
+                    due: t('payments.dueOn', {when: dayMonth(dueDay(month, payDayAt(pack?.school ?? student.school ?? '')))}),
                     used: pack ? t('payments.week', {used: week, of: pack.perWeek}) : undefined,
                     progress: pack ? Math.min(100, Math.round(week / pack.perWeek * 100)) : undefined,
-                    state: latest(covers),
+                    state: latest(covers, pack?.school ?? student.school ?? ''),
                     proofs: proof => proof.student === id && proof.covers.startsWith(`${enrollment.packageId} ·`),
                     ref: {student: id, packageId: enrollment.id, month: `${month}-01`},
                 });
@@ -112,11 +121,11 @@ export function livePlans(guardian: boolean): Plan[] {
                     title: `${who}${item.name} · ${t('payments.monthlyPlan')}`,
                     school: schoolOfClass(item),
                     amount: item.monthly?.price ?? 0,
-                    due: t('payments.dueOn', {when: dayMonth(dueDay(month, student.paymentDay))}),
+                    due: t('payments.dueOn', {when: dayMonth(dueDay(month, payDayAt(schoolOfClass(item))))}),
                     used: item.monthly ? t('payments.monthly', {used, of: item.monthly.sessions}) : undefined,
                     progress: item.monthly ? Math.min(100, Math.round(used / item.monthly.sessions * 100)) : undefined,
-                    state: latest(covers),
-                    proofs: proof => proof.student === id && proof.covers.startsWith(`${item.name} ·`),
+                    state: latest(covers, schoolOfClass(item)),
+                    proofs: proof => proof.student === id && proof.school === schoolOfClass(item) && proof.covers.startsWith(`${item.name} ·`),
                     ref: {student: id, enrollmentId: enrollment.id, month: `${month}-01`},
                 });
             }
@@ -126,7 +135,7 @@ export function livePlans(guardian: boolean): Plan[] {
             .some(a => a.student === id && (a.as === 'visit' || a.as === 'pass' || a.as === 'trial')))) {
             const item = classById(session.classId);
             const covers = `${item.name} · ${session.date}`;
-            const state = latest(covers);
+            const state = latest(covers, schoolOfClass(item));
             if (state && state !== 'rejected') continue;
             const trial = (HISTORY.attended.get(session.id) ?? []).find(a => a.student === id)?.as === 'trial';
             plans.push({
@@ -150,7 +159,9 @@ export function livePlans(guardian: boolean): Plan[] {
                 amount: fee.amount,
                 due: t('payments.feeDue'),
                 owed: true,
-                proofs: proof => proof.student === id && proof.covers === 'Inscripción',
+                // That fee's own screenshots: never another school's, nor an earlier fee's.
+                state: PROOFS.filter(p => p.feeId === fee.id).sort((a, b) => (b.sent + b.sentAt).localeCompare(a.sent + a.sentAt))[0]?.state,
+                proofs: proof => proof.feeId === fee.id,
                 ref: {student: id, feeId: fee.id},
             });
         }
@@ -203,14 +214,17 @@ export function LiveStudentHome() {
     const [picked, setPicked] = useQueryIndex('pick', upcoming.length);
     const classSheet = useSheetRoute('class');
     // Something to do about a payment: a fee owed, a rejected screenshot, or a plan due within five days with nothing sent.
-    const due = livePlans(false).find(plan => plan.owed || plan.state === 'rejected' || (plan.kind !== 'visit' && plan.kind !== 'trial' && !plan.state));
+    const due = livePlans(false).find(plan => sendFee(plan) || plan.state === 'rejected' || (plan.kind !== 'visit' && plan.kind !== 'trial' && !plan.state));
     return (
         <>
             {due && (
                 <button type="button" className="card card-accent"
                         onClick={() => router.navigate(`/s/upload?plan=${encodeURIComponent(due.key)}`)}>
                     <span className="row"><span className="strong">{due.title}</span><SchoolChip school={due.school}/></span>
-                    <span className="small">{t('home.dueBody', {when: due.due, amount: money(due.amount)})}</span>
+                    {/* A rejected screenshot says so, with the director's reason: the next one fixes it. */}
+                    <span className="small">{due.state === 'rejected'
+                        ? t('home.rejectedBody', {reason: PROOFS.filter(due.proofs).sort((x, y) => (y.sent + y.sentAt).localeCompare(x.sent + x.sentAt))[0]?.reason ?? ''})
+                        : t('home.dueBody', {when: due.due, amount: money(due.amount)})}</span>
                 </button>
             )}
             <h2 className="section-title">{t('home.today')}</h2>
@@ -241,7 +255,7 @@ export function LiveGuardianHome() {
     const first = kid.name.split(' ')[0];
     const ahead = sessionsFor(kid.id);
     const upcoming = ahead.filter(s => s.date > TODAY).slice(0, 6);
-    const due = livePlans(true).find(plan => plan.ref?.student === kid.id && (plan.owed || plan.state === 'rejected'));
+    const due = livePlans(true).find(plan => plan.ref?.student === kid.id && (sendFee(plan) || plan.state === 'rejected'));
     return (
         <>
             <h2 className="section-title">{t('home.yourKids')}</h2>
@@ -271,7 +285,7 @@ export function LiveGuardianHome() {
             <h2 className="section-title">{t('home.todayFor', {name: first})}</h2>
             {ahead.filter(s => s.date === TODAY).map(session => <SessionCard key={session.id} session={session}
                                                                              school={schoolOf(session)}/>)}
-            {!ahead.some(s => s.date === TODAY) && <Empty>{t('home.nothingToday')}</Empty>}
+            {!ahead.some(s => s.date === TODAY) && <Empty>{t('home.nothingTodayKid', {name: first})}</Empty>}
             {upcoming.length > 0 && (
                 <>
                     <h2 className="section-title">{t('home.upcomingFor', {name: first})}</h2>

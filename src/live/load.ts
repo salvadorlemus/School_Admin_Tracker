@@ -6,7 +6,7 @@ import type {Attendance} from '../mock/helios';
 import {PAY_RULES, setTeacherPayments, type TeacherPayment} from '../mock/pay';
 import {setLiveTerms} from '../mock/changes';
 import {currentSchool, setCurrentSchool} from '../state/school';
-import {LIVE, LIVE_STUDENTS, liveChanged, LIVE_FEES} from './state';
+import {LIVE, LIVE_STUDENTS, liveChanged, LIVE_FEES, CARD_LOG, SESSION_LOG, type AttendanceChange, type CardChange} from './state';
 import type {TextKey} from '../lib/texts';
 import {supabase} from '../lib/supabase';
 import {DIRECTOR_BILLING} from '../mock/admin';
@@ -71,7 +71,7 @@ async function loadOnce(): Promise<void> {
     const [schools, memberships, persons, rooms, classes, schedules, offers, offerClasses, prices, enrollments, packages, cards, contacts, links,
         fees, terms, acceptances, proofs, announcements, vacations, notifications, rules, tiers, rates, payments, staffContacts, staffCards, family, familyKids, paymentMethods,
         showcases, showcaseSlots, performers, evaluators, ticketOrders, ticketRows, sessions, attendance, bookings,
-        criteriaRows, evaluationRows, scoreRows] = await Promise.all([
+        criteriaRows, evaluationRows, scoreRows, cardLog, attendanceLog] = await Promise.all([
         rows('school'), rows('membership'), rows('person', 'id, full_name, phone'), rows('room'), rows('class'), rows('schedule'),
         rows('package_offer'), rows('package_offer_class'), rows('price'), rows('enrollment'), rows('student_package'), rows('student_card'),
         rows('emergency_contact'), rows('guardian_link'), rows('registration_fee'), rows('terms'), rows('terms_acceptance'),
@@ -84,6 +84,10 @@ async function loadOnce(): Promise<void> {
         rows('attendance', '*', q => q.gte('created_at', since)),
         rows('booking'),
         rows('evaluation_criterion', '*', q => q.order('position', {ascending: true})), rows('performance_evaluation'), rows('performance_score'),
+        // Card changes: only directors read them.
+        rows('student_card_log', '*', q => q.order('created_at', {ascending: false})),
+        // Attendance removed or corrected: only directors read it.
+        rows('attendance_log', '*', q => q.gte('created_at', since)),
     ]);
     // The platform fee's standing, only for the schools this person directs (the function refuses anyone else): asked now, read at the end.
     const directed = memberships.filter(m => m.person_id === me && m.role === 'director' && m.status === 'active').map(m => str(m.school_id));
@@ -131,6 +135,7 @@ async function loadOnce(): Promise<void> {
     })));
 
     const staff = new Map<string, Teacher>();
+    const teacherSeen = new Set<string>();
     for (const m of memberships.filter(x => x.role === 'teacher' || x.role === 'director')) {
         const id = str(m.person_id);
         const teacher = staff.get(id) ?? {
@@ -140,7 +145,7 @@ async function loadOnce(): Promise<void> {
             name: nameOf.get(id) ?? '',
             email: id === me ? LIVE.email : '',
             phone: str(persons.find(p => p.id === id)?.phone),
-            status: 'active' as const,
+            status: str(m.status) as Teacher['status'],
             futureSessions: futureByTeacher.get(id) ?? 0,
             photo: str(staffCards.find(c => c.person_id === id)?.photo_path) || undefined,
             emergency: staffContacts.filter(c => c.person_id === id).map(c => ({
@@ -154,7 +159,13 @@ async function loadOnce(): Promise<void> {
             teacher.directs = [...(teacher.directs ?? []), str(m.school_id)];
             teacher.director = true;
         }
-        teacher.status = m.status === 'active' || teacher.status === 'active' && m.status !== 'invited' ? (m.status as Teacher['status']) : teacher.status;
+        // As a teacher (a director who doesn't teach: as a director): active anywhere wins, then invited (still to accept), then inactive.
+        const rank = {active: 2, invited: 1, inactive: 0} as const;
+        const status = str(m.status) as Teacher['status'];
+        const teaches = memberships.some(x => x.role === 'teacher' && str(x.person_id) === id);
+        const counts = m.role === 'teacher' || !teaches;
+        if (counts && (!teacherSeen.has(id) || rank[status] > rank[teacher.status])) teacher.status = status;
+        if (counts) teacherSeen.add(id);
         staff.set(id, teacher);
     }
     for (const c of classes) {
@@ -195,6 +206,14 @@ async function loadOnce(): Promise<void> {
         });
     }
     replace<Price>(PRICES, livePrices);
+    // A price post is titled by the price it's about: a package or class by its id, the others by the school's current one of that kind.
+    const priceIdOf = (a: Row, vars: Record<string, unknown>): string | undefined => {
+        if (vars.offer_id) return str(vars.offer_id);
+        if (a.class_id) return `m-${a.class_id}`;
+        const row = prices.find(p => p.id === a.price_id);
+        return livePrices.find(p => p.school === str(a.school_id) && p.kind === str(vars.price_kind)
+            && (p.kind !== 'free' || p.label === str(row?.attendants)))?.id;
+    };
 
     // ---- Classes and sessions ----
     const offerOfClass = new Set(offerClasses.map(oc => str(oc.class_id)));
@@ -235,7 +254,9 @@ async function loadOnce(): Promise<void> {
         const zone_ = zoneOf.get(str(s.school_id)) ?? zone;
         const start = local(str(s.starts_at), zone_);
         const came = (attendedBySession.get(str(s.id)) ?? []).filter(a => a.kind === 'student');
-        const enrolled = activeEnrollments.filter(e => e.class_id === s.class_id).length + bookings.filter(b => b.session_id === s.id).length;
+        // Enrolled on that day: from the session they chose to start on, up to their end.
+        const enrolled = activeEnrollments.filter(e => e.class_id === s.class_id && str(e.starts_on) <= start.date && (!e.ends_on || str(e.ends_on) >= start.date)).length
+            + bookings.filter(b => b.session_id === s.id).length;
         return {
             id: str(s.id),
             classId: str(s.class_id),
@@ -269,14 +290,17 @@ async function loadOnce(): Promise<void> {
             student: str(e.student_id),
             classId: str(e.class_id),
             how: str(e.how) as Enrollment['how'],
-            from: str(e.starts_on)
+            from: str(e.starts_on),
+            until: e.ends_on ? str(e.ends_on) : undefined,
         })),
         ...packages.filter(p => !p.ends_on || str(p.ends_on) >= today).map(p => ({
             id: str(p.id),
             student: str(p.student_id),
             packageId: str(p.offer_id),
             how: 'package' as const,
-            from: str(p.starts_on)
+            from: str(p.starts_on),
+            until: p.ends_on ? str(p.ends_on) : undefined,
+            school: str(p.school_id),
         })),
     ]);
 
@@ -298,6 +322,39 @@ async function loadOnce(): Promise<void> {
         && familyKids.some(k => k.family_person_id === p.id && k.student_id === student));
     // The consents (directors, and the minor theirs); never the link's hash, which isn't granted.
     const consents = await rows('guardian_consent', 'school_id, student_id, guardian_name, guardian_email, method, consented_at, created_at');
+    const unreadAbout = (kind: string, student: string, school: string) => notifications
+        .filter(n => n.kind === kind && !n.read_at && n.school_id === school && str((n.vars as Record<string, unknown> | null)?.student_id) === student)
+        .sort((a, b) => str(b.created_at).localeCompare(str(a.created_at)));
+    const newEnrollmentOf = (student: string, school: string): Student['newEnrollment'] => {
+        const n = unreadAbout('new_enrollment', student, school)[0];
+        if (!n) return undefined;
+        const vars = (n.vars ?? {}) as Record<string, unknown>;
+        const pack = packages.find(p => p.id === vars.package_id);
+        const what = vars.class_id ? classNameOf.get(str(vars.class_id)) : pack ? offerNameOf.get(str(pack.offer_id)) : undefined;
+        return what ? {what, when: str(n.created_at).slice(0, 10)} : undefined;
+    };
+    // Each student's card history at a school, newest first: what changed (the screens write it out), who, when.
+    replace<CardChange>(CARD_LOG, [
+        ...cardLog.map(row => {
+            const before = (row.old_value ?? null) as Record<string, unknown> | null;
+            const after = (row.new_value ?? null) as Record<string, unknown> | null;
+            const what = str(row.what);
+            const keys = Object.keys(after ?? {});
+            const change: CardChange['change'] = what === 'card'
+                ? keys.includes('health_notes') ? 'health' : keys.includes('photo_path') ? 'photo' : keys.includes('full_name') ? 'name'
+                    : keys.includes('birth_date') ? 'birth' : 'card'
+                : `${what === 'emergency_contact' ? 'contact' : 'family'}${!before ? 'Added' : !after ? 'Removed' : 'Changed'}` as CardChange['change'];
+            const zone_ = zoneOf.get(str(row.school_id)) ?? zone;
+            const at = local(str(row.created_at), zone_);
+            return {student: str(row.student_id), school: str(row.school_id), change, by: nameOf.get(str(row.created_by)) ?? '', date: at.date, time: at.time};
+        }),
+        // Filling the card in (declared true when registering), the history's first line.
+        ...cards.filter(card => card.declared_at).map(card => {
+            const at = local(str(card.declared_at), zoneOf.get(str(card.school_id)) ?? zone);
+            return {student: str(card.student_id), school: str(card.school_id), change: 'created' as const,
+                by: nameOf.get(str(card.declared_by)) ?? '', date: at.date, time: at.time};
+        }),
+    ]);
     replace<Student>(LIVE_STUDENTS, memberships.filter(m => m.role === 'student').map(m => {
         const id = str(m.person_id);
         const school = str(m.school_id);
@@ -337,6 +394,9 @@ async function loadOnce(): Promise<void> {
                 })),
             pickup: m.minor && !m.own_account ? familyOf(id, school).filter(p => p.can_pick_up).map(p => str(p.name)) : undefined,
             ownAccount: Boolean(m.own_account) || undefined,
+            // A director's to-do until they open the file: the newest enrollment (a class or a package) not seen yet.
+            newEnrollment: newEnrollmentOf(id, school),
+            cardChangedOn: unreadAbout('card_changed', id, school)[0] ? str(unreadAbout('card_changed', id, school)[0].created_at).slice(0, 10) : undefined,
             leavesAlone: Boolean(m.leaves_alone) || undefined,
             consent: (() => {
                 const last = consents.filter(c => c.student_id === id && c.school_id === school).sort((a, b) => str(b.created_at).localeCompare(str(a.created_at)))[0];
@@ -345,6 +405,18 @@ async function loadOnce(): Promise<void> {
             })(),
         };
     }).sort((a, b) => a.name.localeCompare(b.name)));
+
+    // ---- Each session's attendance changes: added by hand (teacher or director), removed, corrected; newest first ----
+    replace<AttendanceChange>(SESSION_LOG, [
+        ...attendance.filter(a => a.method !== 'qr').map(a => ({
+            session: str(a.session_id), change: 'added' as const, name: nameOf.get(str(a.person_id)) ?? '',
+            by: nameOf.get(str(a.created_by)) ?? '', at: str(a.created_at),
+        })),
+        ...attendanceLog.map(row => ({
+            session: str(row.session_id), change: (str(row.change) === 'corrected' ? 'corrected' : 'removed') as AttendanceChange['change'],
+            name: nameOf.get(str(row.person_id)) ?? '', by: nameOf.get(str(row.created_by)) ?? '', at: str(row.created_at),
+        })),
+    ].sort((a, b) => b.at.localeCompare(a.at)).map(({at, ...row}) => ({...row, time: local(at, zone).time})));
 
     // ---- Who came (rosters, and what the teacher's pay counts) ----
     HISTORY.expected.clear();
@@ -382,7 +454,7 @@ async function loadOnce(): Promise<void> {
         const session = SESSIONS.find(s => s.id === p.session_id);
         const enrollment = enrollments.find(e => e.id === p.enrollment_id);
         const pack = packages.find(x => x.id === p.package_id);
-        const covers = p.covers === 'tickets' ? `tickets:${str(p.ticket_order_id)}` : p.covers === 'fee' ? 'Inscripción'
+        const covers = p.covers === 'tickets' ? `tickets:${str(p.ticket_order_id)}` : p.covers === 'fee' ? 'fee'
             : p.covers === 'visit' ? `${classNameOf.get(session?.classId ?? '') ?? ''} · ${session?.date ?? ''}`
                 : `${pack ? str(pack.offer_id) : classNameOf.get(str(enrollment?.class_id)) ?? ''} · ${str(p.month).slice(0, 7)}`;
         return {
@@ -396,6 +468,7 @@ async function loadOnce(): Promise<void> {
             sentAt: sent.time,
             state: str(p.state) as Proof['state'],
             reason: p.reason ? str(p.reason) : undefined,
+            feeId: p.fee_id ? str(p.fee_id) : undefined,
         };
     }).sort((a, b) => (b.sent + b.sentAt).localeCompare(a.sent + a.sentAt)));
 
@@ -430,12 +503,13 @@ async function loadOnce(): Promise<void> {
             date: local(str(a.created_at), zoneOf.get(school) ?? zone).date,
             kind,
             classId: a.class_id ? str(a.class_id) : undefined,
-            priceId: a.kind === 'price' ? (vars.offer_id ? str(vars.offer_id) : undefined) : undefined,
+            priceId: a.kind === 'price' ? priceIdOf(a, vars) : undefined,
             title: a.class_id ? classNameOf.get(str(a.class_id)) ?? ''
                 : rawKind === 'showcase' ? str(showcases.find(item => item.id === a.showcase_id)?.name) : shortTitle(body),
             at: startAt ? `${startAt.date} ${startAt.time}` : undefined,
             keep: !a.visible_until,
-            text: textOf[str(a.kind)],
+            // A school's first price of a kind has nothing it changes from.
+            text: a.kind === 'price' && vars.from == null ? 'notice.priceNew' : textOf[str(a.kind)],
             body: a.kind === 'note' || rawKind === 'showcase' ? body || undefined : undefined,
             vars: (a.kind === 'price' ? {
                     from: money(num(vars.from)),
@@ -528,7 +602,8 @@ async function loadOnce(): Promise<void> {
             showcaseId: vars.showcase_id ? str(vars.showcase_id) : undefined,
             vars: {
                 name: studentName,
-                what: str(vars.covers ?? ''),
+                // What the screenshot covers, as its own row names it (the class and month, the fee…): the screens write it out.
+                what: PROOFS.find(proof => proof.id === str(vars.proof_id))?.covers ?? str(vars.covers ?? ''),
                 count: `${str(vars.used)} / ${str(vars.allowed)}`,
                 amount: money(num(vars.amount)),
                 when: slotAt ? `${slotAt.date} ${slotAt.time}` : str(vars.payday ?? ''),
@@ -672,7 +747,7 @@ async function loadOnce(): Promise<void> {
     replace<RankRow>(LIVE_RANKING, ranks.flat());
     replace<SoloResult>(LIVE_RESULTS, results_.flat());
     replace<ReviewResult>(REVIEW_RESULTS, results.flat());
-    replace(LIVE_FEES, fees.filter(fee => !fee.done_at).map(fee => ({id: str(fee.id), student: str(fee.student_id), school: str(fee.school_id), amount: num(fee.amount)})));
+    replace(LIVE_FEES, fees.filter(fee => !fee.done_at).map(fee => ({id: str(fee.id), student: str(fee.student_id), school: str(fee.school_id), amount: num(fee.amount), since: str(fee.created_at).slice(0, 10)})));
 
     LIVE.on = true;
     LIVE.loading = false;

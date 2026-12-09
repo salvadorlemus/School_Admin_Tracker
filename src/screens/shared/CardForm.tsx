@@ -322,7 +322,7 @@ export function useCardForm({
         <>
             <div className="row-start align-center gap-lg" >
                 <PhotoPicker name={name} label={t('form.photo')} photo={student?.photo} onPicked={(_, file) => setPhoto(file)}/>
-                <p className="hint">{t(mode === 'edit' ? 'form.photoHint' : 'form.photoOptional')}</p>
+                <p className="hint">{t(mode === 'edit' ? 'form.photoHint' : minor ? 'form.photoOptionalKid' : 'form.photoOptional')}</p>
             </div>
             <TextField id="card-name" label={t('form.name')} value={name}
                        onChange={event => setName(event.target.value)}

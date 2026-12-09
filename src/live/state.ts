@@ -36,4 +36,30 @@ export function useLiveVersion(): number {
 }
 
 /** Registration fees still owed, for the student's (or guardian's) Payments. */
-export const LIVE_FEES: { id: string; student: string; school: string; amount: number }[] = [];
+/** A session's attendance changes (the real data, for the session screen): added by hand, removed, corrected. */
+export interface AttendanceChange {
+    session: string;
+    change: 'added' | 'removed' | 'corrected';
+    /** Who it's about, and who did it. */
+    name: string;
+    by: string;
+    time: string;
+}
+
+export const SESSION_LOG: AttendanceChange[] = [];
+
+/** A change on a student's card at a school (the real data's history, which only directors read). */
+export interface CardChange {
+    student: string;
+    school: string;
+    change: 'created' | 'card' | 'health' | 'photo' | 'name' | 'birth' | 'contactAdded' | 'contactChanged' | 'contactRemoved'
+        | 'familyAdded' | 'familyChanged' | 'familyRemoved';
+    by: string;
+    date: string;
+    time: string;
+}
+
+export const CARD_LOG: CardChange[] = [];
+
+/** Registration fees owed: each its own amount (the fee's price when it was charged) and the day it was charged. */
+export const LIVE_FEES: { id: string; student: string; school: string; amount: number; since: string }[] = [];
