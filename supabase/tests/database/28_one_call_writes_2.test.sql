@@ -2,7 +2,7 @@
 -- school details are one call each; files go up before the row that points at them.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(28);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -33,7 +33,7 @@ create function pg_temp.upload(path text) returns text language sql as $$
 with s as (insert into school (name) values ('Un Paso Más') returning id) insert into ids select 'A', id from s;
 insert into ids values ('u_admin', pg_temp.login('admin@upm.mx')), ('u_dir', pg_temp.login('dir@upm.mx')),
     ('u_teacher', pg_temp.login('t@upm.mx')), ('u_student', pg_temp.login('s@upm.mx')), ('u_new', pg_temp.login('n@upm.mx')),
-    ('u_mom', pg_temp.login('mom@upm.mx')), ('u_teen', pg_temp.login('teen@upm.mx'));
+    ('u_mom', pg_temp.login('mom@upm.mx')), ('u_teen', pg_temp.login('teen@upm.mx')), ('u_outsider', pg_temp.login('out@otra.mx'));
 insert into platform_admin values (pg_temp.id('u_admin'));
 insert into person (user_id, full_name) select id, name from ids where name like 'u\_%' and name <> 'u_admin';
 insert into ids select 'p_' || substr(i.name, 3), p.id from ids i join person p on p.user_id = i.id;
@@ -121,6 +121,11 @@ insert into ids values ('form', gen_random_uuid());
 select lives_ok($$ select pg_temp.upload(format('%s/consents/%s/%s.jpg', pg_temp.id('A'), pg_temp.id('p_teen'), pg_temp.id('form')));
     select public.record_paper_consent(pg_temp.id('A'), pg_temp.id('p_teen'), 'Mamá', true,
     format('%s/consents/%s/%s.jpg', pg_temp.id('A'), pg_temp.id('p_teen'), pg_temp.id('form'))) $$, 'once uploaded, it is');
+
+select pg_temp.act_as(pg_temp.id('u_outsider'));
+select throws_ok($$ select pg_temp.upload(format('%s/proofs/%s/%s.jpg', pg_temp.id('A'), pg_temp.id('p_outsider'), gen_random_uuid())) $$, '42501', null,
+    'nobody uploads a screenshot to a school they aren''t part of');
+select pg_temp.act_as(pg_temp.id('u_dir'));
 
 -- ---- A teacher payment's receipt: the photo first ----
 insert into ids values ('receipt', gen_random_uuid());
