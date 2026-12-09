@@ -19,6 +19,10 @@ begin
     if school is null or not private.is_director(school) then
         raise exception 'Only the school''s directors change its packages' using errcode = '42501';
     end if;
+    -- Only this school's classes (offer_class_saved checks it too; said here so the refusal is clear).
+    if exists (select 1 from unnest(wanted) c where not exists (select 1 from public.class k where k.id = c and k.school_id = school)) then
+        raise exception 'A package covers its school''s classes' using errcode = '23514';
+    end if;
     if saved is null then
         if fields->>'price' is null then
             raise exception 'A new package needs its price' using errcode = '22023';

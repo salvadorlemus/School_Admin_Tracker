@@ -2,7 +2,7 @@
 -- new terms only once their PDF is uploaded.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(13);
 
 create or replace function pg_temp.login(email text) returns uuid language plpgsql as $$
 declare uid uuid := gen_random_uuid();
@@ -62,6 +62,12 @@ select throws_ok($$ select public.save_package(pg_temp.id('A'), null, jsonb_buil
     'classes', jsonb_build_array('00000000-0000-0000-0000-00000000d401'))) $$, '23514', null, 'a refused price is refused');
 select pg_temp.act_as(null);
 select is((select count(*)::int from package_offer where school_id = pg_temp.id('A') and name = 'Malo'), 0, 'and the package isn''t kept');
+
+with k as (insert into class (school_id, name) values (pg_temp.id('B'), 'Ajena') returning id) insert into ids select 'other_class', id from k;
+select pg_temp.act_as(pg_temp.id('u_dir'));
+select throws_ok($$ select public.save_package(pg_temp.id('A'), pg_temp.id('pack'), jsonb_build_object('name', 'Dos', 'per_week', 2,
+    'classes', jsonb_build_array(pg_temp.id('other_class')))) $$, '23514', null, 'a package can''t cover another school''s class');
+select pg_temp.act_as(null);
 
 -- ---- Free hours ----
 select pg_temp.act_as(pg_temp.id('u_dir'));
