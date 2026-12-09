@@ -15,6 +15,12 @@ const packageName = (id: string) => t(id === 'pk3' ? 'payments.package3' : 'paym
  * and leaving it. Opened from Inicio (a session's class) and from Clases (their list). A class their
  * package covers is left by leaving the package, so it only says so.
  */
+/** The last day of a date's month. */
+const monthEnd = (iso: string) => {
+    const [year, month] = iso.split('-').map(Number);
+    return `${iso.slice(0, 7)}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
+};
+
 export function ClassSheet({id, student, open, onClose}: {
     /** A class id, or a package id. */
     id: string | null;
@@ -32,8 +38,9 @@ export function ClassSheet({id, student, open, onClose}: {
         && PACKAGES.find(other => other.id === entry.packageId)?.classes.includes(item.id)) : undefined;
     const enrollment = direct ?? viaPackage;
     // Leaving keeps them until the end of the month paid; a class they left says until when.
-    const until = '2026-11-30';
-    const ends = direct ? ENDED_ENROLLMENTS.get(`${student}:${direct.id}`) : undefined;
+    // (the database ends it on the last day of this month).
+    const until = monthEnd(TODAY);
+    const ends = direct ? direct.until ?? ENDED_ENROLLMENTS.get(`${student}:${direct.id}`) : undefined;
     const next = item ? SESSIONS.filter(session => session.classId === item.id && session.date > TODAY && (!ends || session.date <= ends)).slice(0, 3) : [];
     const last = item ? SESSIONS.filter(session => session.classId === item.id && session.status === 'scheduled' && session.date >= TODAY && session.date <= until).pop() : undefined;
     const title = pack ? packageName(pack.id) : item?.name ?? '';
@@ -53,7 +60,7 @@ export function ClassSheet({id, student, open, onClose}: {
 
     return (
         <Sheet open={open && Boolean(pack || item)} onClose={onClose} title={title} keepNav
-               subtitle={item ? SCHOOLS[schoolOfClass(item)].name : pack ? SCHOOLS.colibri.name : undefined}
+               subtitle={item ? SCHOOLS[schoolOfClass(item)].name : pack ? SCHOOLS[pack.school ?? 'colibri']?.name : undefined}
                footer={direct && !ends ? <button type="button" className="btn btn-secondary"
                                         onClick={leave}>{t('classes.leave')}</button> : undefined}>
             <dl className="dl">

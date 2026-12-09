@@ -11,6 +11,7 @@ import {
     dayLong,
     dayMonth,
     dayShort,
+    listOf,
     money,
     monthYear,
     personName,
@@ -34,6 +35,8 @@ import {
     SCHOOLS,
     SESSIONS,
     studentById,
+    studentsOf,
+    methodsFor,
     teacherName,
     TODAY,
     TRIALS_TAKEN,
@@ -53,6 +56,7 @@ import {ShowcaseDayCards} from '../shared/ShowcaseView';
 import {NoClassesBanner, SchoolChip, SchoolLogo, SessionCard, sessionDot} from '../shared/pieces';
 import {KIDS, owedFee, plansFor, useWho} from './Student';
 import {ClassSheet} from './ClassSheet';
+import {methodText} from '../shared/labels';
 import {ENDED_ENROLLMENTS} from '../../mock/changes';
 import {Banner, Chip} from '../../ui/Display';
 
@@ -62,7 +66,6 @@ import {Banner, Chip} from '../../ui/Display';
  * class can't be joined; a trial class can be taken once per class, at the school's trial price.
  */
 
-const TRIAL_PRICE = PRICES.find(price => price.id === 'trial')?.amount ?? 200;
 
 const slots = classSlots;
 /** A package's name: the prototype's two have their own text; the others, the price's label. */
@@ -173,8 +176,8 @@ export function Classes() {
                                  onOpenClass={id => classSheet.show(id)}
                                  onJoin={(id, date) => router.navigate(`${base}/classes/${id}?start=${date}${guardian ? `&kid=${student}` : ''}`)}/>
             ) : <>
-                <h2 className="section-title">{t('classes.mine')}</h2>
-                {mine.length === 0 ? <Empty>{t('classes.noneYet')}</Empty> : (
+                <h2 className="section-title">{guardian ? t('classes.ofKid', {name: personName(studentById(student).name).split(' ')[0]}) : t('classes.mine')}</h2>
+                {mine.length === 0 ? <Empty>{guardian ? t('classes.noneYetKid', {name: personName(studentById(student).name).split(' ')[0]}) : t('classes.noneYet')}</Empty> : (
                     <ul className="list">
                         {mine.map(enrollment => (
                             <ListRow key={enrollment.id} oneLineTitle title={title(enrollment)}
@@ -252,7 +255,7 @@ export function Classes() {
                                                      {left === 0 ? <Chip tone="cancelled">{t('classes.full')}</Chip>
                                                          : clash ? <Chip
                                                                  tone="warning">{t('classes.clashes', {name: clash})}</Chip>
-                                                             : <Chip>{t('classes.placesLeft', {n: left})}</Chip>}
+                                                             : item.max !== undefined && <Chip>{t('classes.placesLeft', {n: left})}</Chip>}
                                                      {item.from > TODAY && <Chip
                                                          tone="outline">{t('plan.startsOn', {when: dayMonth(item.from)})}</Chip>}
                                                  </>}
@@ -442,7 +445,7 @@ function ClassesCalendar({student, offered, school, onOpenClass, onJoin}: {
                                              chips={<>
                                                  {clash ?
                                                      <Chip tone="warning">{t('classes.clashes', {name: clash})}</Chip>
-                                                     : <Chip>{t('classes.placesLeft', {n: placesLeft(item)})}</Chip>}
+                                                     : item.max !== undefined && <Chip>{t('classes.placesLeft', {n: placesLeft(item)})}</Chip>}
                                              </>}
                                              onClick={() => onJoin(item.id, day)}/>
                                 );
@@ -486,8 +489,9 @@ export function ClassDetail({id}: { id: string }) {
     const name = pack ? packName(pack.id) : freeClass?.name ?? item?.name ?? '';
     const school: SchoolId = pack ? pack.school ?? 'colibri' : item ? schoolOfClass(item) : freeClass ? schoolOfClass(freeClass) : 'colibri';
     const freeAmount = freePrice(school, freeTaken + 1);
-    const visitPrice = PRICES.find(price => price.kind === 'visit' && (price.school ?? 'colibri') === school)?.amount ?? 250;
-    const trialPrice = PRICES.find(price => price.kind === 'trial' && (price.school ?? 'colibri') === school)?.amount ?? TRIAL_PRICE;
+    // The school's own prices: one it hasn't set isn't offered (the database would refuse it anyway).
+    const visitPrice = PRICES.find(price => price.kind === 'visit' && (price.school ?? 'colibri') === school)?.amount;
+    const trialPrice = PRICES.find(price => price.kind === 'trial' && (price.school ?? 'colibri') === school)?.amount;
     // A first class at a school also owes its registration fee: said here, paid with its own screenshot.
     const fee = owedFee(plansFor(guardian), school, student, guardian);
     const toast = useToast();
@@ -498,18 +502,25 @@ export function ClassDetail({id}: { id: string }) {
         if (problem) toast(t('live.refused', {reason: problem}));
         return !problem;
     };
-    const payDay = studentById(student).paymentDay;
+    // Each school has its own payment day for the student.
+    const payDay = (studentsOf(school).find(row => row.id === student) ?? studentById(student)).paymentDay;
+    // A guardian reads about their child (by first name), and pays for them.
+    const kid = guardian ? personName(studentById(student).name).split(' ')[0] : '';
+    const visitMethods = listOf(methodsFor(school, 'visit').map(value => methodText(school, value)));
 
     const howOptions = item ? [
         ...(item.monthly ? [{
             value: 'monthly',
             label: `${t('enroll.monthly')} · ${money(item.monthly.price)}`,
-            hint: t('enroll.monthlyHint', {amount: money(item.monthly.price), n: item.monthly.sessions})
+            // The methods this school takes for a month (its own list).
+            hint: t('enroll.monthlyHint', {amount: money(item.monthly.price), n: item.monthly.sessions,
+                methods: listOf(methodsFor(school, 'monthly').map(value => methodText(school, value)))})
         }] : []),
-        ...(item.perVisit ? [{
+        ...(item.perVisit && visitPrice !== undefined ? [{
             value: 'visit',
             label: t('enroll.visit'),
-            hint: t('enroll.visitHint', {amount: money(visitPrice)})
+            hint: t('enroll.visitHint', {amount: money(visitPrice ?? 0),
+                methods: listOf(methodsFor(school, 'visit').map(value => methodText(school, value)))})
         }] : []),
     ] : [];
     const how = howOptions.length === 1 ? howOptions[0].value : chosen;
@@ -518,7 +529,7 @@ export function ClassDetail({id}: { id: string }) {
     /** Saved: a month to pay goes on to its upload (the new plan picked); per visit there's nothing to pay yet. */
     const joined = () => {
         if (monthlyPrice === null) {
-            toast(t('detail.enrolledVisit', {name}));
+            toast(guardian ? t('detail.enrolledVisitKid', {name, kid}) : t('detail.enrolledVisit', {name}));
             router.replace(back);
             return;
         }
@@ -548,9 +559,9 @@ export function ClassDetail({id}: { id: string }) {
     const hasPack = pack ? ENROLLMENTS.some(enrollment => enrollment.student === student && enrollment.packageId === pack.id) : false;
     const clash = item ? clashOf(student, item) : undefined;
     const canEnroll = pack ? !hasPack : free ? Boolean(freeSession) && freeLeft(freeSession as typeof SESSIONS[number]) > 0 : left > 0 && !covered && !clash && Boolean(how) && Boolean(start);
-    const why = hasPack ? t('detail.whyHasPackage') : item && left === 0 ? t('detail.whyFull') : clash ? t('detail.whyClash', {name: clash})
+    const why = hasPack ? (guardian ? t('detail.whyHasPackageKid', {kid}) : t('detail.whyHasPackage')) : item && left === 0 ? t('detail.whyFull') : clash ? t('detail.whyClash', {name: clash})
         : covered ? undefined : item && !how ? t('detail.whyHow') : undefined;
-    const canTrial = Boolean(item) && !trialTaken && !covered && !clash && left > 0;
+    const canTrial = Boolean(item) && trialPrice !== undefined && !trialTaken && !covered && !clash && left > 0;
     const feeLine = fee && <p className="hint">{t('detail.feeToo', {amount: money(fee.amount)})}</p>;
 
     if (trialMode && item) {
@@ -560,10 +571,10 @@ export function ClassDetail({id}: { id: string }) {
                         {t('detail.book')}</button>}>
                 <div className="card">
                     <span className="strong">{t('detail.trialHeading')}</span>
-                    <span className="big num">{money(trialPrice)}</span>
+                    <span className="big num">{money(trialPrice ?? 0)}</span>
                     <span className="small">{teacherName(item.teacher)} · {roomName(item.slots[0]?.room ?? '')}</span>
                 </div>
-                <SelectField id="cd-trial-day" label={t('detail.trialDay')} value={trialDay} onChange={setTrialDay}
+                <SelectField id="cd-trial-day" label={t(guardian ? 'detail.trialDayKid' : 'detail.trialDay')} value={trialDay} onChange={setTrialDay}
                              options={next.map(session => ({
                                  value: session.id,
                                  label: `${dayShort(session.date)} · ${time(session.start)}`
@@ -582,11 +593,13 @@ export function ClassDetail({id}: { id: string }) {
                         {canTrial && (
                             <button type="button" className="btn btn-secondary"
                                     onClick={() => router.navigate(router.withQuery('trial', '1'))}>
-                                {t('detail.trialButton', {price: money(trialPrice)})}
+                                {t('detail.trialButton', {price: money(trialPrice ?? 0)})}
                             </button>
                         )}
                         <button type="button" className="btn btn-lg" disabled={!canEnroll} onClick={enroll}>
-                            {free ? t('detail.book') : monthlyPrice !== null ? t('detail.enrollMonthly', {price: money(monthlyPrice)}) : t('detail.enroll')}
+                            {free ? t('detail.book') : monthlyPrice !== null
+                                ? guardian ? t('detail.enrollMonthlyKid', {price: money(monthlyPrice), kid}) : t('detail.enrollMonthly', {price: money(monthlyPrice)})
+                                : guardian ? t('detail.enrollKid', {kid}) : t('detail.enroll')}
                         </button>
                     </>
                 )}>
@@ -599,11 +612,12 @@ export function ClassDetail({id}: { id: string }) {
                         from: dayMonth(item.from),
                         until: dayMonth(item.until)
                     })}</span>
-                    <Chip
+                    {/* A class with no maximum has no places to count. */}
+                    {item.max !== undefined && <Chip
                         tone={left === 0 ? 'cancelled' : undefined}>{left === 0 ? t('classes.full') : t('detail.places', {
                         n: left,
-                        of: item.max ?? 0
-                    })}</Chip>
+                        of: item.max
+                    })}</Chip>}
                 </div>
             )}
             {pack && (
@@ -620,12 +634,12 @@ export function ClassDetail({id}: { id: string }) {
             ) : <Empty>{t('classes.noFreeHours')}</Empty>)}
             {covered && (
                 <>
-                    <Banner tone="ok">{t('detail.whyCovered')}</Banner>
+                    <Banner tone="ok">{guardian ? t('detail.whyCoveredKid', {kid}) : t('detail.whyCovered')}</Banner>
                     <h2 className="section-title">{t('classSheet.next')}</h2>
                     {next.map(session => <SessionCard key={session.id} session={session} showDate/>)}
                 </>
             )}
-            {hasPack && <Banner tone="ok">{t('detail.hasPackage')}</Banner>}
+            {hasPack && <Banner tone="ok">{guardian ? t('detail.hasPackageKid', {kid}) : t('detail.hasPackage')}</Banner>}
             {pack && !hasPack && <>
                 <p className="hint">{t('detail.packagePayDay', {day: payDay})}</p>
                 {feeLine}
@@ -640,16 +654,16 @@ export function ClassDetail({id}: { id: string }) {
                         <SelectField id="cd-how" label={t('detail.how')} value={how} onChange={setHow}
                                      placeholder={t('common.pick')} options={howOptions}/>
                     )}
-                    <SelectField id="cd-start" label={t('detail.start')} value={start} onChange={setStart}
+                    <SelectField id="cd-start" label={t(guardian ? 'detail.startKid' : 'detail.start')} value={start} onChange={setStart}
                                  options={next.map(session => ({
                                      value: session.id,
                                      label: `${dayShort(session.date)} · ${time(session.start)}`
                                  }))}/>
-                    <p className="hint">{how === 'visit' ? t('detail.visitPays', {price: money(visitPrice)}) : t('detail.payDay', {day: payDay})}</p>
+                    <p className="hint">{how === 'visit' ? t(guardian ? 'detail.visitPaysKid' : 'detail.visitPays', {price: money(visitPrice ?? 0), methods: visitMethods}) : t('detail.payDay', {day: payDay})}</p>
                     {feeLine}
                 </>
             )}
-            {item && trialTaken && !covered && <p className="hint">{t('detail.trialTaken')}</p>}
+            {item && trialTaken && !covered && <p className="hint">{guardian ? t('detail.trialTakenKid', {kid}) : t('detail.trialTaken')}</p>}
         </Screen>
     );
 }

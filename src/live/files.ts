@@ -38,11 +38,23 @@ export async function saveCardPhoto(school: string, student: string, file: File)
     return error ? error.message : uploadFile(path, await compressPhoto(file));
 }
 
+/**
+ * Writes the person's own staff card: updates it, or creates it the first time. (An upsert would also
+ * rewrite person_id, which nobody may change.)
+ */
+export async function saveOwnStaffCard(fields: { photo_path?: string; health_notes?: string | null }): Promise<string | null> {
+    const updated = await supabase.from('staff_card').update(fields).eq('person_id', LIVE.person).select('person_id');
+    if (updated.error) return updated.error.message;
+    if (updated.data?.length) return null;
+    const {error} = await supabase.from('staff_card').insert({person_id: LIVE.person, ...fields});
+    return error ? error.message : null;
+}
+
 /** A teacher's or director's own photo, one for all their schools. */
 export async function saveStaffPhoto(file: File): Promise<string | null> {
     const path = newJpg(`staff/${LIVE.person}`);
-    const {error} = await supabase.from('staff_card').upsert({person_id: LIVE.person, photo_path: path});
-    return error ? error.message : uploadFile(path, await compressPhoto(file));
+    const error = await saveOwnStaffCard({photo_path: path});
+    return error ?? uploadFile(path, await compressPhoto(file));
 }
 
 /** The path a guardian's family person's photo goes to, named in the row before the file is sent. */

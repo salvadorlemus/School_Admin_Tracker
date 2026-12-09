@@ -447,7 +447,8 @@ export function JoinWithLink({token}: { token: string }) {
                         await call({password});
                         const failed = await signIn(peek.email, password);
                         if (failed) throw new Error('error');
-                        router.replace(homePath());
+                        // Staff fill in their card next (then a new director starts with the school's first steps).
+                        router.replace(peek.role === 'director' ? '/d/my-card?first=1' : peek.role === 'teacher' ? '/t/my-card?first=1' : homePath());
                     } catch (reason) {
                         setProblem((reason as Error).message);
                     } finally {

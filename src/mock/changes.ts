@@ -179,7 +179,7 @@ export function changeTeacher(classId: string, teacher: string, since: string) {
     });
 }
 
-export type ClassFields = Pick<SchoolClass, 'name' | 'teacher' | 'slots' | 'from' | 'until' | 'max' | 'inPackages' | 'perVisit' | 'monthly'>;
+export type ClassFields = Pick<SchoolClass, 'name' | 'teacher' | 'slots' | 'from' | 'until' | 'max' | 'inPackages' | 'perVisit' | 'monthly' | 'forKids'>;
 
 /** Editing a weekly class from one of its sessions on: those sessions are made again, earlier ones stay (rule: past sessions never change). */
 export function editClass(classId: string, fields: ClassFields, since: string) {
@@ -350,12 +350,15 @@ export function setLiveTerms(school: string, version: number, uploaded: string, 
     LIVE_TERMS[school] = termsOf(version, uploaded, pending, earlier, () => roster, () => new Set(), changes);
 }
 
-export const termsState = () => LIVE_TERMS[currentSchool()] ?? (currentSchool() === 'helios' ? TERMS.helios : TERMS.colibri);
+// A live school with no terms uploaded yet has none (version 0), never the prototype's.
+export const termsState = () => LIVE.on
+    ? LIVE_TERMS[currentSchool()] ??= termsOf(0, '', [], [], () => [], () => new Set())
+    : LIVE_TERMS[currentSchool()] ?? (currentSchool() === 'helios' ? TERMS.helios : TERMS.colibri);
 export const TERMS_STATE = TERMS.colibri;
 
 export function publishTerms(changes?: string) {
     const terms = termsState();
-    terms.earlier.unshift({version: terms.version, uploaded: terms.uploaded});
+    if (terms.version) terms.earlier.unshift({version: terms.version, uploaded: terms.uploaded});
     terms.version += 1;
     terms.uploaded = TODAY;
     terms.changes = changes;
