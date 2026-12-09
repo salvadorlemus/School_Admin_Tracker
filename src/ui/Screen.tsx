@@ -175,6 +175,8 @@ export function Screen({title, subtitle, titleLine, back, onBack, nav = true, fo
 
     return (
         <div className={[nav ? 'screen' : 'screen screen-no-bottom', wide && 'screen-wide'].filter(Boolean).join(' ')}>
+            {/* Keyboard users skip the top bar's buttons straight to the screen's content (shown only when focused). */}
+            <button type="button" className="btn skip-link" onClick={() => scroll.current?.focus()}>{t('common.skipToContent')}</button>
             <header className="topbar" data-scrolled={scrolled}>
                 {backTo && (
                     <button type="button" className="icon-btn" aria-label={t('common.back')}
@@ -232,7 +234,7 @@ export function Screen({title, subtitle, titleLine, back, onBack, nav = true, fo
                     )}
                 </div>
             </header>
-            <div ref={scroll} className={fixedList ? 'scroll scroll-fixed' : 'scroll'} onScrollCapture={event => {
+            <div ref={scroll} tabIndex={-1} className={fixedList ? 'scroll scroll-fixed' : 'scroll'} onScrollCapture={event => {
                 const target = event.target as HTMLElement;
                 if (fixedList ? !target.classList.contains('list-fill') : target !== event.currentTarget) return;
                 rememberScroll(router.key, router.path, target.scrollTop);

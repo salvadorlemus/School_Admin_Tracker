@@ -7,5 +7,7 @@ dist
 # personal / tool state
 .idea/
 .remember/
-.claude/
+.claude/*
+# Shared task prompts (copied from ClaudeCommonFiles/commands) are part of the repo.
+!.claude/commands/
 public/dev-session.json

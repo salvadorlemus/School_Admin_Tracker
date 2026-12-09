@@ -1,5 +1,5 @@
 import {
-    createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode,
+    createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode,
 } from 'react';
 import {createPortal} from 'react-dom';
 import {t} from '../lib/texts';
@@ -150,12 +150,32 @@ function Layer({children, center, onDismiss, labelledBy, keepNav, leaving}: {
         <div ref={box} className={center ? 'layer layer-center' : navHeight ? 'layer layer-keep-nav' : 'layer'} role="dialog"
              aria-modal="true" aria-labelledby={labelledBy} tabIndex={-1} data-leaving={leaving || undefined}
              style={navHeight ? {'--nav-h': `${navHeight}px`} as CSSProperties : undefined}
-             onKeyDown={event => event.key === 'Escape' && onDismiss()}
+             onKeyDown={event => {
+                 if (event.key === 'Escape') onDismiss();
+                 else if (event.key === 'Tab') keepFocusInside(event, box.current);
+             }}
              onClick={event => event.target === event.currentTarget && onDismiss()}>
             {children}
         </div>,
         root,
     );
+}
+
+/** Tab and Shift+Tab go round the popup's own controls: focus never leaves an open popup for the screen behind it. */
+function keepFocusInside(event: KeyboardEvent<HTMLDivElement>, popup: HTMLDivElement | null) {
+    if (!popup) return;
+    const controls = [...popup.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+        .filter(element => !element.hasAttribute('disabled') && element.offsetParent !== null);
+    if (!controls.length) return;
+    const first = controls[0], last = controls[controls.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey && (active === first || active === popup)) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+    }
 }
 
 let sheetCount = 0;

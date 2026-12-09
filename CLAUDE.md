@@ -3,17 +3,25 @@
 **Lyra** (`lyra.kokoasoft.com`) is an app for art schools, starting with aerial dance studios (silks,
 hoop, trapeze, pole): register students and teachers, define classes and their schedules, link
 students to the classes they take, and track attendance and payments. Several schools share one app;
-each sees only its own people and records. **Status (v2.1.1)**: every role's screens run on the live
+each sees only its own people and records. **Status (v2.2.0)**: every role's screens run on the live
 Supabase database (`src/live/`), with Helios as the first school; on any other address the same
 screens still run as the clickable prototype with invented data (`src/mock/`), which the real site
 (`VITE_APP_HOST`, `VITE_ADMIN_HOST`) never shows. The data model and rules below are what the
 database implements.
 
-Kokoasoft's shared guidelines apply here too (this file wins where they differ):
+Kokoasoft's shared guidelines apply here too (this file wins where they differ). Roles and handoffs:
+CODE-GUIDELINES.md A7 (role files in `../ClaudeCommonFiles/roles/`); the `/plan`, `/review`, `/debug` and
+`/ship-check` commands are in `.claude/commands/`.
+
+- Smallest supported width: 320px (phones are designed at 390px first; see Working conventions).
+- Exceptions to the shared guidelines: a refused change shows the database's own message as it is, by
+  the owner's choice (The live app, under Working conventions), not a translated one (UI-UX section 10).
+- Test accounts: `docs/test-accounts.md`; passwords in `.env.test.local` (never in git).
 
 @../ClaudeCommonFiles/CODE-GUIDELINES.md
 @../ClaudeCommonFiles/UI-UX-GUIDELINES.md
 @../ClaudeCommonFiles/PRIVACY-GUIDELINES.md
+@../ClaudeCommonFiles/kokoasoft-emails.md
 
 ## Words used here
 
@@ -70,15 +78,15 @@ Same as VetClinicTracker (`../VetClinicTracker`), which is the reference for pat
   app's never shows the panel; unset (locally) both share one address. Invitations always open the app.
 - The version (`package.json`) shows at the end of the sign-in screen; each release bumps it and is
   tagged (`V1.3.0`).
-- Kokoasoft's email addresses (the admin sign-in, privacy, the no-reply sender…) are listed once in
-  `docs/kokoasoft-emails.md`: reuse them, in English, and add a row there before using a new one.
+- Kokoasoft's email addresses (the admin sign-in, privacy, the no-reply sender…) are listed once in the
+  shared `kokoasoft-emails.md` (imported above); how they're received and sent: `docs/kokoasoft-email-setup.md`.
 - Never put the secret / service_role key in the app.
 - Rate limits: the public links (invitation, guardian's consent, guardian's deletion confirmation)
   allow 20 calls a minute per caller in `accept-invite` (`rate_hit`, a hash of the address); the
   emails a signed-in person makes the app send, 60 an hour (`email_outbox` trigger); usage events, 60
   a minute per login.
 
-## Data model (draft)
+## Data model
 
 Every school-owned table carries `school_id`. `person` is shared by all the schools a person belongs
 to; the platform tables (`billing_payment`, the admin log) belong to the admin.
@@ -172,7 +180,7 @@ to; the platform tables (`billing_payment`, the admin log) belong to the admin.
 - `notification`: a personal in-app notice for a person (what it's about, read or not). Payment
   notices are also emailed. Reminders are created by a `pg_cron` job and emailed by an Edge Function; each
   reminder is sent once.
-- Built so far (`supabase/migrations/`, not pushed yet): the tables above, plus `package_offer` (a
+- Also in `supabase/migrations/` (all of it in production): the tables above, plus `package_offer` (a
   package the director offers) beside `student_package` (a student's), `email_outbox` (every email,
   queued by the database and sent once by an Edge Function through Resend), `invitation` (only the
   link token's hash), `deletion_request`, and the queues `file_deletion` and `login_deletion` that an

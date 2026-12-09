@@ -158,8 +158,9 @@ export const live = {
     recordTeacherPayment: (teacher: string, period: string, amount: number, date: string, method: 'transfer' | 'cash', note?: string, receipt?: File) =>
         send(async () => {
             const school = currentSchool();
+            // Always the call that checks the receipt is uploaded (receipt_path null: no receipt).
             const args = {school, teacher, period_start: period, amount, paid_on: date, method, note: note ?? null};
-            if (!receipt) return supabase.rpc('record_teacher_payment', args);
+            if (!receipt) return supabase.rpc('record_teacher_payment', {...args, receipt_path: null});
             const path = `${school}/teacher-payments/${crypto.randomUUID()}.jpg`;
             const problem = await uploadFile(path, await compressPhoto(receipt));
             if (problem) return {error: {message: problem}};

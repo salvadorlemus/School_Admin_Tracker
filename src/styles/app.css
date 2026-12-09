@@ -123,6 +123,7 @@
     --z-layer: 40;
     --z-frame: 50;
     --z-toast: 60;
+    --z-skip: 70;
     /* Motion: popups and toasts (Layers.tsx waits --dur-quick, 180ms, before removing a layer). */
     --dur-fast: 0.15s;
     --dur-quick: 0.18s;
@@ -485,6 +486,12 @@ p, h1, h2, h3, li, dd, .grow, .card {
 .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .wrap { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: center; }
 p { margin: 0; }
+
+/* "Skip to content": out of sight until a keyboard user tabs onto it, then above the top bar. */
+.skip-link { position: absolute; left: var(--space-8); top: var(--space-8); z-index: var(--z-skip); transform: translateY(-200%); }
+.skip-link:focus-visible { transform: none; }
+/* The content area takes focus from the skip link without drawing a ring around the whole screen. */
+.scroll:focus { outline: none; }
 
 .sr-only {
     position: absolute;

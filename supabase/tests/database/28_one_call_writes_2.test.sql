@@ -107,12 +107,17 @@ select lives_ok($$ select public.save_staff_card('{"name": "Maestra", "phone": "
     '[{"name": "Pedro", "relation": "brother", "phone": "5522223333"}]') $$, 'the staff card in one call, made the first time');
 
 -- ---- Screenshots and consents: the file first ----
+-- A screenshot that's right in every other way (its own fee), so the missing image is the only reason to refuse it.
+select pg_temp.act_as(null);
+with f as (insert into registration_fee (school_id, student_id, reason, amount, owed_since)
+           values (pg_temp.id('A'), pg_temp.id('p_student'), 'joined', 500, current_date) returning id)
+insert into ids select 'fee', id from f;
 select pg_temp.act_as(pg_temp.id('u_student'));
 insert into ids values ('proof', gen_random_uuid());
-select throws_ok($$ insert into payment_proof (id, school_id, student_id, method, covers, session_id, amount, file_path)
-    values (pg_temp.id('proof'), pg_temp.id('A'), pg_temp.id('p_student'), 'cash', 'visit', gen_random_uuid(), 100,
-            format('%s/proofs/%s/%s.jpg', pg_temp.id('A'), pg_temp.id('p_student'), pg_temp.id('proof'))) $$, '23514', null,
-    'a screenshot isn''t saved before its image');
+select throws_ok($$ insert into payment_proof (id, school_id, student_id, method, covers, fee_id, amount, file_path)
+    values (pg_temp.id('proof'), pg_temp.id('A'), pg_temp.id('p_student'), 'cash', 'fee', pg_temp.id('fee'), 500,
+            format('%s/proofs/%s/%s.jpg', pg_temp.id('A'), pg_temp.id('p_student'), pg_temp.id('proof'))) $$, '23514',
+    'Upload the screenshot before saving it', 'a screenshot isn''t saved before its image');
 select pg_temp.act_as(pg_temp.id('u_dir'));
 select throws_ok($$ select public.record_paper_consent(pg_temp.id('A'), pg_temp.id('p_teen'), 'Mamá', true,
     format('%s/consents/%s/%s.jpg', pg_temp.id('A'), pg_temp.id('p_teen'), gen_random_uuid())) $$, '23514', null,

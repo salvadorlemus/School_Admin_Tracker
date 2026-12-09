@@ -122,10 +122,10 @@ select pg_temp.act_as(null);
 select is((select count(*)::int from email_outbox where kind = 'guardian_consent'), 2, 'new terms send the guardian a new consent link');
 select ok(not private.consent_ok(pg_temp.id('A'), pg_temp.id('p_teen')), 'and the consent is pending again');
 select pg_temp.act_as(pg_temp.id('u_t'));
-select throws_ok($$ select public.record_paper_consent(pg_temp.id('A'), pg_temp.id('p_teen'), 'Mamá Pérez', false, true) $$, '42501', null,
+select throws_ok($$ select public.record_paper_consent(pg_temp.id('A'), pg_temp.id('p_teen'), 'Mamá Pérez', false, null::text) $$, '42501', null,
     'only a director records a paper consent');
 select pg_temp.act_as(pg_temp.id('u_dir'));
-select matches(public.record_paper_consent(pg_temp.id('A'), pg_temp.id('p_teen'), 'Mamá Pérez', false, true), '/consents/', 'a director records one, with the form''s photo');
+select lives_ok($$ select public.record_paper_consent(pg_temp.id('A'), pg_temp.id('p_teen'), 'Mamá Pérez', false, null::text) $$, 'a director records one (its photo, when there is one, goes up first: test 28)');
 select pg_temp.act_as(null);
 select ok(private.consent_ok(pg_temp.id('A'), pg_temp.id('p_teen')), 'which counts for the latest terms');
 
