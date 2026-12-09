@@ -71,6 +71,7 @@ select throws_ok($$ insert into payment_proof (id, school_id, student_id, method
     values (pg_temp.id('proof1'), pg_temp.id('A'), pg_temp.id('p_student'), 'totalpass', 'tickets', 600,
             pg_temp.id('A') || '/proofs/' || pg_temp.id('p_student') || '/' || pg_temp.id('proof1') || '.jpg', pg_temp.id('o1')) $$,
     '23514', null, 'tickets aren''t paid with TotalPass');
+insert into storage.objects (bucket_id, name) values ('lyra', pg_temp.id('A') || '/proofs/' || pg_temp.id('p_student') || '/' || pg_temp.id('proof1') || '.jpg');
 select lives_ok($$ insert into payment_proof (id, school_id, student_id, method, covers, amount, file_path, ticket_order_id)
     values (pg_temp.id('proof1'), pg_temp.id('A'), pg_temp.id('p_student'), 'transfer', 'tickets', 600,
             pg_temp.id('A') || '/proofs/' || pg_temp.id('p_student') || '/' || pg_temp.id('proof1') || '.jpg', pg_temp.id('o1')) $$,

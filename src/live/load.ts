@@ -648,6 +648,7 @@ async function loadOnce(): Promise<void> {
         date: str(p.paid_on),
         note: p.note ? str(p.note) : undefined,
         receipt: Boolean(p.receipt_path),
+        receiptPath: p.receipt_path ? str(p.receipt_path) : undefined,
         state: p.answer === 'received' ? 'confirmed' : p.answer === 'disputed' ? 'flagged' : 'paid',
         flagNote: p.answer_note ? str(p.answer_note) : undefined,
     })));

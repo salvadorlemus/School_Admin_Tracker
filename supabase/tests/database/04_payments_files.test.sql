@@ -57,6 +57,8 @@ values ('00000000-0000-0000-0000-00000000e001', pg_temp.id('A'), pg_temp.id('p_s
 -- ---- Uploading a screenshot ----
 
 insert into ids values ('proof', gen_random_uuid());
+-- The image goes up first, then the row that points at it.
+insert into storage.objects (bucket_id, name) values ('lyra', format('%s/proofs/%s/%s.jpg', pg_temp.id('A'), pg_temp.id('p_stud'), pg_temp.id('proof')));
 insert into payment_proof (id, school_id, student_id, method, covers, enrollment_id, month, amount, file_path)
 select pg_temp.id('proof'), pg_temp.id('A'), pg_temp.id('p_stud'), 'transfer', 'month', '00000000-0000-0000-0000-00000000e001',
        date_trunc('month', pg_temp.today())::date, 550, format('%s/proofs/%s/%s.jpg', pg_temp.id('A'), pg_temp.id('p_stud'), pg_temp.id('proof'));
@@ -71,11 +73,10 @@ select throws_ok($$ insert into payment_proof (id, school_id, student_id, method
 select throws_ok($$ update payment_proof set state = 'confirmed' $$, '42501', null, 'a student can''t confirm their own screenshot');
 select throws_ok($$ select public.decide_proof(pg_temp.id('proof'), true) $$, '42501', null, 'only directors check screenshots');
 
--- Their file: uploaded once by them, read by those who read the row.
-insert into storage.objects (bucket_id, name) values ('lyra', format('%s/proofs/%s/%s.jpg', pg_temp.id('A'), pg_temp.id('p_stud'), pg_temp.id('proof')));
+-- Their file: uploaded once by them (before the row), read by those who read the row.
 select is((select count(*)::int from storage.objects where bucket_id = 'lyra'), 1, 'the student uploads the screenshot''s file');
 select throws_ok($$ insert into storage.objects (bucket_id, name) values ('lyra', format('%s/proofs/%s/%s.jpg', pg_temp.id('A'), pg_temp.id('p_stud2'), gen_random_uuid())) $$,
-    '42501', null, 'no file without its row');
+    '42501', null, 'nor to another student''s folder');
 select throws_ok($$ insert into student_card (school_id, student_id, full_name, photo_path) values
     (pg_temp.id('A'), pg_temp.id('p_stud'), 'Yo', format('%s/proofs/%s/%s.jpg', pg_temp.id('A'), pg_temp.id('p_stud'), pg_temp.id('proof'))) $$,
     '23514', null, 'a card photo can''t point at another kind of file');

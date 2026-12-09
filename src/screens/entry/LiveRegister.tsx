@@ -1,5 +1,5 @@
 import {Check} from '../../ui/Fields';
-import {compressPhoto, familyPhotoPath, saveCardPhoto, uploadFile} from '../../live/files';
+import {uploadPhoto} from '../../live/files';
 import {useEffect, useRef, useState} from 'react';
 import {t} from '../../lib/texts';
 import {useRouter} from '../../lib/router';
@@ -111,72 +111,65 @@ export function LiveRegister() {
         console.error('registration:', message);
     };
 
-    /** A card: the student's own, with their emergency contacts (adults); the phone is the person's own. */
+    /**
+     * A card in one call (`register_card`): the student's own, with their emergency contacts (adults) and the person's
+     * own phone. The photo is optional and goes up first: one that fails to upload is left out (it can be added later
+     * from the card) rather than stopping the registration.
+     */
     const saveCard = async (student: string, values: CardValues): Promise<boolean> => {
         if (!todo) return false;
         setBusy(true);
-        const {data, error} = await supabase.from('student_card').insert({
-            school_id: todo.school,
-            student_id: student,
-            full_name: values.name.trim(),
-            birth_date: values.birth || null,
-            health_notes: values.health.trim() || null,
-        }).select('id').single();
+        const photo = values.photo ? await uploadPhoto(`${todo.school}/cards/${student}`, values.photo) : null;
+        const {error} = await supabase.rpc('register_card', {
+            school: todo.school,
+            student,
+            card: {
+                name: values.name.trim(),
+                birth: values.birth || null,
+                health: values.health.trim(),
+                photo_path: photo && 'path' in photo ? photo.path : null
+            },
+            contacts: todo.guardian ? [] : people.filter(p => p.emergency && p.phone).map(p => ({name: p.name, relation: p.relation, phone: p.phone})),
+            own_phone: todo.guardian ? null : values.phone.trim() || null,
+        });
         if (error) {
             fail(error.message);
             return false;
         }
-        if (!todo.guardian) {
-            const contacts = people.filter(p => p.emergency && p.phone).map(p => ({
-                card_id: (data as { id: string }).id,
-                name: p.name,
-                relation: p.relation,
-                phone: p.phone
-            }));
-            if (contacts.length) {
-                const {error: contactError} = await supabase.from('emergency_contact').insert(contacts);
-                if (contactError) {
-                    fail(contactError.message);
-                    return false;
-                }
-            }
-            if (values.phone.trim()) await supabase.from('person').update({phone: values.phone.trim()}).eq('id', LIVE.person);
-        }
-        // The photo is optional: a card saved without it can get one later from the card.
-        if (values.photo) await saveCardPhoto(todo.school, student, values.photo);
         setBusy(false);
         return true;
     };
 
-    /** The guardian's people, once for all their children there. Someone who picks up needs a photo: added later from the card. */
+    /**
+     * The guardian's people, once for all their children there, in one call (`save_family`). Pickup people's photos go
+     * up first; one that fails stops the step, since picking up needs it.
+     */
     const saveFamily = async (): Promise<boolean> => {
         if (!todo) return false;
         setBusy(true);
+        const rows = [];
         for (const person of people) {
-            // A pickup person needs their photo and the guardian's consent to share it (asked on the form).
-            const photo = person.file ? familyPhotoPath(todo.school) : null;
-            const {data, error} = await supabase.from('family_person').insert({
-                school_id: todo.school,
-                guardian_id: LIVE.person,
+            const photo = person.file ? await uploadPhoto(`${todo.school}/family/${LIVE.person}`, person.file) : null;
+            if (photo && 'error' in photo) {
+                fail(photo.error);
+                return false;
+            }
+            rows.push({
                 name: person.name,
                 relation: person.relation,
                 phone: person.phone || null,
-                photo_path: photo,
-                is_emergency: person.emergency,
-                can_pick_up: Boolean(photo) && person.pickup,
-                consent_at: photo && person.pickup ? new Date().toISOString() : null,
-            }).select('id').single();
-            if (photo && person.file && !error) await uploadFile(photo, await compressPhoto(person.file));
-            if (error) {
-                fail(error.message);
-                return false;
-            }
-            const kids = person.kids.length ? person.kids : todo.students.map(s => s.id);
-            await supabase.from('family_person_child').insert(kids.map(kid => ({
-                family_person_id: (data as {
-                    id: string
-                }).id, student_id: kid
-            })));
+                photo_path: photo?.path ?? null,
+                emergency: person.emergency,
+                // A pickup person needs their photo and the guardian's consent to share it (asked on the form).
+                pickup: Boolean(photo) && person.pickup,
+                consent: Boolean(photo) && person.pickup,
+                kids: person.kids.length ? person.kids : todo.students.map(s => s.id),
+            });
+        }
+        const {error} = await supabase.rpc('save_family', {school: todo.school, people: rows});
+        if (error) {
+            fail(error.message);
+            return false;
         }
         setBusy(false);
         return true;

@@ -189,19 +189,20 @@ export async function uploadProof(plan: Plan, method: string, file: File): Promi
     const id = crypto.randomUUID();
     const path = `${plan.school}/proofs/${ref.student}/${id}.jpg`;
     const covers = plan.kind === 'tickets' ? 'tickets' : plan.kind === 'fee' ? 'fee' : plan.kind === 'visit' || plan.kind === 'trial' ? 'visit' : 'month';
-    const {error} = await supabase.from('payment_proof').insert({
-        id, school_id: plan.school, student_id: ref.student, method, covers, amount: plan.amount, file_path: path,
-        session_id: ref.sessionId ?? null, enrollment_id: ref.enrollmentId ?? null, package_id: ref.packageId ?? null,
-        month: ref.month ?? null, fee_id: ref.feeId ?? null, ticket_order_id: ref.ticketOrderId ?? null,
-    });
-    if (error) return error.message;
+    // The image first, then the row (the database refuses a screenshot whose image isn't there).
     const photo = await compress(file).catch(() => file);
     const {error: fileError} = await supabase.storage.from('lyra').upload(path, photo, {
         contentType: 'image/jpeg',
         upsert: false
     });
+    if (fileError) return fileError.message;
+    const {error} = await supabase.from('payment_proof').insert({
+        id, school_id: plan.school, student_id: ref.student, method, covers, amount: plan.amount, file_path: path,
+        session_id: ref.sessionId ?? null, enrollment_id: ref.enrollmentId ?? null, package_id: ref.packageId ?? null,
+        month: ref.month ?? null, fee_id: ref.feeId ?? null, ticket_order_id: ref.ticketOrderId ?? null,
+    });
     await loadLive();
-    return fileError ? fileError.message : null;
+    return error ? error.message : null;
 }
 
 // ---- Home ----

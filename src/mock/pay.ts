@@ -263,6 +263,8 @@ export interface TeacherPayment {
     receipt: boolean;
     /** The photo picked on the phone (the prototype keeps it in memory). */
     receiptUrl?: string;
+    /** The live app's receipt, in the private bucket. */
+    receiptPath?: string;
     state: TeacherPaymentState;
     flagNote?: string;
 }
@@ -311,8 +313,8 @@ export function paymentState(teacher: string, school: SchoolId, period: string):
     return entries.length ? entries[entries.length - 1].state : 'unpaid';
 }
 
-export function recordTeacherPayment(payment: Omit<TeacherPayment, 'id' | 'state'>) {
-    live.recordTeacherPayment(payment.teacher, payment.period, payment.amount, payment.date, payment.method, payment.note);
+export function recordTeacherPayment(payment: Omit<TeacherPayment, 'id' | 'state'>, receipt?: File) {
+    live.recordTeacherPayment(payment.teacher, payment.period, payment.amount, payment.date, payment.method, payment.note, receipt);
     teacherPayments().push({...payment, id: `tp-${payment.teacher}-${payment.period}-${teacherPayments().length}`, state: 'paid'});
 }
 

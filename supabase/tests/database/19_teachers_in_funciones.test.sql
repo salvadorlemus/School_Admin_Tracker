@@ -128,6 +128,7 @@ select pg_temp.act_as(pg_temp.id('u_mine'));
 select throws_ok($$ select public.buy_tickets(pg_temp.id('slot'), pg_temp.id('p_other'), 2) $$, '42501', null, 'a teacher buys only under their own name');
 insert into ids select 'order', public.buy_tickets(pg_temp.id('slot'), pg_temp.id('p_mine'), 2);
 insert into ids values ('proof', gen_random_uuid());
+insert into storage.objects (bucket_id, name) values ('lyra', pg_temp.id('A') || '/proofs/' || pg_temp.id('p_mine') || '/' || pg_temp.id('proof') || '.jpg');
 select lives_ok($$ insert into payment_proof (id, school_id, student_id, method, covers, amount, file_path, ticket_order_id)
     values (pg_temp.id('proof'), pg_temp.id('A'), pg_temp.id('p_mine'), 'transfer', 'tickets', 400,
             pg_temp.id('A') || '/proofs/' || pg_temp.id('p_mine') || '/' || pg_temp.id('proof') || '.jpg', pg_temp.id('order')) $$,

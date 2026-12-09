@@ -1,4 +1,5 @@
 import {DEFAULT_ZONE, instant, localParts} from '../lib/zone';
+import {compressPhoto, uploadFile} from './files';
 import {supabase} from '../lib/supabase';
 import {CLASSES, ENROLLMENTS, PRICES, SCHOOLS, SESSIONS, studentById, type PaymentMethod} from '../mock/data';
 import {currentSchool} from '../state/school';
@@ -153,16 +154,17 @@ export const live = {
         const fee = data?.[0] as { id: string } | undefined;
         return fee ? supabase.rpc('mark_fee_done', {fee_id: fee.id}) : {error: null};
     }),
-    recordTeacherPayment: (teacher: string, period: string, amount: number, date: string, method: 'transfer' | 'cash', note?: string) =>
-        send(() => supabase.rpc('record_teacher_payment', {
-            school: currentSchool(),
-            teacher,
-            period_start: period,
-            amount,
-            paid_on: date,
-            method,
-            note: note ?? null
-        })),
+    /** A teacher payment; its receipt photo, when there is one, goes up first (named by the payment's id). */
+    recordTeacherPayment: (teacher: string, period: string, amount: number, date: string, method: 'transfer' | 'cash', note?: string, receipt?: File) =>
+        send(async () => {
+            const school = currentSchool();
+            const args = {school, teacher, period_start: period, amount, paid_on: date, method, note: note ?? null};
+            if (!receipt) return supabase.rpc('record_teacher_payment', args);
+            const path = `${school}/teacher-payments/${crypto.randomUUID()}.jpg`;
+            const problem = await uploadFile(path, await compressPhoto(receipt));
+            if (problem) return {error: {message: problem}};
+            return supabase.rpc('record_teacher_payment', {...args, receipt_path: path});
+        }),
     answerTeacherPayment: (id: string, received: boolean, note?: string) =>
         send(() => supabase.rpc('answer_teacher_payment', {payment_id: id, received, note: note ?? null})),
     postNotice: (classId: string | undefined, body: string) =>
@@ -357,8 +359,9 @@ export const setup = {
                    lineUp?: {
                        slot: string;
                        performers: { id: string; student: string; piece?: string; evaluators?: string[] }[]
-                   }) => sendNow(async () => {
-        const saved = await supabase.rpc('save_showcase', {
+                   }) => sendNow(() => {
+        // The función, its slots and one slot's line-up in one call: a refused line-up keeps nothing.
+        return supabase.rpc('save_showcase_with_line_up', {
             requested_school: school, showcase_id: id, name: fields.name,
             slots: slots.map(item => ({
                 id: item.id,
@@ -369,16 +372,13 @@ export const setup = {
                 seats: item.seats ?? null,
                 theme: item.theme ?? null,
             })),
-        });
-        if (saved.error || !lineUp) return saved;
-        return supabase.rpc('save_showcase_performers', {
-            slot: lineUp.slot,
-            performers: lineUp.performers.map(item => ({
+            slot: lineUp?.slot ?? null,
+            performers: lineUp ? lineUp.performers.map(item => ({
                 id: item.id,
                 student_id: item.student,
                 piece: item.piece ?? null,
                 evaluator_ids: item.evaluators ?? []
-            })),
+            })) : null,
         });
     }),
     /** A bloque's line-up alone (a teacher's: only their own students' solos change; the rest go back as they were). */
@@ -499,21 +499,22 @@ export const setup = {
         if (!membership) return 'not found';
         return sendNow(() => supabase.rpc('give_own_account', {membership, email: email.trim()}));
     },
-    /** A paper consent, with the signed form's photo uploaded to the path the database gives. */
+    /** A paper consent: the signed form's photo goes up first (named by the consent's id), then the consent is recorded. */
     recordPaperConsent: async (school: string, student: string, name: string, leavesAlone: boolean, photo: Blob | null): Promise<string | null> => {
         if (!LIVE.on) return null;
-        const {data, error} = await supabase.rpc('record_paper_consent', {
+        const path = photo ? `${school}/consents/${student}/${crypto.randomUUID()}.jpg` : null;
+        if (photo && path) {
+            const {error: uploadError} = await supabase.storage.from('lyra').upload(path, photo, {contentType: 'image/jpeg'});
+            if (uploadError) return uploadError.message;
+        }
+        const {error} = await supabase.rpc('record_paper_consent', {
             school,
             student,
             guardian_name: name.trim(),
             leaves_alone: leavesAlone,
-            with_photo: Boolean(photo)
+            photo_path: path,
         });
         if (error) return error.message;
-        if (photo && data) {
-            const {error: uploadError} = await supabase.storage.from('lyra').upload(String(data), photo, {contentType: 'image/jpeg'});
-            if (uploadError) return uploadError.message;
-        }
         await loadLive().catch(() => undefined);
         return null;
     },
