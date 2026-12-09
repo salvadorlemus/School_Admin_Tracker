@@ -62,7 +62,8 @@ select is((select count(*)::int from membership m join person p on p.id = m.pers
 select is((select action from admin_log order by created_at desc limit 1), 'director_invited', 'and logged');
 
 select pg_temp.act_as(pg_temp.id('u_admin'));
-select is((select array_agg(email order by email) from public.admin_director_emails()), array['ana@helios.mx'],
+-- Only this test's schools: the local database may hold other directors (seed data, test accounts).
+select is((select array_agg(email order by email) from public.admin_director_emails() where school_id in (pg_temp.id('A'), pg_temp.id('B'))), array['ana@helios.mx'],
     'the admin reads the directors'' emails (invited ones have no login yet)');
 
 select * from finish();

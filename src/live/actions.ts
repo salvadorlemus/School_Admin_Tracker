@@ -248,53 +248,26 @@ const ok: Result = {error: null};
 const first = (...results: Result[]): Result => results.find(r => r.error) ?? ok;
 const schoolToday = (school: string) => new Intl.DateTimeFormat('en-CA', {timeZone: zoneOf(school)}).format(new Date());
 
-const slotRow = (school: string, classId: string, slot: Fields['slots'][number], firstDate: string, lastDate: string) => ({
-    school_id: school, class_id: classId, weekday: slot.weekday, start_time: slot.start, end_time: slot.end,
-    first_date: firstDate, last_date: lastDate, room_id: slot.room,
-});
-
-/** A class in the school's packages (all of them) or in none. */
-async function setInPackages(school: string, classId: string, on: boolean): Promise<Result> {
-    const {data} = await supabase.from('package_offer').select('id').eq('school_id', school).is('retired_at', null);
-    const offers = ((data ?? []) as { id: string }[]).map(o => o.id);
-    if (!offers.length) return ok;
-    if (!on) return supabase.from('package_offer_class').delete().eq('class_id', classId).in('offer_id', offers);
-    const {data: have} = await supabase.from('package_offer_class').select('offer_id').eq('class_id', classId);
-    const missing = offers.filter(id => !((have ?? []) as { offer_id: string }[]).some(h => h.offer_id === id));
-    return missing.length ? supabase.from('package_offer_class').insert(missing.map(offer_id => ({
-        offer_id,
-        class_id: classId
-    }))) : ok;
-}
-
-/** A new weekly class: the class, its weekly slots (the database makes its sessions), its monthly price, its packages. */
+/** A new weekly class in one call (`create_class`): the class, its weekly slots (the database makes their sessions), its monthly price and its packages, all or nothing. */
 export async function createClassLive(school: string, fields: Fields): Promise<string | null> {
-    const id = crypto.randomUUID();
-    const made = await supabase.from('class').insert({
-        id,
-        school_id: school,
-        name: fields.name.trim(),
-        teacher_id: fields.teacher || null,
-        kind: 'weekly',
-        max_students: fields.max ?? null,
-        monthly_sessions: fields.monthly?.sessions ?? null,
-        per_visit: fields.perVisit ?? !fields.monthly,
-        for_kids: Boolean(fields.forKids),
+    const {error} = await supabase.rpc('create_class', {
+        school,
+        fields: {
+            name: fields.name.trim(),
+            teacher: fields.teacher || null,
+            max: fields.max ?? null,
+            monthly_sessions: fields.monthly?.sessions ?? null,
+            per_visit: fields.perVisit ?? !fields.monthly,
+            for_kids: Boolean(fields.forKids),
+            slots: fields.slots,
+            from: fields.from,
+            until: fields.until,
+            monthly_price: fields.monthly?.price ?? null,
+            in_packages: fields.inPackages,
+        },
     });
-    if (made.error) return made.error.message;
-    const result = first(
-        await supabase.from('schedule').insert(fields.slots.map(slot => slotRow(school, id, slot, fields.from, fields.until))),
-        fields.monthly ? await supabase.from('price').insert({
-            school_id: school,
-            kind: 'monthly',
-            class_id: id,
-            amount: fields.monthly.price,
-            starts_on: schoolToday(school)
-        }) : ok,
-        fields.inPackages ? await setInPackages(school, id, true) : ok,
-    );
     await loadLive().catch(() => undefined);
-    return result.error?.message ?? null;
+    return error?.message ?? null;
 }
 
 /** New free hours: the class (a teacher, or none yet; the maximum of attendants) and its one session, set by hand. */
