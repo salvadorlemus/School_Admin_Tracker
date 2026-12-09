@@ -24,6 +24,11 @@ end $$;
 create temp table ids (name text primary key, id uuid);
 grant select, insert on ids to authenticated;
 create function pg_temp.id(key text) returns uuid language sql as $$ select id from ids where name = key $$;
+-- New terms go up file first: a stand-in PDF at the path the terms row with this id will name.
+create function pg_temp.pdf(school uuid, terms uuid) returns uuid language sql as $$
+    insert into storage.objects (bucket_id, name) values ('lyra', school || '/terms/' || terms || '.pdf');
+    select terms
+$$;
 create function pg_temp.token(address text) returns text language sql as $$
     select vars ->> 'token' from email_outbox where to_email = address order by created_at desc, id desc limit 1 $$;
 
@@ -56,7 +61,7 @@ select throws_ok($$ select public.redeem_invitation(pg_temp.token('ana@helios.mx
 select pg_temp.act_as(pg_temp.id('u_ana'));
 select throws_ok($$ select public.invite(pg_temp.id('A'), 'student', 'nueva@correo.mx', 'Nueva', 15::smallint) $$, 'P0001', null,
     'no students before the terms are uploaded');
-insert into terms (school_id, file_path) values (pg_temp.id('A'), 'x');
+insert into terms (id, school_id, file_path) values (pg_temp.pdf(pg_temp.id('A'), gen_random_uuid()), pg_temp.id('A'), 'x');
 select public.invite(pg_temp.id('A'), 'teacher', 'pablo@correo.mx', 'Pablo Olivares');
 select public.invite(pg_temp.id('A'), 'guardian', 'mama@correo.mx', 'Andrea Gutiérrez', null, '[{"full_name": "Emma Gutiérrez", "payment_day": 15}]');
 select public.invite(pg_temp.id('A'), 'student', 'sofia@correo.mx', 'Sofía', 30::smallint);

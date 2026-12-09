@@ -27,6 +27,11 @@ end $$;
 create temp table ids (name text primary key, id uuid);
 grant select, insert on ids to authenticated;
 create function pg_temp.id(key text) returns uuid language sql as $$ select id from ids where name = key $$;
+-- New terms go up file first: a stand-in PDF at the path the terms row with this id will name.
+create function pg_temp.pdf(school uuid, terms uuid) returns uuid language sql as $$
+    insert into storage.objects (bucket_id, name) values ('lyra', school || '/terms/' || terms || '.pdf');
+    select terms
+$$;
 create function pg_temp.token(address text) returns text language sql as $$
     select vars ->> 'token' from email_outbox where to_email = address and kind = 'guardian_consent' order by created_at desc, id limit 1 $$;
 create function pg_temp.today() returns date language sql as $$ select (now() at time zone 'America/Mexico_City')::date $$;
@@ -40,7 +45,7 @@ insert into ids select 'p_' || substr(i.name, 3), p.id from ids i join person p 
 insert into membership (school_id, person_id, role, status) values
     (pg_temp.id('A'), pg_temp.id('p_dir'), 'director', 'active'), (pg_temp.id('A'), pg_temp.id('p_t'), 'teacher', 'active');
 select pg_temp.act_as(pg_temp.id('u_dir'));
-insert into terms (school_id, file_path) values (pg_temp.id('A'), pg_temp.id('A') || '/terms/00000000-0000-0000-0000-0000000008d1.pdf');
+insert into terms (id, school_id, file_path) values (pg_temp.pdf(pg_temp.id('A'), gen_random_uuid()), pg_temp.id('A'), pg_temp.id('A') || '/terms/00000000-0000-0000-0000-0000000008d1.pdf');
 
 -- ---- Registering ----
 select pg_temp.act_as(pg_temp.id('u_t'));
@@ -112,7 +117,7 @@ select pg_temp.act_as(null);
 
 -- ---- New terms ask the guardian again; or the school records a paper consent ----
 select pg_temp.act_as(pg_temp.id('u_dir'));
-insert into terms (school_id, file_path) values (pg_temp.id('A'), pg_temp.id('A') || '/terms/00000000-0000-0000-0000-0000000008d2.pdf');
+insert into terms (id, school_id, file_path) values (pg_temp.pdf(pg_temp.id('A'), gen_random_uuid()), pg_temp.id('A'), pg_temp.id('A') || '/terms/00000000-0000-0000-0000-0000000008d2.pdf');
 select pg_temp.act_as(null);
 select is((select count(*)::int from email_outbox where kind = 'guardian_consent'), 2, 'new terms send the guardian a new consent link');
 select ok(not private.consent_ok(pg_temp.id('A'), pg_temp.id('p_teen')), 'and the consent is pending again');

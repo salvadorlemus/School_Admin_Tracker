@@ -57,17 +57,19 @@ export async function sendNow(change: () => PromiseLike<{
 }
 
 export const live = {
-    /** New terms: the row names the file (the database numbers the version and notifies the students), then the PDF goes up. */
+    /**
+     * New terms, file first: the PDF goes up to the path its id names, then the row (the database checks the file is
+     * there, numbers the version and notifies the students). A failed upload saves nothing and notifies no one.
+     */
     publishTerms: (school: string, file: File, changes: string) => send(async () => {
         const id = crypto.randomUUID();
         const path = `${school}/terms/${id}.pdf`;
-        const {error} = await supabase.from('terms').insert({id, school_id: school, file_path: path, changes: changes.trim() || null});
-        if (error) return {error};
         const {error: fileError} = await supabase.storage.from('lyra').upload(path, file, {
             contentType: 'application/pdf',
             upsert: false
         });
-        return {error: fileError};
+        if (fileError) return {error: fileError};
+        return supabase.from('terms').insert({id, school_id: school, file_path: path, changes: changes.trim() || null});
     }),
     /** Confirming a registration fee's screenshot is the fee received: the database marks it in the same call. */
     decideProof: (id: string, confirmed: boolean, reason: string) =>
@@ -243,10 +245,6 @@ type Fields = {
     /** Taken by guardians for their children (the children's classes). */
     forKids?: boolean;
 };
-type Result = { error: { message: string } | null };
-const ok: Result = {error: null};
-const first = (...results: Result[]): Result => results.find(r => r.error) ?? ok;
-const schoolToday = (school: string) => new Intl.DateTimeFormat('en-CA', {timeZone: zoneOf(school)}).format(new Date());
 
 /** A new weekly class in one call (`create_class`): the class, its weekly slots (the database makes their sessions), its monthly price and its packages, all or nothing. */
 export async function createClassLive(school: string, fields: Fields): Promise<string | null> {
@@ -270,21 +268,17 @@ export async function createClassLive(school: string, fields: Fields): Promise<s
     return error?.message ?? null;
 }
 
-/** New free hours: the class (a teacher, or none yet; the maximum of attendants) and its one session, set by hand. */
+/** New free hours in one call (`create_free_hours`): the class (a teacher, or none yet; the maximum of attendants) and its one session. */
 export async function createFreeLive(school: string, fields: { name: string; teacher: string; max: number; forKids: boolean },
                                      date: string, start: string, end: string, room: string): Promise<string | null> {
-    const id = crypto.randomUUID();
-    const made = await supabase.from('class').insert({
-        id, school_id: school, name: fields.name.trim(), teacher_id: fields.teacher || null, kind: 'free',
-        max_students: fields.max, for_kids: fields.forKids, per_visit: true,
-    });
-    if (made.error) return made.error.message;
     const zone = zoneOf(school);
-    const session = await supabase.rpc('add_free_session', {
-        class_id: id, starts: instant(date, start, zone), ends: instant(date, end, zone), room,
+    const {error} = await supabase.rpc('create_free_hours', {
+        school,
+        fields: {name: fields.name.trim(), teacher: fields.teacher || null, max: fields.max, for_kids: fields.forKids},
+        starts: instant(date, start, zone), ends: instant(date, end, zone), room,
     });
     await loadLive().catch(() => undefined);
-    return session.error?.message ?? null;
+    return error?.message ?? null;
 }
 
 /**
@@ -541,42 +535,16 @@ export const setup = {
         sendNow(() => supabase.rpc('set_student_level', {requested_school: school, student, level})),
     /** Tells every active teacher the función is ready for them to add their students. */
     notifyShowcaseTeachers: (showcase: string) => sendNow(() => supabase.rpc('notify_showcase_teachers', {showcase_id: showcase})),
-    /** A package: its name, sessions a week and classes; a new one also gets its price. */
+    /** A package in one call (`save_package`): its name, sessions a week and classes; a new one also gets its price. */
     savePackage: (fields: {
         label: string;
         perWeek: number;
         classes: string[]
-    }, id?: string, amount?: number) => send(async () => {
-        const school = currentSchool();
-        const offer = id ?? crypto.randomUUID();
-        const saved = id
-            ? await supabase.from('package_offer').update({name: fields.label, per_week: fields.perWeek}).eq('id', id)
-            : await supabase.from('package_offer').insert({
-                id: offer,
-                school_id: school,
-                name: fields.label,
-                per_week: fields.perWeek
-            });
-        if (saved.error) return saved;
-        const {data} = await supabase.from('package_offer_class').select('class_id').eq('offer_id', offer);
-        const had = ((data ?? []) as { class_id: string }[]).map(c => c.class_id);
-        const gone = had.filter(c => !fields.classes.includes(c));
-        const added = fields.classes.filter(c => !had.includes(c));
-        return first(
-            gone.length ? await supabase.from('package_offer_class').delete().eq('offer_id', offer).in('class_id', gone) : ok,
-            added.length ? await supabase.from('package_offer_class').insert(added.map(class_id => ({
-                offer_id: offer,
-                class_id
-            }))) : ok,
-            !id ? await supabase.from('price').insert({
-                school_id: school,
-                kind: 'package',
-                offer_id: offer,
-                amount: amount ?? 0,
-                starts_on: schoolToday(school)
-            }) : ok,
-        );
-    }),
+    }, id?: string, amount?: number) => send(() => supabase.rpc('save_package', {
+        school: currentSchool(),
+        offer: id ?? null,
+        fields: {name: fields.label, per_week: fields.perWeek, classes: fields.classes, ...(id ? {} : {price: amount ?? 0})},
+    })),
     /** One nobody holds is deleted; one in use stops being offered (whoever has it keeps it). */
     removePackage: (id: string, inUse: boolean) => send(() => inUse
         ? supabase.from('package_offer').update({retired_at: new Date().toISOString()}).eq('id', id)
