@@ -30,7 +30,7 @@ import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {useCurrentSchool} from '../../state/school';
 import {ResultsReadyCard} from '../shared/Reviews';
 import {ToEvaluateCard} from '../shared/Evaluations';
-import {classSlots, DotLegend, NoClassesBanner, ProofChip, SessionCard, sessionDot, StudentCardView, TermsChip, UnpaidChip} from '../shared/pieces';
+import {classSlots, DotLegend, NoClassesBanner, ProofChip, ProofImage, SessionCard, sessionDot, StudentCardView, TermsChip, UnpaidChip} from '../shared/pieces';
 import {CardRow, LanguageRow, PasswordRow, SignOutButton, ThemeRow, LegalRow} from '../shared/Common';
 import {useStaffCard} from './StaffCard';
 import {PayView} from '../shared/PayView';
@@ -515,7 +515,7 @@ export function TeacherPayments() {
             <Sheet open={sheet.open} onClose={sheet.close} title={open ? studentById(open.student).name : ''}>
                 {open && (
                     <>
-                        <div className="proof-image">{t('review.imagePlaceholder')}</div>
+                        <ProofImage path={open.path}/>
                         <dl className="dl">
                             <dt>{t('review.covers')}</dt>
                             <dd>{coversText(open.covers)}</dd>

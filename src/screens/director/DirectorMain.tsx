@@ -84,6 +84,7 @@ import {
     GrowthPausedBanner,
     NoClassesBanner,
     ProofChip,
+    ProofImage,
     SessionCard,
     SessionBody,
     sessionDot,
@@ -1498,7 +1499,7 @@ export function Review({id}: { id: string }) {
                         <Banner tone="over" small>{t('review.overPlan', {count: student?.overPlan})}</Banner>}
                 </section>
                 <section className="column">
-                    <div className="proof-image proof-image-review">{t('review.imagePlaceholder')}</div>
+                    <ProofImage path={proof.path} review/>
                 </section>
             </div>
             <Sheet open={rejectSheet.open} onClose={rejectSheet.close} title={t('review.rejectTitle')}

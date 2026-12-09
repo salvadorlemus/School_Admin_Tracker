@@ -469,6 +469,8 @@ async function loadOnce(): Promise<void> {
             state: str(p.state) as Proof['state'],
             reason: p.reason ? str(p.reason) : undefined,
             feeId: p.fee_id ? str(p.fee_id) : undefined,
+            // A deleted student's screenshots keep their row but not their file.
+            path: p.file_path && !str(p.file_path).startsWith('deleted/') ? str(p.file_path) : undefined,
         };
     }).sort((a, b) => (b.sent + b.sentAt).localeCompare(a.sent + a.sentAt)));
 

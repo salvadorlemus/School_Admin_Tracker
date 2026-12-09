@@ -5,7 +5,7 @@
 enrollments, QR check-in, payments and payment screenshots, teacher pay, and a notices board.
 Several schools share one app, and each sees only its own people and records.
 
-**Status — v2.2.0: every role works on the live database (Supabase), with Helios as the first school:
+**Status — v2.2.1: every role works on the live database (Supabase), with Helios as the first school:
 registration, check-in by QR, uploads, invitations, the director's setup and the admin panel. Away from
 the real site, the same screens also run as a clickable prototype.** Every screen, for every role, is built and works with
 invented sample data. Changes made while clicking around stay in memory until the page reloads.
