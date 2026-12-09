@@ -24,6 +24,11 @@ end $$;
 create temp table ids (name text primary key, id uuid);
 grant select, insert on ids to authenticated;
 create function pg_temp.id(key text) returns uuid language sql as $$ select id from ids where name = key $$;
+-- New terms go up file first: a stand-in PDF at the path the terms row with this id will name.
+create function pg_temp.pdf(school uuid, terms uuid) returns uuid language sql as $$
+    insert into storage.objects (bucket_id, name) values ('lyra', school || '/terms/' || terms || '.pdf');
+    select terms
+$$;
 
 with s as (insert into school (name) values ('Helios'), ('Otra') returning id, name)
 insert into ids select case name when 'Helios' then 'A' else 'B' end, id from s;
@@ -43,7 +48,7 @@ select throws_ok($$ insert into membership (school_id, person_id, role, payment_
     'P0001', null, 'no students before the school uploads its terms');
 
 select pg_temp.act_as(pg_temp.id('u_dir'));
-insert into terms (school_id, file_path) values (pg_temp.id('A'), 'a/terms/1.pdf');
+insert into terms (id, school_id, file_path) values (pg_temp.pdf(pg_temp.id('A'), gen_random_uuid()), pg_temp.id('A'), 'a/terms/1.pdf');
 select is((select version from terms), 1, 'the first upload is version 1');
 select pg_temp.act_as(null);
 
@@ -115,7 +120,7 @@ select is((select count(*)::int from student_card where student_id = pg_temp.id(
 -- ---- New terms: the student must accept again ----
 
 select pg_temp.act_as(pg_temp.id('u_dir'));
-insert into terms (school_id, file_path) values (pg_temp.id('A'), 'a/terms/2.pdf');
+insert into terms (id, school_id, file_path) values (pg_temp.pdf(pg_temp.id('A'), gen_random_uuid()), pg_temp.id('A'), 'a/terms/2.pdf');
 select pg_temp.act_as(pg_temp.id('u_new'));
 select throws_ok($$ insert into terms_acceptance (school_id, terms_id, student_id) select pg_temp.id('A'), id, pg_temp.id('p_new') from terms where version = 1 $$,
     'P0001', null, 'only the latest terms can be accepted');

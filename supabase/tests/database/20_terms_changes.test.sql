@@ -25,6 +25,11 @@ end $$;
 create temp table ids (name text primary key, id uuid);
 grant select, insert on ids to authenticated;
 create function pg_temp.id(key text) returns uuid language sql as $$ select id from ids where name = key $$;
+-- New terms go up file first: a stand-in PDF at the path the terms row with this id will name.
+create function pg_temp.pdf(school uuid, terms uuid) returns uuid language sql as $$
+    insert into storage.objects (bucket_id, name) values ('lyra', school || '/terms/' || terms || '.pdf');
+    select terms
+$$;
 
 with s as (insert into school (name) values ('Terms A') returning id) insert into ids select 'A', id from s;
 insert into ids values ('u_dir', pg_temp.login('dir@terms.mx')), ('u_student', pg_temp.login('student@terms.mx'));
@@ -39,11 +44,11 @@ insert into membership (school_id, person_id, role, status, payment_day) values
 select pg_temp.act_as(pg_temp.id('u_dir'));
 insert into ids values ('t2', gen_random_uuid());
 select lives_ok($$ insert into terms (id, school_id, file_path, changes)
-    values (pg_temp.id('t2'), pg_temp.id('A'), 'x.pdf', 'Cash is now paid at the front desk.') $$,
+    values (pg_temp.pdf(pg_temp.id('A'), pg_temp.id('t2')), pg_temp.id('A'), 'x.pdf', 'Cash is now paid at the front desk.') $$,
     'a director saves what changed with the new terms');
-select throws_ok($$ insert into terms (school_id, file_path, changes) values (pg_temp.id('A'), 'x.pdf', repeat('a', 301)) $$,
+select throws_ok($$ insert into terms (id, school_id, file_path, changes) values (pg_temp.pdf(pg_temp.id('A'), gen_random_uuid()), pg_temp.id('A'), 'x.pdf', repeat('a', 301)) $$,
     '23514', null, 'what changed is 300 characters at most');
-select throws_ok($$ insert into terms (school_id, file_path, changes) values (pg_temp.id('A'), 'x.pdf', '   ') $$,
+select throws_ok($$ insert into terms (id, school_id, file_path, changes) values (pg_temp.pdf(pg_temp.id('A'), gen_random_uuid()), pg_temp.id('A'), 'x.pdf', '   ') $$,
     '23514', null, 'what changed is never blank');
 
 -- The student reads it with the version.
