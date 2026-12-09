@@ -383,6 +383,7 @@ export function TeacherPaymentForm({id}: { id: string }) {
     const [method, setMethod] = useState('transfer');
     const [note, setNote] = useState('');
     const [receipt, setReceipt] = useState<string | null>(null);
+    const [receiptFile, setReceiptFile] = useState<File | null>(null);
     const photo = useRef<HTMLInputElement>(null);
     const differs = Number(amount) !== left;
     const ready = Number(amount) > 0 && Boolean(date) && (!differs || note.trim().length >= 3);
@@ -410,7 +411,7 @@ export function TeacherPaymentForm({id}: { id: string }) {
                             note: note.trim() || undefined,
                             receipt: Boolean(receipt),
                             receiptUrl: receipt ?? undefined
-                        });
+                        }, receiptFile ?? undefined);
                         if (id === STAFF_ME.t) PERSONAL.t.unshift({
                             id: `paid-${Date.now()}`,
                             school: currentSchool(),
@@ -447,7 +448,10 @@ export function TeacherPaymentForm({id}: { id: string }) {
                       onChange={setNote}/>
             <input ref={photo} type="file" accept="image/*" hidden onChange={event => {
                 const file = event.target.files?.[0];
-                if (file) setReceipt(URL.createObjectURL(file));
+                if (file) {
+                    setReceipt(URL.createObjectURL(file));
+                    setReceiptFile(file);
+                }
             }}/>
             {receipt && <img className="receipt-thumb" src={receipt} alt={t('tpayRec.receiptAlt')}/>}
             <button type="button" className="btn btn-secondary" onClick={() => photo.current?.click()}>

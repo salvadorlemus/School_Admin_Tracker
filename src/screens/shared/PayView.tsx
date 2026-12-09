@@ -17,6 +17,7 @@ import {
 import {ListRow, MenuText, TextArea} from '../../ui/Fields';
 import {Sheet, useSheetRoute, useToast} from '../../ui/Layers';
 import {Chip} from '../../ui/Display';
+import {useFileUrl} from '../../live/files';
 
 /** One line saying how this school pays, so the amounts can be checked by hand. */
 export function schemeLine(rule: PayRule, teacher?: string): string {
@@ -80,6 +81,9 @@ function PaymentStatus({teacher, school, period, payday, due, viewer}: {
     const entries = paymentsFor(teacher, school, period);
     const last = entries[entries.length - 1];
     const shownReceipt = entries.find(item => item.id === receiptSheet.item);
+    // The live app's receipt comes from the private bucket; the prototype's is the photo in memory.
+    const receiptLink = useFileUrl(shownReceipt?.receiptPath);
+    const receiptSrc = shownReceipt?.receiptUrl ?? receiptLink;
     const paid = entries.reduce((sum, item) => sum + item.amount, 0);
     const record = () => router.navigate(`/d/teachers/${teacher}/pay/record?period=${period}`);
     if (!last) {
@@ -134,8 +138,8 @@ function PaymentStatus({teacher, school, period, payday, due, viewer}: {
                        when: dayMonth(shownReceipt.date),
                        method: t(`method.${shownReceipt.method}` as const)
                    }) : undefined}>
-                {shownReceipt?.receiptUrl ?
-                    <img className="receipt-full" src={shownReceipt.receiptUrl} alt={t('tpayRec.receiptAlt')}/>
+                {receiptSrc ?
+                    <img className="receipt-full" src={receiptSrc} alt={t('tpayRec.receiptAlt')}/>
                     : <div className="proof-image">{t('review.imagePlaceholder')}</div>}
             </Sheet>
             <Sheet open={flag.open} onClose={flag.close} title={t('tpayRec.flagTitle')}

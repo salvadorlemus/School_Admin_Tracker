@@ -97,6 +97,7 @@ select pg_temp.act_as(pg_temp.id('u_mom'));
 insert into enrollment (id, school_id, student_id, class_id, how, starts_on)
 values ('00000000-0000-0000-0000-00000000e003', pg_temp.id('A'), pg_temp.id('p_kid'), '00000000-0000-0000-0000-00000000c002', 'visit', pg_temp.today());
 insert into ids values ('proof', gen_random_uuid());
+insert into storage.objects (bucket_id, name) values ('lyra', format('%s/proofs/%s/%s.jpg', pg_temp.id('A'), pg_temp.id('p_kid'), pg_temp.id('proof')));
 insert into payment_proof (id, school_id, student_id, method, covers, session_id, amount, file_path)
 select pg_temp.id('proof'), pg_temp.id('A'), pg_temp.id('p_kid'), 'cash', 'visit',
        (select id from session where class_id = '00000000-0000-0000-0000-00000000c002' order by starts_at limit 1), 290,

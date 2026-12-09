@@ -10,7 +10,7 @@ import {
     type SchoolRow
 } from '../mock/admin';
 import {SCHOOL_LOGOS} from '../mock/data';
-import {fileUrl, compressPhoto, uploadFile} from './files';
+import {fileUrl, uploadPhoto} from './files';
 import {rows, num, str} from './query';
 
 // The admin panel on the real data: schools with their counts (never their records), billing and
@@ -97,22 +97,15 @@ export const adminLive = {
         tax: string;
         notes: string
     }) =>
-        done((async () => {
-            const {data, error} = await supabase.rpc('admin_create_school', {
-                name: fields.name,
-                director_name: fields.director,
-                director_email: fields.email,
-                time_zone: ZONES[fields.zone] ?? ZONES.mx,
-                monthly_fee: fields.fee,
-            });
-            if (error) return {error};
-            return supabase.from('school_billing').update({
-                billing_day: fields.billingDay,
-                trial_ends: fields.trialEnd || null,
-                tax_details: fields.tax || null,
-                notes: fields.notes || null,
-            }).eq('school_id', String(data));
-        })()),
+        // The school, its first director's invitation and its billing details in one call.
+        done(supabase.rpc('admin_create_school_with_billing', {
+            name: fields.name,
+            director_name: fields.director,
+            director_email: fields.email,
+            time_zone: ZONES[fields.zone] ?? ZONES.mx,
+            monthly_fee: fields.fee,
+            billing: {billing_day: fields.billingDay, trial_ends: fields.trialEnd || null, tax_details: fields.tax || null, notes: fields.notes || null},
+        })),
     setEnabled: (school: string, enabled: boolean) => done(supabase.rpc('admin_set_enabled', {school, enabled})),
     deleteSchool: (school: string, typed: string) => done(supabase.rpc('admin_delete_school', {
         school,
@@ -127,27 +120,24 @@ export const adminLive = {
         tax: string;
         notes: string
     }) =>
-        done((async () => {
-            const {error} = await supabase.from('school').update({
-                name: fields.name,
-                time_zone: ZONES[fields.zone] ?? ZONES.mx
-            }).eq('id', school);
-            if (error) return {error};
-            return supabase.from('school_billing').update({
+        // Its name, time zone and billing details in one call.
+        done(supabase.rpc('admin_save_school', {
+            school,
+            name: fields.name,
+            time_zone: ZONES[fields.zone] ?? ZONES.mx,
+            billing: {
                 monthly_fee: fields.fee,
                 billing_day: fields.billingDay,
                 trial_ends: fields.trialEnd || null,
                 tax_details: fields.tax || null,
-                notes: fields.notes || null,
-            }).eq('school_id', school);
-        })()),
-    /** The school's logo: the row names the new file, then it goes up (only the admin uploads logos). */
+                notes: fields.notes || null
+            },
+        })),
+    /** The school's logo: the new file goes up first, then the school points at it (only the admin uploads logos). */
     saveLogo: (school: string, file: File) => done((async () => {
-        const path = `${school}/logo/${crypto.randomUUID()}.jpg`;
-        const {error} = await supabase.from('school').update({logo_path: path}).eq('id', school);
-        if (error) return {error};
-        const problem = await uploadFile(path, await compressPhoto(file));
-        return {error: problem ? {message: problem} : null};
+        const photo = await uploadPhoto(`${school}/logo`, file);
+        if ('error' in photo) return {error: {message: photo.error}};
+        return supabase.from('school').update({logo_path: photo.path}).eq('id', school);
     })()),
     recordPayment: (school: string, amount: number, month: string, paidOn: string, method: string, paidBy: string) =>
         done(supabase.rpc('admin_record_payment', {

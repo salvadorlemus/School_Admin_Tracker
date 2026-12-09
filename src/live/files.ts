@@ -2,9 +2,10 @@ import {useEffect, useState} from 'react';
 import {supabase} from '../lib/supabase';
 import {LIVE} from './state';
 
-// Files in the private bucket (CLAUDE.md, Storage): photos are compressed on the phone, the row that
-// owns a file names its path first (the bucket's policy checks it), and nobody replaces a file: a
-// new photo is a new file, and the row points at it.
+// Files in the private bucket (CLAUDE.md, Storage): photos are compressed on the phone and go up
+// first, to a path that names their owner (the bucket's policy checks it); only then does a row point
+// at them, so a failed upload never leaves a row with a missing file. Nobody replaces a file: a new
+// photo is a new file, and the row points at it.
 
 const BUCKET = 'lyra';
 
@@ -23,7 +24,7 @@ export async function compressPhoto(file: File): Promise<Blob> {
     }
 }
 
-/** Uploads a file to a path its row already names. Null when it worked, the reason otherwise. */
+/** Uploads a file to its path (before the row that will point at it). Null when it worked, the reason otherwise. */
 export async function uploadFile(path: string, body: Blob, contentType = 'image/jpeg'): Promise<string | null> {
     const {error} = await supabase.storage.from(BUCKET).upload(path, body, {contentType, upsert: false});
     return error ? error.message : null;
@@ -31,11 +32,19 @@ export async function uploadFile(path: string, body: Blob, contentType = 'image/
 
 const newJpg = (folder: string) => `${folder}/${crypto.randomUUID()}.jpg`;
 
-/** A student's card photo at a school (the student, or their guardian). */
+/** A new photo uploaded to a folder: its path, or the reason it failed. */
+export async function uploadPhoto(folder: string, file: File): Promise<{ path: string } | { error: string }> {
+    const path = newJpg(folder);
+    const problem = await uploadFile(path, await compressPhoto(file));
+    return problem ? {error: problem} : {path};
+}
+
+/** A student's card photo at a school (the student, or their guardian): uploaded, then the card points at it. */
 export async function saveCardPhoto(school: string, student: string, file: File): Promise<string | null> {
-    const path = newJpg(`${school}/cards/${student}`);
-    const {error} = await supabase.from('student_card').update({photo_path: path}).eq('school_id', school).eq('student_id', student);
-    return error ? error.message : uploadFile(path, await compressPhoto(file));
+    const photo = await uploadPhoto(`${school}/cards/${student}`, file);
+    if ('error' in photo) return photo.error;
+    const {error} = await supabase.from('student_card').update({photo_path: photo.path}).eq('school_id', school).eq('student_id', student);
+    return error ? error.message : null;
 }
 
 /**
@@ -50,15 +59,11 @@ export async function saveOwnStaffCard(fields: { photo_path?: string; health_not
     return error ? error.message : null;
 }
 
-/** A teacher's or director's own photo, one for all their schools. */
+/** A teacher's or director's own photo, one for all their schools: uploaded, then the card points at it. */
 export async function saveStaffPhoto(file: File): Promise<string | null> {
-    const path = newJpg(`staff/${LIVE.person}`);
-    const error = await saveOwnStaffCard({photo_path: path});
-    return error ?? uploadFile(path, await compressPhoto(file));
+    const photo = await uploadPhoto(`staff/${LIVE.person}`, file);
+    return 'error' in photo ? photo.error : saveOwnStaffCard({photo_path: photo.path});
 }
-
-/** The path a guardian's family person's photo goes to, named in the row before the file is sent. */
-export const familyPhotoPath = (school: string) => newJpg(`${school}/family/${LIVE.person}`);
 
 // Signed links last an hour; each path is asked for once while the page is open.
 const links = new Map<string, Promise<string>>();
