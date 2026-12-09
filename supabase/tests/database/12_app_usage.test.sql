@@ -86,7 +86,8 @@ select pg_temp.act_as(pg_temp.id('u_admin'));
 select is((select event_count from public.app_usage_summary()
            where school_id = pg_temp.id('A') and event_name = 'screen_view'), 1::bigint,
     'the platform admin reads counts per school and event');
-select is((select count(*)::int from public.app_usage_summary()), 2,
+-- Only this test's schools: the local database may hold other usage (anyone who used the app locally).
+select is((select count(*)::int from public.app_usage_summary() where school_id in (select id from ids where name in ('A', 'B'))), 2,
     'one row per school and event');
 
 -- ---- At most 60 events a minute per login, the rest dropped quietly ----

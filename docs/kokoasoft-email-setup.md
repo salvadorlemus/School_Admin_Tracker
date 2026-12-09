@@ -1,6 +1,6 @@
 # Setting up Kokoasoft's email addresses in Gmail
 
-How to receive and send from the addresses in [`kokoasoft-emails.md`](kokoasoft-emails.md)
+How to receive and send from the addresses in [`kokoasoft-emails.md`](../../ClaudeCommonFiles/kokoasoft-emails.md)
 (`admin@`, `privacy@`, `support@`…) inside your own Gmail, at no cost, with what Kokoasoft already
 has: the domain's DNS at Cloudflare and a Resend account.
 
@@ -136,6 +136,6 @@ Cloudflare → **DNS** → **Records** → **Add record**:
 - **Replying to a rights request** (`privacy@`): the law gives 20 business days. The label in
   Part 5 keeps them together.
 - **Adding an address later**: Part 2, step 5 (receive), then Part 4 (send), then a row in
-  [`kokoasoft-emails.md`](kokoasoft-emails.md).
+  [`kokoasoft-emails.md`](../../ClaudeCommonFiles/kokoasoft-emails.md).
 - **Removing access**: delete the address in Cloudflare (stops receiving) and the "Gmail send as" key
   in Resend (stops sending).

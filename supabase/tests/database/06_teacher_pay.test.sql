@@ -92,10 +92,10 @@ select is((select amount from public.teacher_pay(pg_temp.id('A'), pg_temp.id('p_
 -- ---- Paying ----
 
 select pg_temp.act_as(pg_temp.id('u_dir'));
-select throws_ok($$ select public.record_teacher_payment(pg_temp.id('A'), pg_temp.id('p_pablo'), pg_temp.cur_from(), 165, pg_temp.today(), 'transfer') $$,
+select throws_ok($$ select public.record_teacher_payment(pg_temp.id('A'), pg_temp.id('p_pablo'), pg_temp.cur_from(), 165, pg_temp.today(), 'transfer', null, null) $$,
     'P0001', null, 'a period still going on isn''t paid yet');
 insert into ids select 'pay', public.record_teacher_payment(pg_temp.id('A'), pg_temp.id('p_pablo'),
-    pg_temp.prev_from(), 100, pg_temp.today(), 'cash', 'Adelanto acordado');
+    pg_temp.prev_from(), 100, pg_temp.today(), 'cash', 'Adelanto acordado', null);
 select pg_temp.act_as(pg_temp.id('u_pablo'));
 select throws_ok($$ select public.answer_teacher_payment(pg_temp.id('pay'), false) $$, '22023', null, 'saying it doesn''t match needs a note');
 select public.answer_teacher_payment(pg_temp.id('pay'), false, 'Faltan dos sesiones.');

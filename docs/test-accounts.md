@@ -2,7 +2,7 @@
 
 Logins for trying Lyra on the online Supabase project (`lyra`, `qkiipoxjexofqtmuyjap`). They use
 Kokoasoft's own domain, `kokoasoft.com`, with a `prueba.` prefix so they never clash with a real address
-(`admin@`, `privacy@`… in `docs/kokoasoft-emails.md`). Another Kokoasoft app can use the same emails:
+(`admin@`, `privacy@`… in the shared `ClaudeCommonFiles/kokoasoft-emails.md`). Another Kokoasoft app can use the same emails:
 each Supabase project keeps its own logins, passwords and data.
 
 | Email | Role in Lyra | Password variable |
