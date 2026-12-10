@@ -1,12 +1,14 @@
 import {supabase} from '../lib/supabase';
 import {
     ADMIN_LOG,
+    APP_ERRORS,
     APP_USAGE,
     BILLING_PAYMENTS,
     DETAILS,
     SCHOOL_ROWS,
     type AdminLogRow,
     type BillingPayment,
+    type ErrorRow,
     type SchoolRow
 } from '../mock/admin';
 import {SCHOOL_LOGOS} from '../mock/data';
@@ -26,7 +28,7 @@ function standing(row: Record<string, unknown> | undefined): { billing: SchoolRo
 }
 
 export async function loadAdmin(): Promise<void> {
-    const [schools, billing, members, people, payments, log, usage, emails, appUsage, status] = await Promise.all([
+    const [schools, billing, members, people, payments, log, usage, emails, appUsage, status, errors] = await Promise.all([
         rows('school'), rows('school_billing'), rows('membership', 'school_id, person_id, role, status', q => q.eq('role', 'director')),
         rows('person', 'id, full_name, phone'), rows('billing_payment', '*', q => q.order('paid_on', {ascending: false})),
         rows('admin_log', '*', q => q.order('created_at', {ascending: false}).limit(200)),
@@ -34,7 +36,18 @@ export async function loadAdmin(): Promise<void> {
         supabase.rpc('admin_director_emails').then(({data}) => (data ?? []) as { school_id: string; person_id: string; email: string }[]),
         supabase.rpc('app_usage_summary').then(({data}) => (data ?? []) as Record<string, unknown>[]),
         supabase.rpc('admin_billing_status').then(({data}) => (data ?? []) as Record<string, unknown>[]),
+        supabase.rpc('app_error_summary', {days: 7}).then(({data}) => (data ?? []) as Record<string, unknown>[]),
     ]);
+    APP_ERRORS.splice(0, APP_ERRORS.length, ...errors.map((row): ErrorRow => ({
+        kind: str(row.kind) as ErrorRow['kind'],
+        path: str(row.path),
+        message: str(row.message),
+        version: str(row.app_version),
+        times: num(row.times),
+        sessions: num(row.sessions),
+        lastSeen: str(row.last_seen),
+        stack: row.stack ? str(row.stack) : undefined,
+    })));
     APP_USAGE.splice(0, APP_USAGE.length, ...appUsage.map(row => ({school: str(row.school_id), event: str(row.event_name), count: num(row.event_count)})));
     const person = new Map(people.map(p => [str(p.id), p]));
     SCHOOL_ROWS.splice(0, SCHOOL_ROWS.length, ...schools.map((s): SchoolRow => {

@@ -1,7 +1,7 @@
 # Future improvements
 
 Ideas agreed as worth doing later, with what was decided so far. Not part of the first version;
-CLAUDE.md stays the spec of what's built.
+`docs/spec.md` stays the spec of what's built.
 
 ## Automatic translation of what people type
 

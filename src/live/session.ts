@@ -1,4 +1,5 @@
 import {loadAdmin} from './admin';
+import {logError} from '../lib/analytics';
 import {onAdminHost, onAppHost} from '../lib/hosts';
 import type {User} from '@supabase/supabase-js';
 import {supabase, supabaseReady} from '../lib/supabase';
@@ -162,6 +163,7 @@ function loadBehind(): void {
         LIVE.loading = false;
         liveChanged();
         console.error('first load:', reason);
+        logError('load', reason instanceof Error ? reason.message : String(reason), reason instanceof Error ? reason.stack : undefined);
     });
 }
 

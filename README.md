@@ -5,12 +5,11 @@
 enrollments, QR check-in, payments and payment screenshots, teacher pay, and a notices board.
 Several schools share one app, and each sees only its own people and records.
 
-**Status — v2.3.1: every role works on the live database (Supabase), with Helios as the first school:
+**Status — v2.4.0: every role works on the live database (Supabase), with Helios as the first school:
 registration, check-in by QR, uploads, invitations, the director's setup and the admin panel. Away from
-the real site, the same screens also run as a clickable prototype.** Every screen, for every role, is built and works with
-invented sample data. Changes made while clicking around stay in memory until the page reloads.
-The backend (Supabase database, auth, storage, emails) is the next step; its data model and rules
-are written down in [`CLAUDE.md`](CLAUDE.md).
+the real site, the same screens also run as a clickable prototype** with invented sample data, whose
+changes stay in memory until the page reloads. The data model, rules and screens are written down in
+[`docs/spec.md`](docs/spec.md).
 
 ## Roles
 
@@ -97,20 +96,19 @@ src/
 docs/
   design/            the original design brief
   future-improvements.md
-CLAUDE.md            the full spec: vocabulary, data model, rules, every screen, conventions
+CLAUDE.md            how to work on the project (commands, layout, process); points to docs/spec.md
 ```
 
 ## Documentation
 
-- [`CLAUDE.md`](CLAUDE.md) — the specification: the owner's vocabulary, the data model, the 24 rules
-  (enforced in the database, not only in the screens), every screen per role, and the working
-  conventions (phones first, copy, buttons, carousels, accessibility).
+- [`docs/spec.md`](docs/spec.md) — the specification: the owner's vocabulary, the data model, the rules
+  (enforced in the database, not only in the screens), every screen per role, and the interface
+  conventions.
+- [`CLAUDE.md`](CLAUDE.md) — how to work on the project: commands, layout, process and validation.
+- [`docs/operations.md`](docs/operations.md) — settings, releasing and going back.
 - [`docs/future-improvements.md`](docs/future-improvements.md) — agreed ideas for later, such as
   automatic translation of what people type.
 
 ## Next steps
 
-1. Supabase schema, row-level security and storage policies from the data model in `CLAUDE.md`.
-2. Auth and the invitation flow (Resend emails, one-time links).
-3. Replace `src/mock/` screen by screen with real queries; keep the skeletons for loading.
-4. Edge Functions for invites, payment emails, reminders (`pg_cron`) and data deletion.
+Agreed ideas for later are in [`docs/future-improvements.md`](docs/future-improvements.md).
