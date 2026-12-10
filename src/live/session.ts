@@ -14,8 +14,8 @@ import {startRefresh} from './refresh';
 
 export const ROLES = {director: false, teacher: false, student: false, guardian: false, door: false};
 /** A student's or guardian's registration still to finish (card and terms). */
-export const PENDING: { registration: boolean; terms: NewTerms | null; disabled: string[]; consent: WaitingConsent | null } =
-    {registration: false, terms: null, disabled: [], consent: null};
+export const PENDING: { registration: boolean; terms: NewTerms | null; disabled: string[]; consent: WaitingConsent | null; children: NewTerms | null } =
+    {registration: false, terms: null, disabled: [], consent: null, children: null};
 
 /** A minor with their own account whose guardian hasn't consented to a school's latest terms yet (rule 29). */
 export interface WaitingConsent {
@@ -45,6 +45,28 @@ async function consentToWait(roles: { role: string; status: string; school_id: s
         return {school, guardian: list[0]?.guardian_name ?? '', method: list[0]?.method === 'email' ? 'email' : 'paper'};
     }
     return null;
+}
+
+/**
+ * A registered guardian's children still to register at a school (a child added later, or one whose
+ * registration was left unfinished): their card and the terms come first, as for a new guardian, since
+ * the database only lets an active student enroll.
+ */
+async function childrenToRegister(roles: { role: string; status: string; school_id: string }[]): Promise<NewTerms | null> {
+    const schools = [...new Set(roles.filter(m => m.role === 'guardian' && m.status === 'active').map(m => m.school_id))];
+    if (!schools.length) return null;
+    const {data: links} = await supabase.from('guardian_link').select('school_id, student_id').eq('guardian_id', LIVE.person).in('school_id', schools);
+    const kids = (links ?? []) as { school_id: string; student_id: string }[];
+    if (!kids.length) return null;
+    const {data: waiting} = await supabase.from('membership').select('school_id, person_id').eq('role', 'student').eq('status', 'invited')
+        .in('person_id', [...new Set(kids.map(k => k.student_id))]);
+    const rows = ((waiting ?? []) as { school_id: string; person_id: string }[])
+        .filter(m => kids.some(k => k.school_id === m.school_id && k.student_id === m.person_id));
+    if (!rows.length) return null;
+    const school = rows[0].school_id;
+    const ids = rows.filter(m => m.school_id === school).map(m => m.person_id);
+    const {data: people} = await supabase.from('person').select('id, full_name').in('id', ids);
+    return {school, students: ((people ?? []) as { id: string; full_name: string }[]).map(p => ({id: p.id, name: p.full_name}))};
 }
 
 /** A school's latest terms that someone this person answers for hasn't accepted yet. */
@@ -102,7 +124,7 @@ async function identify(user: User): Promise<void> {
         }[]).some(m => m.role === key && m.status !== 'inactive');
     }
     // What only needs the memberships is asked at once (one round to the server, not one after another).
-    const [{data: open}, terms, consent, children] = await Promise.all([
+    const [{data: open}, terms, consent, children, newChildren] = await Promise.all([
         mine.length ? supabase.from('school').select('name, enabled').in('id', mine) : Promise.resolve({data: []}),
         termsToAccept((roles ?? []) as { role: string; status: string; school_id: string }[]),
         consentToWait((roles ?? []) as { role: string; status: string; school_id: string; own_account?: boolean }[]),
@@ -110,11 +132,13 @@ async function identify(user: User): Promise<void> {
         ROLES.guardian && !PENDING.registration
             ? supabase.from('guardian_link').select('student_id', {count: 'exact', head: true}).eq('guardian_id', LIVE.person)
             : Promise.resolve(null),
+        childrenToRegister((roles ?? []) as { role: string; status: string; school_id: string }[]),
     ]);
     const schools = (open ?? []) as { name: string; enabled: boolean }[];
     PENDING.disabled = schools.length && schools.every(x => !x.enabled) ? schools.map(x => x.name) : [];
     PENDING.terms = terms;
     PENDING.consent = consent;
+    PENDING.children = newChildren;
     if (children) ROLES.guardian = Boolean(children.count);
 }
 
@@ -191,6 +215,8 @@ export async function signIn(email: string, password: string): Promise<TextKey |
 
 export async function signOut(): Promise<void> {
     await supabase.auth.signOut();
+    // Signed out before the start page shows, so it isn't sent back home on the way to the reload.
+    LIVE.on = false;
     location.hash = '#/';
     location.reload();
 }
@@ -200,7 +226,7 @@ export function homePath(): string {
     // The admin panel's address opens the panel; the app's never does.
     if (onAdminHost()) return LIVE.admin ? '/a/schools' : '/';
     if (PENDING.disabled.length && !LIVE.admin) return '/disabled';
-    if ((PENDING.registration || PENDING.terms || PENDING.consent) && !ROLES.director && !ROLES.teacher) return '/register';
+    if ((PENDING.registration || PENDING.terms || PENDING.consent || PENDING.children) && !ROLES.director && !ROLES.teacher) return '/register';
     if (ROLES.director) return '/d/home';
     if (ROLES.teacher) return '/t/schedule';
     if (ROLES.guardian) return '/g/home';

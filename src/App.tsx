@@ -230,9 +230,15 @@ export default function App() {
         booted ??= restoreSession().catch(() => false);
         void booted.then(on => {
             setReady(true);
-            if (on && path === '/') router.replace(homePath());
+            // Signed in: the start page is their home, and a registration still to finish (a child of theirs
+            // too) comes before any other screen, even one opened from a saved link.
+            if (on && (path === '/' || (homePath() === '/register' && !isPublicPath(path)))) router.replace(homePath());
         });
     }, []);
+    // Back on the start page while signed in (the back button, a link to "/"): their home, not the sign-in form.
+    useEffect(() => {
+        if (ready && LIVE.on && path === '/') router.replace(homePath());
+    }, [path, ready]);
     let found: { Screen: ComponentType<Params>; params: Params } | null = null;
     for (const [pattern, Screen] of ROUTES) {
         const params = matchPath(pattern, path);
