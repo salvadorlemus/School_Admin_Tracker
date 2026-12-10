@@ -171,5 +171,19 @@ export const APP_USAGE: UsageRow[] = SCHOOL_ROWS.flatMap(row => SAMPLE_EVENTS.ma
     count: Math.round(count * row.students / sampleStudents),
 }))).filter(row => row.count > 0);
 
+/** The app's errors of the last 7 days, grouped (the live app's; the prototype has none). */
+export interface ErrorRow {
+    kind: 'crash' | 'unhandled' | 'refused' | 'load';
+    path: string;
+    message: string;
+    version: string;
+    times: number;
+    sessions: number;
+    lastSeen: string;
+    stack?: string;
+}
+
+export const APP_ERRORS: ErrorRow[] = [];
+
 /** A school's name by its id, from the admin's rows (the prototype's schools that only the admin sees included). */
 export const schoolRowName = (id: string) => SCHOOL_ROWS.find(row => row.id === id)?.name ?? id;

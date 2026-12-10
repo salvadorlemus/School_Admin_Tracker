@@ -10,7 +10,7 @@ import {Icon} from '../../ui/Icon';
 import {Sheet, useConfirm, useSheetRoute, useToast} from '../../ui/Layers';
 import {DoneMessage, SchoolLogo} from '../shared/pieces';
 import {SCHOOL_LOGOS, TODAY} from '../../mock/data';
-import {ADMIN_LOG, APP_USAGE, BILLING_PAYMENTS, detailsOf, SCHOOL_ROWS, type UsageRow, schoolRowName} from '../../mock/admin';
+import {ADMIN_LOG, APP_ERRORS, APP_USAGE, BILLING_PAYMENTS, detailsOf, SCHOOL_ROWS, type UsageRow, schoolRowName} from '../../mock/admin';
 import {LanguageRow, PasswordRow, SignOutButton, ThemeRow, LegalRow} from '../shared/Common';
 import {Chip, Progress, Stat} from '../../ui/Display';
 import {ADMIN_LOG_SAMPLE, NEW_SCHOOL, SAMPLE_IDS} from '../../mock/samples';
@@ -129,6 +129,23 @@ export function AdminUsage() {
                 ))}
             </ul>
             <p className="hint">{t('admin.usagePrivacy')}</p>
+            {/* The app's own error log: what failed, where and how often (no names; masked by the database). */}
+            <h3 className="section-title">{t('admin.errors')}</h3>
+            {APP_ERRORS.length === 0 ? <p className="hint">{t('admin.noErrors')}</p> : (
+                <ul className="list">
+                    {APP_ERRORS.slice(0, 10).map(row => (
+                        <ListRow key={`${row.kind}${row.path}${row.message}${row.version}`} oneLineTitle title={row.message}
+                                 sub={t('admin.errorSub', {
+                                     kind: t(`admin.errorKind.${row.kind}` as const),
+                                     path: row.path,
+                                     version: row.version,
+                                     times: row.times,
+                                     when: dayMonth(row.lastSeen.slice(0, 10))
+                                 })}/>
+                    ))}
+                </ul>
+            )}
+            {APP_ERRORS.length > 10 && <p className="hint">{t('admin.moreErrors', {n: APP_ERRORS.length - 10})}</p>}
             <Sheet open={detail.open} onClose={detail.close} title={selected ? eventLabel(selected) : ''}
                    subtitle={picked ? picked.name : t('admin.allSchools')}>
                 {selected && (

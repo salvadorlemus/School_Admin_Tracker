@@ -1,15 +1,20 @@
 import {Component, type ReactNode} from 'react';
 import {t} from '../lib/texts';
+import {logError} from '../lib/analytics';
 
 /**
  * A screen that fails to draw shows a message and a way back, instead of leaving the page blank.
- * The error still reaches the console for whoever fixes it.
+ * The error still reaches the console, and the app's error log for the platform admin.
  */
 export class ErrorBoundary extends Component<{ children: ReactNode; resetKey: string }, { failed: boolean; key: string }> {
     state = {failed: false, key: this.props.resetKey};
 
     static getDerivedStateFromError() {
         return {failed: true};
+    }
+
+    componentDidCatch(error: Error) {
+        logError('crash', error.message, error.stack);
     }
 
     static getDerivedStateFromProps(props: { resetKey: string }, state: { failed: boolean; key: string }) {

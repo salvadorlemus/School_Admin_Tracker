@@ -2,7 +2,7 @@ import {useEffect, useState} from 'react';
 import {supabase} from '../lib/supabase';
 import {LIVE} from './state';
 
-// Files in the private bucket (CLAUDE.md, Storage): photos are compressed on the phone and go up
+// Files in the private bucket (docs/spec.md, Storage): photos are compressed on the phone and go up
 // first, to a path that names their owner (the bucket's policy checks it); only then does a row point
 // at them, so a failed upload never leaves a row with a missing file. Nobody replaces a file: a new
 // photo is a new file, and the row points at it.

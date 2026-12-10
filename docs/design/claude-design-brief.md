@@ -1,7 +1,7 @@
 # Design brief — Art School Management screen mockups
 
 A brief for Claude Design: mock up the app's main screens with the sample data below. The full spec
-is `CLAUDE.md` at the repo root; this file holds only what the mockups need.
+is `docs/spec.md`; this file holds only what the mockups need.
 
 ## The product
 

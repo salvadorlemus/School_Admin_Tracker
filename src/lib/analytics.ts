@@ -42,3 +42,32 @@ export function trackEvent(eventName: string, path: string, role: string, metada
         app_version: __APP_VERSION__,
     })).catch(() => undefined);
 }
+
+/** The role a path belongs to ("/d/…" a director), for an error's row. */
+const roleOf = (path: string) => /^\/([sgtdax])\//.exec(path)?.[1] ?? 'other';
+
+/** Errors already sent in this page's life, so one that repeats in a loop is recorded once. */
+const sentErrors = new Set<string>();
+
+/**
+ * Records an error in the app's own log (best effort, never shown): its kind, the route pattern (never
+ * the path, which can hold an id), the message and stack cut short. The database masks anything that
+ * looks like an email, id or long number before keeping it, and only the platform admin reads the log.
+ */
+export function logError(kind: 'crash' | 'unhandled' | 'refused' | 'load', message: string, stack?: string) {
+    if (!LIVE.on || !message.trim()) return;
+    const key = `${kind}:${message}`;
+    if (sentErrors.has(key)) return;
+    sentErrors.add(key);
+    const path = location.hash.replace(/^#/, '').split('?')[0] || '/';
+    void Promise.resolve(supabase.rpc('log_app_error', {
+        kind,
+        path: routeOf(path),
+        message: message.slice(0, 300),
+        stack: stack ? stack.slice(0, 2000) : null,
+        school: currentSchool() || null,
+        role: roleOf(path),
+        session_id: sessionId(),
+        app_version: __APP_VERSION__,
+    })).catch(() => undefined);
+}

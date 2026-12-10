@@ -1,4 +1,5 @@
 import {DEFAULT_ZONE, instant, localParts} from '../lib/zone';
+import {logError} from '../lib/analytics';
 import {compressPhoto, uploadFile} from './files';
 import {supabase} from '../lib/supabase';
 import {CLASSES, ENROLLMENTS, PRICES, SCHOOLS, SESSIONS, studentById, type PaymentMethod} from '../mock/data';
@@ -24,16 +25,22 @@ export function onLiveError(listener: (message: string) => void) {
     return () => listeners.delete(listener);
 }
 
+/** Every refused or failed change: shown on screen, and kept in the app's error log for the platform admin. */
+function reportProblem(message: string) {
+    logError('refused', message);
+    listeners.forEach(listener => listener(message));
+}
+
 /** Shows a refused change the screens didn't wait for. */
-export const liveProblem = (message: string) => listeners.forEach(listener => listener(message));
+export const liveProblem = (message: string) => reportProblem(message);
 
 /** Sends one change; then everything is reloaded either way. */
 export function send(change: () => PromiseLike<{ error: { message: string } | null }>): void {
     if (!LIVE.on) return;
     void (async () => {
         const {error} = await change();
-        if (error) listeners.forEach(listener => listener(error.message));
-        await loadLive().catch(reason => listeners.forEach(listener => listener(String(reason))));
+        if (error) reportProblem(error.message);
+        await loadLive().catch(reason => reportProblem(String(reason)));
     })();
 }
 
@@ -53,7 +60,7 @@ export async function sendNow(change: () => PromiseLike<{
     } catch (reason) {
         problem = String(reason);
     }
-    await loadLive().catch(reason => listeners.forEach(listener => listener(String(reason))));
+    await loadLive().catch(reason => reportProblem(String(reason)));
     return problem;
 }
 
