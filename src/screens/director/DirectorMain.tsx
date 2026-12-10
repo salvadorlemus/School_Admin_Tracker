@@ -813,6 +813,8 @@ export function ActivityForm({id}: { id: string }) {
     // A children's class: guardians enroll their children in it (and adults don't see it).
     const [forKids, setForKids] = useState(Boolean(source?.forKids));
     const [freeDate, setFreeDate] = useState(source?.kind === 'free' ? source.from : starts);
+    // The per-visit option names the methods this school takes for a visit (its own list).
+    const visitMethods = listOf(methodsFor(currentSchool(), 'visit').map(value => methodText(currentSchool(), value)));
     const [pays, setPays] = useState({
         pkg: Boolean(source?.inPackages),
         monthly: Boolean(source?.monthly),
@@ -857,7 +859,7 @@ export function ActivityForm({id}: { id: string }) {
                             onClick={async () => {
                                 if (editing && !(await confirm({
                                     title: t('activity.saveTitle'),
-                                    body: kind === 'weekly' ? t('activity.saveBody', {
+                                    body: kind === 'weekly' ? t(source?.students ? 'activity.saveBody' : 'activity.saveBodyNone', {
                                         when: dayMonth(since),
                                         n: source?.students ?? 0
                                     }) : t('activity.saveBodyFree'),
@@ -1011,7 +1013,8 @@ export function ActivityForm({id}: { id: string }) {
                                        onChange={event => setMonthlySessions(event.target.value.replace(/\D/g, ''))}/>
                         </div>
                     )}
-                    <Check id="ac-visit" label={t('activity.perVisit')} checked={pays.visit} disabled={paused}
+                    <Check id="ac-visit" label={visitMethods ? t('activity.perVisitMethods', {methods: visitMethods}) : t('activity.perVisit')}
+                           checked={pays.visit} disabled={paused}
                            onChange={visit => setPays({...pays, visit})}/>
                     <p className="hint">{t('activity.pricesHint')}</p>
                 </>
@@ -1055,7 +1058,7 @@ export function MoveSession({id}: { id: string }) {
                 footer={<button type="button" className="btn btn-lg" disabled={!valid} onClick={async () => {
                     if (await confirm({
                         title: t('move.confirmTitle'),
-                        body: t('move.confirmBody', {
+                        body: t(session.expected ? 'move.confirmBody' : 'move.confirmBodyNone', {
                             when: `${dayMonth(date)} · ${timeRange(start, end)}`,
                             n: session.expected ?? 0
                         }),
@@ -1091,7 +1094,7 @@ export function CancelSession({id}: { id: string }) {
                 footer={<button type="button" className="btn btn-danger btn-lg" onClick={async () => {
                     if (await confirm({
                         title: t('cancel.confirmTitle'),
-                        body: t('cancel.confirmBody', {n: session.expected ?? 0}),
+                        body: t(session.expected ? 'cancel.confirmBody' : 'cancel.confirmBodyNone', {n: session.expected ?? 0}),
                         confirm: t('cancel.button'),
                         danger: true,
                     })) {
@@ -1101,7 +1104,7 @@ export function CancelSession({id}: { id: string }) {
                     }
                 }}>{t('cancel.button')}</button>}>
             <SessionCard session={session} showDate/>
-            <p>{t('cancel.what', {n: session.expected ?? 0})}</p>
+            <p>{t(session.expected ? 'cancel.what' : 'cancel.whatNone', {n: session.expected ?? 0})}</p>
             <div className="card">
                 <span>{t('cancel.otherDay')}</span>
                 <button type="button" className="btn btn-secondary" onClick={() => router.replace(`/d/move/${id}`)}>
