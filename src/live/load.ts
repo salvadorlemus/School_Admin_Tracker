@@ -219,7 +219,11 @@ async function loadOnce(): Promise<void> {
     const offerOfClass = new Set(offerClasses.map(oc => str(oc.class_id)));
     const activeEnrollments = enrollments.filter(e => !e.ends_on || str(e.ends_on) >= today);
     replace<SchoolClass>(CLASSES, classes.map(c => {
-        const slots = schedules.filter(s => s.class_id === c.id);
+        const allSlots = schedules.filter(s => s.class_id === c.id);
+        // The weekly times in effect from today (an ended one is history); a class that ended shows its last ones.
+        const running = allSlots.filter(s => str(s.last_date) >= today);
+        const lastDay = allSlots.map(s => str(s.last_date)).sort().pop();
+        const slots = running.length ? running : allSlots.filter(s => str(s.last_date) === lastDay);
         return {
             id: str(c.id),
             school: str(c.school_id),
@@ -234,8 +238,8 @@ async function loadOnce(): Promise<void> {
                 end: str(s.end_time).slice(0, 5),
                 room: str(s.room_id)
             })),
-            from: slots.map(s => str(s.first_date)).sort()[0] ?? today,
-            until: str(c.ends_on) || (slots.map(s => str(s.last_date)).sort().pop() ?? today),
+            from: allSlots.map(s => str(s.first_date)).sort()[0] ?? today,
+            until: str(c.ends_on) || (lastDay ?? today),
             students: activeEnrollments.filter(e => e.class_id === c.id).length,
             inPackages: offerOfClass.has(str(c.id)),
             monthly: c.monthly_sessions ? {

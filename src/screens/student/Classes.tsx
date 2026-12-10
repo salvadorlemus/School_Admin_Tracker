@@ -10,6 +10,7 @@ import {
     addDays,
     dayLong,
     dayMonth,
+    rangeEnds,
     dayShort,
     listOf,
     money,
@@ -193,7 +194,7 @@ export function Classes() {
                     </ul>
                 )}
                 <section className="join-area">
-                    <h2 className="section-title">{t('classes.join')}</h2>
+                    <h2 className="section-title">{guardian ? t('classes.joinKid', {name: personName(studentById(student).name).split(' ')[0]}) : t('classes.join')}</h2>
                     {/* Classes (packages first: one price for several of them) and free hours: tabs, so a long class list doesn't bury the hours. */}
                     <Segmented label={t('classes.join')} value={join === 'free' ? 'free' : 'classes'}
                                onChange={value => router.replace(router.withQuery('join', value === 'classes' ? null : value))}
@@ -321,10 +322,7 @@ function PackageWeek({pack}: { pack: typeof PACKAGES[number] }) {
                         {schedule.filter(entry => entry.slot.weekday === weekday).map(({item, slot}) => (
                             <ListRow key={`${item.id}-${slot.start}`} oneLineTitle title={item.name}
                                      sub={`${timeRange(slot.start, slot.end)} · ${teacherName(item.teacher)} · ${roomName(slot.room)}`}
-                                     chips={<Chip tone="outline">{t('detail.dates', {
-                                         from: dayMonth(item.from),
-                                         until: dayMonth(item.until)
-                                     })}</Chip>}/>
+                                     chips={<Chip tone="outline">{t('detail.dates', rangeEnds(item.from, item.until))}</Chip>}/>
                         ))}
                     </ul>
                 </section>
@@ -608,10 +606,7 @@ export function ClassDetail({id}: { id: string }) {
                     <div className="row"><span className="small">{slots(item)}</span><SchoolChip
                         school={schoolOfClass(item)}/></div>
                     <span className="small">{teacherName(item.teacher)} · {roomName(item.slots[0]?.room ?? '')}</span>
-                    <span className="small muted">{t('detail.dates', {
-                        from: dayMonth(item.from),
-                        until: dayMonth(item.until)
-                    })}</span>
+                    <span className="small muted">{t('detail.dates', rangeEnds(item.from, item.until))}</span>
                     {/* A class with no maximum has no places to count. */}
                     {item.max !== undefined && <Chip
                         tone={left === 0 ? 'cancelled' : undefined}>{left === 0 ? t('classes.full') : t('detail.places', {

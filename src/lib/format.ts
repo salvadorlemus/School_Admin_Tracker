@@ -39,6 +39,11 @@ export function dayMonth(iso: string): string {
     return new Intl.DateTimeFormat(locale(), {day: 'numeric', month: 'short'}).format(toDate(iso)).replace(/\./g, '');
 }
 
+/** A range's two ends, with their years when they fall in different years ("3 ago 2026" to "31 jul 2027"). */
+export function rangeEnds(from: string, until: string): { from: string; until: string } {
+    return from.slice(0, 4) === until.slice(0, 4) ? {from: dayMonth(from), until: dayMonth(until)} : {from: dayMonthYear(from), until: dayMonthYear(until)};
+}
+
 /** "20 nov 2026" / "Nov 20, 2026" */
 export function dayMonthYear(iso: string): string {
     return new Intl.DateTimeFormat(locale(), {

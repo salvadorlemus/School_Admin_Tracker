@@ -1380,7 +1380,7 @@ export function Terms() {
                 const ok = await confirm({
                     title: t('dterms.confirmTitle'),
                     body: <>
-                        <p>{none ? t('dterms.confirmBodyFirst', {file: file.name}) : t('dterms.confirmBodyFile', {
+                        <p>{none ? t('dterms.confirmBodyFirst', {file: file.name}) : t(termsState().students ? 'dterms.confirmBodyFile' : 'dterms.confirmBodyNone', {
                             n: termsState().students,
                             file: file.name,
                             version: termsState().version + 1
