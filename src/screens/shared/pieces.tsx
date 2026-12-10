@@ -8,6 +8,7 @@ import {currentSchool} from '../../state/school';
 import {Icon} from '../../ui/Icon';
 import {relationText} from './labels';
 import {Confetti, PhotoPicker, Avatar} from '../../ui/Fields';
+import {useFileUrl} from '../../live/files';
 import {Banner, Chip} from '../../ui/Display';
 
 /** Pieces several roles' screens share: a session card, a student card, state chips, the finished screen. */
@@ -320,5 +321,18 @@ export function ShowcaseCard({label, name, sub, onClick}: { label: ReactNode; na
             <span className="strong">{name}</span>
             <span className="small">{sub}</span>
         </button>
+    );
+}
+
+/**
+ * A payment screenshot as sent: the image from the private bucket (a signed link), shown whole so it can be
+ * matched with the deposit; while it loads, or in the prototype (no file), the placeholder in its place.
+ */
+export function ProofImage({path, review}: { path?: string; review?: boolean }) {
+    const url = useFileUrl(path);
+    return (
+        <div className={['proof-image proof-image-file', review && 'proof-image-review'].filter(Boolean).join(' ')}>
+            {url ? <img src={url} alt={t('review.imagePlaceholder')}/> : t('review.imagePlaceholder')}
+        </div>
     );
 }

@@ -883,6 +883,8 @@ export interface Proof {
     reason?: string;
     /** The registration fee it pays (on the real data). */
     feeId?: string;
+    /** Its image in the private bucket (the real data; the prototype has none). */
+    path?: string;
 }
 
 /** Wellhub and TotalPass check-ins: their screenshots aren't for the director to check. */

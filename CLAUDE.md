@@ -3,7 +3,7 @@
 **Lyra** (`lyra.kokoasoft.com`) is an app for art schools, starting with aerial dance studios (silks,
 hoop, trapeze, pole): register students and teachers, define classes and their schedules, link
 students to the classes they take, and track attendance and payments. Several schools share one app;
-each sees only its own people and records. **Status (v2.2.0)**: every role's screens run on the live
+each sees only its own people and records. **Status (v2.2.1)**: every role's screens run on the live
 Supabase database (`src/live/`), with Helios as the first school; on any other address the same
 screens still run as the clickable prototype with invented data (`src/mock/`), which the real site
 (`VITE_APP_HOST`, `VITE_ADMIN_HOST`) never shows. The data model and rules below are what the
