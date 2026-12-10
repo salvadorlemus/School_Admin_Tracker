@@ -47,6 +47,10 @@ async function pending(): Promise<Pending | null> {
         return waiting && todo.cardsDone.includes(LIVE.person) && await acceptedLatest(own.school_id) ? {...todo, waiting} : todo;
     }
     const guardian = rows.find(m => m.role === 'guardian');
+    // A registered guardian with a child still to register: that child's card and the terms (their family list is kept).
+    if (!guardian && PENDING.children) {
+        return withProgress({school: PENDING.children.school, students: PENDING.children.students, guardian: true, familyDone: false, cardsDone: []});
+    }
     // Registered already, with a school's new terms to accept: straight to the reader.
     if (!guardian) {
         if (PENDING.terms) return {...PENDING.terms, guardian: false, familyDone: true, cardsDone: PENDING.terms.students.map(s => s.id), renewal: true};

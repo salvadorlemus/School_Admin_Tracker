@@ -34,5 +34,6 @@ hand, newest first, with the owner's approval. Order matters: roll the app back 
 doesn't call what the rollback removes (for example, V2.0.0 and later call `create_class`), then the
 database. A rollback that would lose data stops instead.
 
-**Data**: <TODO for the owner: the Supabase plan's backups or point-in-time recovery, and how to
-restore from them.>
+**Data**: Supabase's own backups, as the project's plan includes them (decided 2026-12-09: no other
+backup for now). See and restore them in the Supabase dashboard, Database > Backups; a restore replaces
+the whole database, so it's the owner's call. Files in Storage aren't part of those backups.
